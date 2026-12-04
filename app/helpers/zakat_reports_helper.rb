@@ -203,4 +203,90 @@ module ZakatReportsHelper
 
     [ [ (value / scale * 100).to_f, 0 ].max, 100 ].min.round(2)
   end
+
+  # The eligible base as a percentage of Nisab, cut (not rounded) to one
+  # decimal so a base just under Nisab never reads 100%.
+  def zakat_nisab_percent(base, nisab)
+    return nil if base.nil? || nisab.nil? || !nisab.positive?
+
+    (base * 1000 / nisab).floor / BigDecimal("10")
+  end
+
+  # The day-by-day chart under the Nisab and Hawl cards: the user's share of
+  # cash and stock held for sale against that day's Nisab, over the Hawl year
+  # the report date belongs to (from a month before it to the later of its
+  # end and the report date), or the last year read when the Hawl is
+  # unknown. nil until the records have been read.
+  HawlChart = Data.define(:data, :rows)
+
+  def zakat_hawl_chart(evaluation)
+    series = evaluation.hawl_series
+    return nil if series.empty?
+
+    info = evaluation.hawl_info
+    as_of = @assessment.as_of_date
+    from, to = if info
+      [ [ info.cycle_start - 30, series.first.date ].max, [ info.due, as_of ].max ]
+    else
+      [ [ as_of - 365, series.first.date ].max, as_of ]
+    end
+    points = series.select { |point| point.date.between?(from, as_of) }
+    return nil if points.empty?
+
+    data = {
+      currency: ZakatAssessment::REPORT_CURRENCY,
+      from: from.iso8601, to: to.iso8601, as_of: as_of.iso8601,
+      points: points.map { |point| zakat_hawl_chart_point(point) },
+      hawl: info && { start: info.cycle_start.iso8601, due: info.due.iso8601, days: (info.due - info.cycle_start).to_i },
+      markers: zakat_hawl_chart_markers(info, as_of),
+      hijri_months: zakat_hijri_months(from, to),
+      labels: t("zakat_reports.hawl_chart.js"),
+      aria: t("zakat_reports.hawl_chart.aria", from: zakat_gregorian(from), to: zakat_gregorian(to))
+    }
+    HawlChart.new(data: data, rows: zakat_hawl_chart_rows(points, info, as_of))
+  end
+
+  private
+    def zakat_hawl_chart_point(point)
+      { d: point.date.iso8601, w: point.wealth&.round(3)&.to_f, n: point.nisab&.round(3)&.to_f,
+        h: zakat_hijri(point.date) }
+    end
+
+    def zakat_hawl_chart_markers(info, as_of)
+      markers = [ { date: as_of.iso8601, kind: "as_of", label: t("zakat_reports.hawl_chart.markers.as_of") } ]
+      return markers unless info
+
+      start_label = info.cycle_start == info.start ? :reached : :anniversary
+      markers.unshift({ date: info.cycle_start.iso8601, kind: "start", label: t("zakat_reports.hawl_chart.markers.#{start_label}") })
+      markers << { date: info.due.iso8601, kind: "due", label: t("zakat_reports.hawl_chart.markers.due") } unless info.due == as_of
+      markers
+    end
+
+    # The last day of each month shown, plus the Hawl start and the report
+    # date: enough rows to read the chart without it.
+    def zakat_hawl_chart_rows(points, info, as_of)
+      key_dates = [ info&.cycle_start, as_of ].compact
+      month_ends = points.group_by { |point| [ point.date.year, point.date.month ] }.values.map(&:last)
+      (month_ends + points.select { |point| key_dates.include?(point.date) }).uniq(&:date).sort_by(&:date)
+    end
+
+    # The Hijri months overlapping from..to, each cut to that range.
+    def zakat_hijri_months(from, to)
+      offset = @assessment.hijri_offset_days
+      start = ZakatAssessment::Hijri.from_date(from, offset: offset)
+      year, month = start.year, start.month
+      months = []
+      loop do
+        next_year, next_month = month == 12 ? [ year + 1, 1 ] : [ year, month + 1 ]
+        first = ZakatAssessment::Hijri.new(year, month, 1)
+        last_day = ZakatAssessment::Hijri.new(next_year, next_month, 1).to_date(offset: offset) - 1
+        months << { from: [ first.to_date(offset: offset), from ].max.iso8601, to: [ last_day, to ].min.iso8601,
+                    name: "#{t("zakat_reports.calendar.hijri_months.#{first.month_key}")} #{year}",
+                    short: t("zakat_reports.hawl_chart.hijri_short.#{first.month_key}") }
+        break if last_day >= to
+
+        year, month = next_year, next_month
+      end
+      months
+    end
 end

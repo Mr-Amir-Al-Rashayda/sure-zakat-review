@@ -14,7 +14,7 @@
    ].compact %>
 <section aria-labelledby="zakat-breakdown-heading" class="space-y-2" data-testid="zakat-breakdown">
   <h2 id="zakat-breakdown-heading" class="sr-only"><%= t(".heading") %></h2>
-  <ol class="grid gap-2 sm:grid-cols-2 <%= trade ? "lg:grid-cols-5" : "lg:grid-cols-4" %>">
+  <ol class="grid gap-2 @md:grid-cols-2 <%= trade ? "@4xl:grid-cols-5" : "@3xl:grid-cols-4" %>">
     <% steps.each_with_index do |(key, amount, negative), index| %>
       <li class="relative rounded-xl bg-container shadow-border-xs p-4 space-y-1">
         <p class="text-xs text-secondary"><%= t(".steps.#{key}") %></p>

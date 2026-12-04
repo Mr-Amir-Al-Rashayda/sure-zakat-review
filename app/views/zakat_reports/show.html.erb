@@ -1,6 +1,6 @@
 <% evaluation = @evaluation %>
 <% result = evaluation.result %>
-<%= tag.div class: "space-y-6 pb-24 lg:pb-12", data: { testid: "zakat-report" } do %>
+<%= tag.div class: "@container space-y-6 pb-24 lg:pb-12", data: { testid: "zakat-report" } do %>
   <header class="flex flex-wrap items-start justify-between gap-4">
     <div class="space-y-1 min-w-0">
       <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t("zakat_reports.title") %></h1>
@@ -23,10 +23,12 @@
     <%= render "zakat_reports/empty" %>
   <% else %>
     <%= render "zakat_reports/result", evaluation: evaluation, result: result %>
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div class="grid gap-4 @3xl:grid-cols-2">
       <%= render "zakat_reports/nisab_comparison", evaluation: evaluation, result: result %>
       <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>
     </div>
+    <% chart = zakat_hawl_chart(evaluation) %>
+    <%= render "zakat_reports/hawl_chart", chart: chart if chart %>
     <%= render "zakat_reports/breakdown", evaluation: evaluation, result: result %>
     <%= render "zakat_reports/accounts", evaluation: evaluation %>
     <%= render "zakat_reports/assets", evaluation: evaluation %>

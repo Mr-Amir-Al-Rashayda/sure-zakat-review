@@ -43,11 +43,23 @@ class ZakatAssessment::Evaluation
   # cycle_start/due: the Hawl year the report date belongs to.
   HawlInfo = Data.define(:start, :start_kind, :cycle_start, :due, :calculated_due, :corrected)
 
+  # One day of the records the Hawl was read from, in JOD: the user's share
+  # of cash and stock held for sale, and that day's Nisab. Either is nil
+  # when that day cannot be valued.
+  HawlPoint = Data.define(:date, :wealth, :nisab) do
+    def below_nisab? = wealth && nisab && wealth.positive? && wealth < nisab
+  end
+
   # How far back the records are read for the Hawl.
   MAX_LOOKBACK_DAYS = 1830
 
   attr_reader :assessment, :today, :account_lines, :asset_lines, :debt_lines, :nisab, :hawl, :hawl_info, :result,
               :reasons, :data_status, :stale_accounts, :undecided_accounts, :hawl_window
+
+  # HawlPoints for every day read for the Hawl (empty until they are read).
+  def hawl_series
+    @hawl_series || []
+  end
 
   class << self
     # What the user confirmed about debts: every line that counts, or that
@@ -276,6 +288,8 @@ class ZakatAssessment::Evaluation
       fx = currencies.to_h { |currency| [ currency, rates.daily(currency, from: from, to: as_of) ] }
       gold = rates.daily(ZakatAssessment::Rates::GOLD, from: from, to: as_of)
       totals = (from..as_of).index_with { |day| total_on(day, contributors, values, fx) }
+      thresholds = (from..as_of).index_with { |day| nisab_on(day, gold) }
+      @hawl_series = totals.map { |day, total| HawlPoint.new(date: day, wealth: total, nisab: thresholds[day]) }
       # A day the records cannot value (a share not set for it, or no rate)
       # leaves the start unknown rather than quietly moving it later.
       return unknown if totals.values.any?(&:nil?)
@@ -285,7 +299,7 @@ class ZakatAssessment::Evaluation
       totals.each do |day, total|
         next if total.zero? || (last_zero && day <= last_zero)
 
-        threshold = nisab_on(day, gold)
+        threshold = thresholds[day]
         # Money on a day with no Nisab to compare it with: the start cannot
         # be told, so it is not guessed.
         return unknown if threshold.nil?

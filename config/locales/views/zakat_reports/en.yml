@@ -259,14 +259,40 @@ en:
       below: Below Nisab
       unavailable: Comparison unavailable
       estimated_qualifier: Compared with an estimated threshold.
-      eligible_cash: Eligible cash
+      eligible_cash: Your Zakatable wealth
       threshold: Nisab
+      of_nisab: of Nisab
+      above_by: Above Nisab by
+      below_by: Short of Nisab by
+      chart_label: 'Your Zakatable wealth of %{base} against a Nisab of %{nisab}.'
+      parts:
+        cash: Cash
+        trade: Goods for sale
+        debts: Debts due (deducted)
+        nisab: Nisab
+      formula:
+        heading: How the Nisab is set
+        gold: 85 g × %{price} per gram of 24k gold = %{amount}
+        published: The published figure for this date
+        override_amount: The amount you set
     hawl_timeline:
       heading: Hawl
       correct: Correct dates
       start: Start
-      assessment: Assessment
+      assessment: Report date
       completes: Completes
+      progress:
+        of_days:
+          one: of 1 day
+          other: of %{count} days
+        day: Day %{day}
+        percent: "%{percent}% of the Hijri year"
+      badges:
+        in_progress: In progress
+        complete: Completes today
+        past_due: Complete
+        needs_confirmation: Needs checking
+        unknown: Not known
       tags:
         first_record: First balance recorded in Sure
         reached: Your money reached Nisab
@@ -282,6 +308,51 @@ en:
         pending: Reading your records to find when your money reached Nisab…
         unknown: Set each account's share, and Sure finds when your money reached Nisab.
       from_records: 'Taken from the dates your money entered your accounts in Sure: a deposit recorded today for 10 November counts from 10 November.'
+    hawl_chart:
+      heading: Your wealth against Nisab, day by day
+      subheading: Your share of cash and goods held for sale in JOD, from the dated balances in Sure, with each day's Nisab.
+      aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
+      legend:
+        wealth: Your Zakatable wealth
+        nisab: Nisab
+        below: Short of Nisab
+        hawl: Hawl year, in Hijri months
+      below_note: Dipping below Nisab during the year does not restart the Hawl; only reaching zero does.
+      markers:
+        reached: Reached Nisab
+        anniversary: Hawl year starts
+        as_of: Report date
+        due: Hawl completes
+      table:
+        show: Show the figures as a table
+        date: Date
+        wealth: Your wealth
+        nisab: Nisab
+        compared: Against Nisab
+        above: Above by %{amount}
+        below: Below by %{amount}
+        unknown: Not known
+      hijri_short:
+        muharram: Muh
+        safar: Saf
+        rabi_al_awwal: Rab I
+        rabi_al_thani: Rab II
+        jumada_al_ula: Jum I
+        jumada_al_akhirah: Jum II
+        rajab: Raj
+        shaban: Sha
+        ramadan: Ram
+        shawwal: Shaw
+        dhu_al_qidah: Dhu Q
+        dhu_al_hijjah: Dhu H
+      js:
+        wealth: Your wealth
+        nisab: Nisab
+        above: Above Nisab by
+        below: Below Nisab by
+        not_known: Not known for this day
+        day_of_hawl: Day %{day} of %{days} of the Hawl
+        hijri: Hijri
     breakdown:
       heading: How the amount is worked out
       steps:
