@@ -80,8 +80,18 @@ class ZakatReportTest < ApplicationSystemTestCase
     within "[data-testid=zakat-nisab]" do
       assert_text "Above Nisab"
       assert_text "Estimated from 85 g of 24k gold"
+      assert_text "116.2%" # 8,134.4 of a 7,000 Nisab
     end
     assert_no_text "PS-CASH-V1"
+
+    # The day-by-day chart draws, and the keyboard moves its readout.
+    chart = find("[data-zakat-hawl-chart-target=canvas] svg")
+    assert_selector "[data-zakat-hawl-chart-target=canvas] svg path", minimum: 3
+    chart.send_keys(:arrow_left)
+    within "[data-testid=zakat-hawl-chart]" do
+      assert_selector ".chart-tooltip", text: "Your wealth"
+      assert_selector ".chart-tooltip", text: "Above Nisab by"
+    end
 
     page.driver.browser.manage.window.resize_to(375, 812)
     visit zakat_report_path

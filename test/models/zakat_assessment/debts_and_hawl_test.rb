@@ -194,6 +194,22 @@ class ZakatAssessment::DebtsAndHawlTest < ActiveSupport::TestCase
     assert_equal :complete, evaluation.result.hawl.status
   end
 
+  test "the records the Hawl is read from are kept day by day for the chart, with each day's Nisab" do
+    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 8_500) # 500 left
+    run_syncs(@cash)
+    series = evaluate(report).hawl_series
+
+    assert_equal (HAWL_START..AS_OF).to_a, series.map(&:date)
+    first = series.first
+    assert_equal BigDecimal("9000"), first.wealth
+    assert_equal BigDecimal("7000"), first.nisab
+    refute first.below_nisab?
+
+    dip = series.find { |point| point.date == Date.new(2026, 5, 1) }
+    assert_equal BigDecimal("500"), dip.wealth
+    assert dip.below_nisab?
+  end
+
   test "when the money is all gone, a new Hawl starts the day it reaches Nisab again" do
     add_entry(@cash, date: Date.new(2026, 5, 1), amount: 9_000)  # all gone
     add_entry(@cash, date: Date.new(2026, 6, 1), amount: -9_500) # back above Nisab

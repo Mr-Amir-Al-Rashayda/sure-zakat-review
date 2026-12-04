@@ -70,6 +70,28 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
+  test "the Nisab card and the day-by-day chart show how far the base is from Nisab over the Hawl year" do
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
+    get zakat_report_path
+
+    assert_select "[data-testid='zakat-nisab-percent']", text: /101\.9%\s+of Nisab/
+    assert_select "[data-testid='zakat-nisab-bar'][aria-label=?]", "Your Zakatable wealth of 7,134.400 JOD against a Nisab of 7,000.000 JOD."
+    assert_select "[data-testid='zakat-nisab-difference']", text: /Above Nisab by\s+134\.400 JOD/
+    assert_select "[data-testid='zakat-nisab-formula']", text: /85 g × 82\.353 JOD per gram of 24k gold = 7,000\.000 JOD/
+    assert_select "[data-testid='zakat-hawl-progress']", text: /Day 355\s+of 355 days/
+
+    chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
+    assert_equal HAWL_START.iso8601, chart["points"].first["d"]
+    assert_equal AS_OF.iso8601, chart["points"].last["d"]
+    assert_equal (AS_OF - HAWL_START).to_i + 1, chart["points"].size
+    assert_equal [ 7134.4, 7000.0 ], chart["points"].last.values_at("w", "n")
+    assert_equal({ "start" => HAWL_START.iso8601, "due" => AS_OF.iso8601, "days" => 355 }, chart["hawl"])
+    assert_equal [ [ "start", "Reached Nisab" ], [ "as_of", "Report date" ] ], chart["markers"].map { |marker| marker.values_at("kind", "label") }
+    assert_equal "Jumada al-Akhirah 1447", chart["hijri_months"].first["name"]
+    assert_select "[data-testid='zakat-hawl-chart-table'] tbody tr", minimum: 12
+    assert_select "[data-testid='zakat-hawl-chart-table'] tbody tr:first-child td", text: /14 December 2025/
+  end
+
   test "the report stays in English, whatever locale is asked for" do
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path(locale: "ar")
