@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3174,9 +3174,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.index ["status"], name: "index_wise_items_on_status"
   end
 
+  create_table "zakat_account_choices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "zakat_assessment_id", null: false
+    t.uuid "account_id", null: false
+    t.boolean "included", default: true, null: false
+    t.string "ownership"
+    t.decimal "share_percent", precision: 7, scale: 4
+    t.date "ownership_effective_on"
+    t.string "restricted_status"
+    t.decimal "restricted_amount", precision: 19, scale: 4
+    t.string "interest_status"
+    t.decimal "interest_amount", precision: 19, scale: 4
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_zakat_account_choices_on_account_id"
+    t.index ["zakat_assessment_id", "account_id"], name: "index_zakat_account_choices_on_assessment_and_account", unique: true
+    t.index ["zakat_assessment_id"], name: "index_zakat_account_choices_on_zakat_assessment_id"
+    t.check_constraint "interest_amount IS NULL OR interest_amount >= 0::numeric", name: "chk_zakat_account_choices_interest_amount"
+    t.check_constraint "restricted_amount IS NULL OR restricted_amount >= 0::numeric", name: "chk_zakat_account_choices_restricted_amount"
+    t.check_constraint "share_percent IS NULL OR share_percent >= 0::numeric AND share_percent <= 100::numeric", name: "chk_zakat_account_choices_share_percent"
+  end
+
   create_table "zakat_assessments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
-    t.string "methodology_version", default: "PS-CASH-V1", null: false
+    t.string "methodology_version", default: "PS-CASH-V2", null: false
     t.date "as_of_date", null: false
     t.string "currency", null: false
     t.uuid "account_ids", default: [], null: false, array: true
@@ -3203,9 +3224,64 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.datetime "attested_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "inputs_version", default: 2, null: false
+    t.date "coverage_confirmed_on"
+    t.uuid "coverage_confirmed_account_ids", array: true
+    t.date "debts_confirmed_on"
+    t.string "debts_confirmed_fingerprint"
+    t.integer "hijri_offset_days", default: 0, null: false
+    t.string "hawl_start_source"
+    t.jsonb "hawl_start_evidence"
+    t.date "hawl_continuity_confirmed_through"
+    t.string "nisab_override_basis"
+    t.decimal "nisab_override_amount", precision: 19, scale: 4
+    t.decimal "nisab_override_gold_price", precision: 19, scale: 6
+    t.date "nisab_override_on"
+    t.string "nisab_override_source_title"
+    t.string "nisab_override_source_url"
+    t.jsonb "rate_overrides", default: {}, null: false
     t.index ["user_id"], name: "index_zakat_assessments_on_user_id", unique: true
     t.check_constraint "debt_amount IS NULL OR debt_amount > 0::numeric", name: "zakat_debt_amount_positive"
+    t.check_constraint "hijri_offset_days >= '-2'::integer AND hijri_offset_days <= 2", name: "chk_zakat_assessments_hijri_offset"
     t.check_constraint "nisab_amount IS NULL OR nisab_amount > 0::numeric", name: "zakat_nisab_amount_positive"
+    t.check_constraint "nisab_override_amount IS NULL OR nisab_override_amount > 0::numeric", name: "chk_zakat_assessments_nisab_override_amount"
+    t.check_constraint "nisab_override_gold_price IS NULL OR nisab_override_gold_price > 0::numeric", name: "chk_zakat_assessments_nisab_override_gold_price"
+  end
+
+  create_table "zakat_debt_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "zakat_assessment_id", null: false
+    t.string "kind", null: false
+    t.uuid "account_id"
+    t.date "due_on", null: false
+    t.boolean "included", default: true, null: false
+    t.string "name"
+    t.decimal "amount", precision: 19, scale: 4
+    t.string "currency"
+    t.decimal "share_percent", precision: 7, scale: 4, default: "100.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_zakat_debt_items_on_account_id"
+    t.index ["zakat_assessment_id", "account_id", "due_on"], name: "index_zakat_debt_items_on_record_source", unique: true, where: "((kind)::text = 'record'::text)"
+    t.index ["zakat_assessment_id"], name: "index_zakat_debt_items_on_zakat_assessment_id"
+    t.check_constraint "amount IS NULL OR amount >= 0::numeric", name: "chk_zakat_debt_items_amount"
+    t.check_constraint "kind::text = ANY (ARRAY['record'::character varying, 'manual'::character varying]::text[])", name: "chk_zakat_debt_items_kind"
+    t.check_constraint "share_percent > 0::numeric AND share_percent <= 100::numeric", name: "chk_zakat_debt_items_share_percent"
+  end
+
+  create_table "zakat_rate_quotes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "provider", null: false
+    t.string "base", null: false
+    t.string "quote", null: false
+    t.date "requested_on", null: false
+    t.date "quoted_on"
+    t.decimal "rate"
+    t.string "status", null: false
+    t.datetime "retrieved_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["provider", "base", "quote", "requested_on"], name: "index_zakat_rate_quotes_on_lookup", unique: true
+    t.check_constraint "rate IS NULL OR rate > 0::numeric AND rate <> 'NaN'::numeric", name: "chk_zakat_rate_quotes_rate_positive"
+    t.check_constraint "status::text = ANY (ARRAY['ok'::character varying, 'unsupported'::character varying, 'not_found'::character varying, 'invalid'::character varying, 'error'::character varying, 'series'::character varying]::text[])", name: "chk_zakat_rate_quotes_status"
   end
 
   add_foreign_key "account_providers", "accounts", on_delete: :cascade
@@ -3421,5 +3497,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   add_foreign_key "weekly_cleanup_runs", "users", on_delete: :cascade
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
+  add_foreign_key "zakat_account_choices", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_account_choices", "zakat_assessments", on_delete: :cascade
   add_foreign_key "zakat_assessments", "users", on_delete: :cascade
+  add_foreign_key "zakat_debt_items", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_debt_items", "zakat_assessments", on_delete: :cascade
 end

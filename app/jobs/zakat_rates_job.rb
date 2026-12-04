@@ -1,0 +1,47 @@
+# Fetches the dated quotes a Zakat report is waiting for, then refreshes the
+# user's open pages. The report itself never calls a provider: it shows
+# "Getting exchange rates" until this has run.
+#
+# Each unique pair and date is asked once per run, with a short timeout, and
+# at most MAX_REQUESTS of them, so a report cannot fan out into many calls.
+# Only currency codes and dates leave the app.
+class ZakatRatesJob < ApplicationJob
+  queue_as :high_priority
+
+  MAX_REQUESTS = 12
+  LOCK_TTL = 2.minutes
+
+  def perform(assessment)
+    lock_key = "zakat_rates_job:#{assessment.id}"
+    return unless Rails.cache.write(lock_key, true, expires_in: LOCK_TTL, unless_exist: true)
+
+    changed = false
+    begin
+      evaluation = assessment.evaluation
+      source = ZakatAssessment::RateSource.default
+
+      evaluation.missing_quotes.uniq.first(MAX_REQUESTS).each do |base, on|
+        source.fetch(base: base, quote: ZakatAssessment::Rates::TARGET, on: on)
+        changed = true
+      end
+
+      if evaluation.needs_rate_series?
+        from, to = evaluation.suggestion_window
+        evaluation.suggestion_currencies.each do |base|
+          stored = source.fetch_series(base: base, quote: ZakatAssessment::Rates::TARGET, from: from, to: to)
+          # A series every source failed to answer is asked again on a later
+          # visit; one answered (even with nothing) is not.
+          next if stored.nil?
+
+          ZakatAssessment::Rates.mark_series_fetched(base, from, to)
+          changed = true
+        end
+      end
+    ensure
+      Rails.cache.delete(lock_key)
+    end
+
+    # Refreshing after a run that learned nothing would only start it again.
+    assessment.user.family.broadcast_refresh if changed
+  end
+end

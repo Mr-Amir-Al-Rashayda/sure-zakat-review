@@ -1,15 +1,18 @@
-# Reads the verified cash for a ZakatAssessment from Sure's own balances, with
-# the evidence that each figure can be trusted (spec §15–§16). It sums Sure's
-# materialized `Balance#end_cash_balance` rows; it never recalculates a
-# balance or keeps a ledger of its own.
+# Reads the verified cash in each account included in a Zakat report from
+# Sure's own balances, in the account's own currency, with the evidence that
+# each figure can be trusted (spec §15–§16). It reads Sure's materialized
+# `Balance#end_cash_balance` rows; it never recalculates a balance, converts
+# a currency or keeps a ledger of its own. Shares and conversion happen later,
+# in ZakatAssessment::Evaluation.
 #
-# For each selected account it requires, on the assessment date:
+# For each included account it requires, on the date:
 #   - the account is still in the user's eligible scope (else a generic
 #     "review your selection", revealing nothing about the account);
 #   - a trusted absolute basis: the latest opening anchor or reconciliation on
 #     or before the date, in the account currency, which the stored balance on
 #     its own date actually equals;
-#   - no balance-affecting entry in another currency from the basis day on;
+#   - no balance-affecting entry in another currency from the basis day on
+#     (Sure cannot show which dated rate such an entry was booked at);
 #   - a stored balance row on or after the basis and on or before the date,
 #     carried forward only when no activity falls after it;
 #   - a non-negative balance;
@@ -20,7 +23,7 @@ class ZakatAssessment::CashReader
     def carried_forward?(as_of) = ok? && balance_date < as_of
   end
 
-  Snapshot = Data.define(:data_status, :readings, :cash_total, :partial, :blocking_reasons, :stale_accounts)
+  Snapshot = Data.define(:readings, :selection_needs_review, :transfer_gap)
 
   def initialize(assessment)
     @assessment = assessment
@@ -28,64 +31,71 @@ class ZakatAssessment::CashReader
 
   def snapshot(as_of: assessment.as_of_date)
     with_consistent_read do
-      accounts = selected_accounts.to_a
-      readings = accounts.map { |account| read(account, as_of) }
-
-      reasons = []
-      reasons << :no_accounts_selected if assessment.account_ids.empty?
-      reasons << :selection_needs_review if accounts.size < assessment.account_ids.size
-      reasons << :currency_mismatch if accounts.any? { |account| account.currency != assessment.currency }
-      reasons << :transfer_gap if transfer_gap?(accounts, as_of)
-      reasons.concat(readings.reject(&:ok?).map(&:reason))
-
-      ok = readings.select(&:ok?)
-      stale_accounts = accounts.reject { |account| account.balances_materialized_revision >= account.balance_inputs_revision }
-
+      accounts = selected_accounts
       Snapshot.new(
-        data_status: freshness(stale_accounts),
-        readings: readings,
-        cash_total: (ok.sum(BigDecimal("0"), &:balance) if ok.any?),
-        partial: ok.size != assessment.account_ids.size,
-        blocking_reasons: reasons.uniq,
-        stale_accounts: stale_accounts
+        readings: accounts.map { |account| read(account, as_of) },
+        selection_needs_review: accounts.size < assessment.included_account_ids.size,
+        transfer_gap: transfer_gap?(accounts, as_of)
       )
     end
   end
 
-  # The pooled balance on `date`, or nil when any account lacks a trusted
-  # reading for it. Used for the Hawl start premise.
-  def pool_balance_on(date)
+  # The included accounts the user may still read, in name order.
+  def selected_accounts
+    @selected_accounts ||= assessment.eligible_accounts
+      .where(id: assessment.included_account_ids)
+      .includes(:accountable)
+      .alphabetically
+      .to_a
+  end
+
+  # Each included account's trusted balance on `date`, nil where there is
+  # none. Used for the Hawl start premise.
+  def balances_on(date)
     with_consistent_read do
-      accounts = selected_accounts.to_a
-      readings = accounts.map { |account| read(account, date) }
-      complete = accounts.any? && accounts.size == assessment.account_ids.size && readings.all?(&:ok?)
-      readings.sum(BigDecimal("0"), &:balance) if complete
+      selected_accounts.to_h { |account| [ account.id, read(account, date).balance ] }
     end
   end
 
-  # Whether the recorded pool reaches zero on any day between the dates, on
-  # the days every account has a trusted basis. A day without that evidence
-  # proves nothing either way, and is skipped (spec §6.1: a gap in records is
-  # not depletion).
-  def pool_reaches_zero_between?(from, to)
-    return false if from.nil? || to.nil? || to < from
+  # Cash per account per day between the dates, carried forward from the
+  # last stored row, only from each account's first trusted basis on.
+  def daily_balances(from, to)
+    return {} if from.nil? || to.nil? || to < from
 
     with_consistent_read do
-      series = selected_accounts.map { |account| daily_cash(account, from, to) }
-      depleted_day = (from..to).find { |day|
-        values = series.map { |by_day| by_day[day] }
-        values.all? && values.sum <= 0
-      }
-      series.any? && depleted_day.present?
+      selected_accounts.to_h { |account| [ account.id, daily_cash(account, from, to) ] }
     end
+  end
+
+  # Balances behind their latest write, among the included accounts and the
+  # liability accounts the debts are read from; and whether that is because
+  # a sync is under way, failed, or nothing is coming.
+  def freshness(extra_accounts = [])
+    stale_accounts = (selected_accounts + extra_accounts).reject(&:balances_cover_inputs?)
+    return [ :ready, [] ] if stale_accounts.empty?
+
+    # Any sync under way for the account (or a family sync that will schedule
+    # one, as after a CSV publish) means the write is on its way.
+    family_syncing = Sync.where(syncable: assessment.user.family).visible.exists?
+    syncing_ids = Sync.for_syncables(stale_accounts).visible.pluck(:syncable_id).to_set
+    latest = Sync.latest_by_syncable(stale_accounts)
+
+    statuses = stale_accounts.map do |account|
+      sync = latest[[ "Account", account.id ]]
+      if family_syncing || syncing_ids.include?(account.id)
+        :updating
+      elsif sync&.failed? || sync&.stale?
+        :failed
+      else
+        :stale
+      end
+    end
+
+    [ %i[failed stale updating].find { |status| statuses.include?(status) }, stale_accounts ]
   end
 
   private
     attr_reader :assessment
-
-    def selected_accounts
-      assessment.eligible_accounts.where(id: assessment.account_ids)
-    end
 
     def read(account, as_of)
       basis = basis_entry(account, as_of)
@@ -110,15 +120,14 @@ class ZakatAssessment::CashReader
       Reading.new(account: account, reason: reason, balance: nil, balance_date: nil, basis_date: nil, basis_kind: nil)
     end
 
+    def basis_scope(account)
+      account.entries.where(entryable_type: "Valuation", entryable_id: Valuation.where(kind: %w[opening_anchor reconciliation]).select(:id))
+    end
+
     # The latest absolute balance on or before the date. Rows Sure generated
     # before the first one (seeded from zero) never count as a basis.
     def basis_entry(account, as_of)
-      account.entries
-        .where(entryable_type: "Valuation", entryable_id: Valuation.where(kind: %w[opening_anchor reconciliation]).select(:id))
-        .where(date: ..as_of)
-        .includes(:entryable)
-        .order(date: :desc, created_at: :desc)
-        .first
+      basis_scope(account).where(date: ..as_of).includes(:entryable).order(date: :desc, created_at: :desc).first
     end
 
     # The stored balance on the basis day must equal the basis amount, or the
@@ -143,7 +152,8 @@ class ZakatAssessment::CashReader
     end
 
     # Spec §15.3: on a day between the two legs of a confirmed transfer
-    # between selected accounts, cash is in neither, so the day is incomplete.
+    # between included accounts, the cash is in neither, so the day is
+    # incomplete. A transfer between them never adds cash by itself.
     def transfer_gap?(accounts, as_of)
       ids = accounts.map(&:id)
       return false if ids.size < 2
@@ -156,41 +166,13 @@ class ZakatAssessment::CashReader
         .exists?
     end
 
-    # Ready only when every selected account's balances cover its latest
-    # write. Otherwise: updating while a sync is under way, failed when the
-    # last one failed, stale when nothing is coming.
-    def freshness(stale_accounts)
-      return :ready if stale_accounts.empty?
-
-      # Any sync under way for the account (or a family sync that will
-      # schedule one, as after a CSV publish) means the write is on its way.
-      family_syncing = Sync.where(syncable: assessment.user.family).visible.exists?
-      syncing_ids = Sync.for_syncables(stale_accounts).visible.pluck(:syncable_id).to_set
-      latest = Sync.latest_by_syncable(stale_accounts)
-
-      statuses = stale_accounts.map do |account|
-        sync = latest[[ "Account", account.id ]]
-        if family_syncing || syncing_ids.include?(account.id)
-          :updating
-        elsif sync&.failed? || sync&.stale?
-          :failed
-        else
-          :stale
-        end
-      end
-
-      %i[failed stale updating].find { |status| statuses.include?(status) }
-    end
-
-    # Cash per day for an account, carried forward from the last stored row,
-    # only from the first trusted basis on.
     def daily_cash(account, from, to)
-      first_basis = account.entries
-        .where(entryable_type: "Valuation", entryable_id: Valuation.where(kind: %w[opening_anchor reconciliation]).select(:id))
-        .minimum(:date)
+      first_basis = basis_scope(account).minimum(:date)
       return {} if first_basis.nil?
 
       start = [ first_basis, from ].max
+      return {} if start > to
+
       rows = account.balances.where(currency: account.currency, date: first_basis..to).order(:date).pluck(:date, :end_cash_balance)
 
       by_day = {}

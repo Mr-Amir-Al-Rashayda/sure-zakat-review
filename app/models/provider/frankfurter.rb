@@ -23,9 +23,14 @@ class Provider::Frankfurter < Provider
 
   # No API key required. The defaults suit background syncs; a request-thread
   # caller can pass a tighter timeout and no retries.
-  def initialize(timeout: 20, max_retries: 3)
+  #
+  # `dataset` narrows rate lookups to one of Frankfurter's source institutions
+  # (GET /providers/{dataset}/...), e.g. "PMA" for the Palestine Monetary
+  # Authority, so every quote comes from that publisher with its own date.
+  def initialize(timeout: 20, max_retries: 3, dataset: nil)
     @timeout = timeout
     @max_retries = max_retries
+    @dataset = dataset.to_s.upcase.gsub(/[^A-Z0-9]/, "").presence
   end
 
   def healthy?
@@ -53,7 +58,7 @@ class Provider::Frankfurter < Provider
       if from == to
         Rate.new(date: date, from: from, to: to, rate: 1.0)
       else
-        body = get_json("/rate/#{from}/#{to}", "date" => date.to_s)
+        body = get_json(rates_path("/rate/#{from}/#{to}"), "date" => date.to_s)
         raise Error, "Unexpected Frankfurter response shape" unless body.is_a?(Hash) && body["rate"]
 
         begin
@@ -104,6 +109,10 @@ class Provider::Frankfurter < Provider
       ENV["FRANKFURTER_URL"].presence || "https://api.frankfurter.dev/v2"
     end
 
+    def rates_path(path)
+      @dataset ? "/providers/#{@dataset}#{path}" : path
+    end
+
     def get_json(path, params = {})
       throttle_request
       response = client.get("#{base_url}#{path}") do |req|
@@ -152,7 +161,7 @@ class Provider::Frankfurter < Provider
     # carries forward weekends/holidays itself, so every calendar day in the
     # range is present, not just trading days).
     def exchange_rates(from, to, start_date, end_date)
-      body = get_json("/rates", "base" => from, "quotes" => to, "from" => start_date.to_s, "to" => end_date.to_s)
+      body = get_json(rates_path("/rates"), "base" => from, "quotes" => to, "from" => start_date.to_s, "to" => end_date.to_s)
       raise Error, "Unexpected Frankfurter response shape (expected an array)" unless body.is_a?(Array)
 
       body.filter_map do |entry|
