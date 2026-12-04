@@ -126,3 +126,17 @@ Maybe and Sure are both distributed under
 an [AGPLv3 license](https://github.com/we-promise/sure/blob/main/LICENSE).
 - "Maybe" is a trademark of Maybe Finance, Inc.
 - "Sure" is not, and refers to this community fork.
+
+### Modified version notice (FTS Hackathon fork)
+
+This branch (`awshammad04/sure`, `feature/zakat`) is a **modified version**
+of Sure, itself a community fork of the Maybe Finance app. It is not
+affiliated with or endorsed by Maybe Finance, Inc. or the Sure maintainers.
+
+Changes made in December 2026 for the FTS Sidequest Hackathon: a "Zakat on
+recorded cash" report in Reports (method `PS-CASH-V1`), a per-account balance
+revision that proves stored balances include the latest write, tests, and
+documentation in [`docs/zakat/`](docs/zakat/README.md). The code remains
+under AGPLv3. If this modified version is run for users over a network,
+section 13 of the license requires offering them the corresponding source of
+the running version.
