@@ -134,9 +134,12 @@ of Sure, itself a community fork of the Maybe Finance app. It is not
 affiliated with or endorsed by Maybe Finance, Inc. or the Sure maintainers.
 
 Changes made in December 2026 for the FTS Sidequest Hackathon: a "Zakat on
-recorded cash" report in Reports (method `PS-CASH-V1`), a per-account balance
-revision that proves stored balances include the latest write, tests, and
-documentation in [`docs/zakat/`](docs/zakat/README.md). The code remains
+recorded cash" report in Reports (method `PS-CASH-V2`) that works in JOD
+across currencies with dated Palestine Monetary Authority quotes, per-account
+ownership shares, debts due from Sure's records, a dated gold-based Nisab and
+a Hijri Hawl; a per-account balance revision that proves stored balances
+include the latest write; an optional `dataset:` for the Frankfurter
+provider; tests; and documentation in [`docs/zakat/`](docs/zakat/README.md). The code remains
 under AGPLv3. If this modified version is run for users over a network,
 section 13 of the license requires offering them the corresponding source of
 the running version.

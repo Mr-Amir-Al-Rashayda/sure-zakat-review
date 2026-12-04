@@ -1,10 +1,9 @@
 namespace :demo_data do
-  desc "Add synthetic JOD accounts for the Zakat report demo (WITH_REPORT=1 also saves the report inputs)"
+  desc "Create the synthetic Zakat demo family (zakat@example.com); WITH_REPORT=1 also answers the report's questions"
   task zakat: :environment do
-    email = ENV.fetch("DEMO_EMAIL", "user@example.com")
-    user = User.find_by!(email: email)
-    accounts = Demo::ZakatGenerator.new(user).generate!(with_report: ENV["WITH_REPORT"] == "1")
-    puts "Zakat demo accounts for #{email}: #{accounts.map(&:name).join(', ')}"
+    accounts = Demo::ZakatGenerator.new.generate!(with_report: ENV["WITH_REPORT"] == "1")
+    puts "Zakat demo family ready: sign in as #{Demo::ZakatGenerator::EMAIL} / #{Demo::ZakatGenerator::PASSWORD} (synthetic)."
+    puts "Accounts: #{accounts.map { |account| "#{account.name} (#{account.currency})" }.join(', ')}"
     puts "Balances are built by the worker; open /reports/zakat once the syncs finish."
   end
 end

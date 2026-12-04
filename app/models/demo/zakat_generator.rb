@@ -1,94 +1,106 @@
 # Synthetic data for demonstrating the Zakat report (docs/zakat/demo-runbook.md).
 #
-# Adds two manual JOD accounts owned by the demo user, with a year of cash
-# that starts above a 7,000 JOD synthetic Nisab, dips below it mid-year
-# (some cash always remains), and ends at 10,000 JOD on the Hawl due date.
-# Everything goes through Sure's normal paths (Account.create_and_sync,
-# entries, Transfer::Creator), and the worker builds the balances. Every
-# figure is synthetic; none is a person's financial record.
+# Creates its own small family, apart from the default demo, so the report
+# shows only what it is about:
+#   - zakat@example.com (admin) owns three manual cash accounts in JOD, USD
+#     and ILS, and a JOD credit card with a statement cycle;
+#   - zakat.partner@example.com owns a JOD savings account shared with the
+#     admin with full control, which the admin's report must never count (a
+#     share grant is not ownership).
+# The year of cash reaches Nisab in December 2025, dips below it in May 2026
+# with cash remaining, and the card has a bill due and unpaid in late
+# November 2026. Everything goes through Sure's normal paths
+# (Account.create_and_sync, entries) and the worker builds the balances.
+# Every figure and name is synthetic; none is a person's financial record.
 class Demo::ZakatGenerator
-  CURRENT_NAME = "Zakat demo · Current (JOD)".freeze
-  SAVINGS_NAME = "Zakat demo · Savings (JOD)".freeze
+  EMAIL = "zakat@example.com".freeze
+  PARTNER_EMAIL = "zakat.partner@example.com".freeze
+  PASSWORD = "Password1!".freeze
+  FAMILY_NAME = "Zakat demo family".freeze
 
-  OPENING_DATE = Date.new(2025, 12, 1)
-  HAWL_START = Date.new(2025, 12, 15)
-  # The Gregorian date the demo's lunar year completes, as a user would read
-  # it from a Hijri calendar. Synthetic.
-  HAWL_DUE = Date.new(2026, 12, 4)
+  OPENING_DATE = Date.new(2025, 11, 20)
+  HAWL_START = Date.new(2025, 12, 10)
+  REPORT_DATE = Date.new(2026, 11, 29)
 
-  attr_reader :user
+  attr_reader :family, :user, :partner
 
-  def initialize(user)
-    @user = user
-  end
-
-  # Idempotent: an existing demo account is left as it is.
+  # Idempotent: an existing demo family is reused and nothing is duplicated.
   def generate!(with_report: false)
-    current = find_or_create_account(CURRENT_NAME, subtype: "checking", opening: 8_000)
-    savings = find_or_create_account(SAVINGS_NAME, subtype: "savings", opening: 0)
+    accounts = ActiveRecord::Base.transaction do
+      @family = Family.find_by(name: FAMILY_NAME) || create_family
+      @user = family.users.find_by!(email: EMAIL)
+      @partner = family.users.find_by!(email: PARTNER_EMAIL)
 
-    if current.entries.where(entryable_type: "Transaction").none?
-      add_transaction(current, Date.new(2026, 5, 10), 1_500, "Car repair")        # pool 6,500: below Nisab, cash remains
-      add_transaction(current, Date.new(2026, 9, 1), -2_000, "Salary")            # pool 8,500
-      Transfer::Creator.new(
-        family: user.family, source_account_id: current.id, destination_account_id: savings.id,
-        date: Date.new(2026, 11, 20), amount: 1_000
-      ).create                                                                     # pool unchanged
-      add_transaction(current, Date.new(2026, 12, 1), -1_500, "Freelance payment") # pool 10,000
-      current.sync_later
-      savings.sync_later
+      current = account("Current account", "JOD", 3_000, subtype: "checking")
+      savings = account("Family savings", "USD", 4_000, subtype: "savings")
+      wallet = account("Shekel wallet", "ILS", 1_000, subtype: "checking")
+      card = card_account
+      partner_savings = account("Partner savings", "JOD", 5_000, subtype: "savings", owner: partner)
+      partner_savings.account_shares.find_or_initialize_by(user: user).update!(permission: "full_control")
+
+      if current.entries.where(entryable_type: "Transaction").none?
+        add_transaction(current, HAWL_START, -6_000, "Year-end bonus")        # the pool reaches Nisab
+        add_transaction(current, Date.new(2026, 5, 10), 3_000, "Car repair")  # below Nisab, cash remains
+        add_transaction(card, Date.new(2026, 10, 20), 100, "Pharmacy")        # billed 5 Nov, due 25 Nov
+      end
+
+      create_report(current, savings, wallet) if with_report && user.zakat_assessment.nil?
+      [ current, savings, wallet, card, partner_savings ]
     end
 
-    create_report(current, savings) if with_report && user.zakat_assessment.nil?
-
-    [ current, savings ]
+    accounts.each(&:sync_later)
+    accounts
   end
 
   private
-    def find_or_create_account(name, subtype:, opening:)
-      user.family.accounts.find_by(name: name, owner: user) ||
+    def create_family
+      family = Family.create!(name: FAMILY_NAME, currency: "JOD", locale: "en", country: "PS",
+                              timezone: "Asia/Hebron", date_format: "%d-%m-%Y")
+      family.users.create!(email: EMAIL, first_name: "Demo", last_name: "User", role: "admin",
+                           password: PASSWORD, onboarded_at: Time.current)
+      family.users.create!(email: PARTNER_EMAIL, first_name: "Demo", last_name: "Partner", role: "member",
+                           password: PASSWORD, onboarded_at: Time.current)
+      family
+    end
+
+    def account(name, currency, opening, subtype:, owner: user)
+      family.accounts.find_by(name: name, owner: owner) ||
         Account.create_and_sync(
-          {
-            family: user.family,
-            owner: user,
-            name: name,
-            balance: opening,
-            currency: "JOD",
-            accountable_type: "Depository",
-            accountable_attributes: { subtype: subtype }
-          },
-          opening_balance_date: OPENING_DATE
+          { family: family, owner: owner, name: name, balance: opening, currency: currency,
+            accountable_type: "Depository", accountable_attributes: { subtype: subtype } },
+          opening_balance_date: OPENING_DATE, skip_initial_sync: true
         )
     end
 
-    # Positive amounts are outflows, negative are inflows (Sure's convention).
-    def add_transaction(account, date, amount, name)
-      account.entries.create!(
-        date: date, amount: amount, currency: "JOD", name: name,
-        entryable: Transaction.new
-      )
+    def card_account
+      family.accounts.find_by(name: "Visa card", owner: user) ||
+        Account.create_and_sync(
+          { family: family, owner: user, name: "Visa card", balance: 0, currency: "JOD",
+            accountable_type: "CreditCard",
+            accountable_attributes: { subtype: "credit_card", statement_close_day: 5, due_day: 25 } },
+          opening_balance_date: OPENING_DATE, skip_initial_sync: true
+        )
     end
 
-    def create_report(current, savings)
-      assessment = user.build_zakat_assessment(
-        as_of_date: HAWL_DUE,
-        account_ids: [ current.id, savings.id ],
-        ownership_status: "confirmed",
-        coverage_status: "complete",
-        restricted_funds_status: "none",
-        interest_status: "none",
-        nisab_kind: "published",
-        nisab_amount: 7_000,
-        nisab_source_title: "Synthetic demo value, modelled on the 23 Feb 2026 Palestinian announcement",
-        nisab_source_date: Date.new(2026, 2, 23),
-        nisab_applicability_confirmed: true,
-        debt_status: "none",
-        hawl_start_date: HAWL_START,
-        hawl_due_date: HAWL_DUE,
-        hawl_start_status: "confirmed",
-        hawl_depletion_status: "not_depleted"
-      )
-      assessment.attest!(hawl_start_balance: ZakatAssessment::CashReader.new(assessment).pool_balance_on(HAWL_START))
-      assessment.save!
+    # Positive amounts are outflows (or charges on a card), negative are
+    # inflows, as everywhere in Sure.
+    def add_transaction(account, date, amount, name)
+      account.entries.create!(date: date, amount: amount, currency: account.currency, name: name, entryable: Transaction.new)
+    end
+
+    # The finished state: every question answered, for a quick check. The
+    # live demo starts without it and answers the questions on screen.
+    def create_report(current, savings, wallet)
+      assessment = ZakatAssessment.start_for!(user)
+      assessment.update!(as_of_date: REPORT_DATE, hawl_start_date: HAWL_START, hawl_start_source: "manual")
+      {
+        current => { ownership: "all_mine" },
+        savings => { ownership: "partly_mine", share_percent: 40 },
+        wallet => { ownership: "all_mine" }
+      }.each do |account, answers|
+        assessment.account_choices.find_by!(account: account)
+          .update!(answers.merge(restricted_status: "none", interest_status: "none"))
+      end
+      assessment.reload.confirm_coverage!
     end
 end
