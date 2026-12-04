@@ -1,0 +1,49 @@
+<%# A debt Sure reads from one of the user's liability accounts: keep Sure's
+    figure, leave it out, or correct it. For an account Sure cannot read a
+    due amount from, the user says what was due and unpaid on the date. %>
+<% line = @line %>
+<% review = line.status == :review || (line.kind == :resolved) %>
+<%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: "#{line.name} · #{line.currency}") %>
+  <% dialog.with_body do %>
+    <%= tag.div(class: "space-y-4", **zakat_page_direction_attributes) do %>
+      <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
+        <% if review %>
+          <p class="text-primary"><%= t("zakat_reports.debts.review_reasons.#{line.reason}", date: zakat_gregorian(@assessment.as_of_date)) %></p>
+        <% else %>
+          <p class="text-secondary"><%= t(".from_sure", date: zakat_date(line.due_on)) %></p>
+        <% end %>
+      </div>
+
+      <% if @item.errors.any? %>
+        <%= render DS::Alert.new(title: t(".errors_title"), variant: :error, live: :assertive) do %>
+          <ul class="list-disc ps-5"><% @item.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+        <% end %>
+      <% end %>
+
+      <%= styled_form_with model: @item, url: zakat_report_debt_decision_path(account_id: line.account.id, due_on: line.due_on.iso8601),
+                           method: :patch, class: "space-y-4", data: { controller: "zakat-form" } do |f| %>
+        <fieldset class="space-y-1">
+          <legend class="sr-only"><%= t(".title") %></legend>
+          <% options = review ? %w[exclude correct] : %w[keep exclude correct] %>
+          <% current = if @item.persisted? && !@item.included? then "exclude" elsif @item.amount.present? then "correct" elsif review then nil else "keep" end %>
+          <% options.each do |option| %>
+            <label class="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-primary hover:bg-surface-hover">
+              <%= radio_button_tag :decision, option, current == option, data: { action: "change->zakat-form#refresh" } %>
+              <span><%= t(".#{review ? :review_options : :options}.#{option}", date: zakat_gregorian(@assessment.as_of_date)) %></span>
+            </label>
+          <% end %>
+        </fieldset>
+
+        <div class="<%= "hidden" unless current == "correct" %> grid gap-3 sm:grid-cols-2" data-zakat-form-target="conditional" data-show-for="decision" data-show-value="correct">
+          <%= f.number_field :amount, label: t(".amount", currency: line.currency), min: 0, step: "any", inputmode: "decimal" %>
+          <%= f.number_field :share_percent, label: t(".share_percent"), min: 0, max: 100, step: "any", inputmode: "decimal" %>
+        </div>
+
+        <div class="flex justify-end">
+          <%= render DS::Button.new(text: t(".save"), type: :submit) %>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

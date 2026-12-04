@@ -1,0 +1,28 @@
+<%# locals: (debt:) %>
+<%= styled_form_with model: debt, url: (debt.persisted? ? zakat_report_debt_path(debt) : zakat_report_debts_path),
+                     method: (debt.persisted? ? :patch : :post), class: "space-y-4", data: { testid: "zakat-debt-form" } do |f| %>
+  <% if debt.errors.any? %>
+    <%= render DS::Alert.new(title: t("zakat_reports.debts.form.errors_title"), variant: :error, live: :assertive) do %>
+      <ul class="list-disc ps-5 space-y-1">
+        <% debt.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+
+  <p class="text-sm text-secondary"><%= t("zakat_reports.debts.form.intro", date: zakat_date(@assessment.as_of_date)) %></p>
+  <%= f.text_field :name, label: t("zakat_reports.debts.form.name"), required: true, maxlength: 120 %>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <%= f.number_field :amount, label: t("zakat_reports.debts.form.amount"), min: 0, step: "any", inputmode: "decimal", required: true %>
+    <%= f.text_field :currency, label: t("zakat_reports.debts.form.currency"), maxlength: 3, required: true, autocapitalize: "characters" %>
+  </div>
+  <%= render "zakat_reports/date_input", form: f, attribute: :due_on, value: debt.due_on, label: t("zakat_reports.debts.form.due_on"),
+             hint: t("zakat_reports.debts.form.due_on_hint") %>
+  <%= f.number_field :share_percent, label: t("zakat_reports.debts.form.share_percent"), min: 0, max: 100, step: "any", inputmode: "decimal" %>
+  <p class="text-xs text-secondary"><%= t("zakat_reports.debts.form.no_double_count") %></p>
+
+  <div class="flex flex-wrap justify-end gap-2">
+    <%= render DS::Button.new(text: t("zakat_reports.debts.form.save"), type: :submit) %>
+  </div>
+<% end %>

@@ -1,0 +1,61 @@
+<%# The user's own dated Nisab when no official publication covers the date:
+    a JOD amount or a price per gram of 24-karat gold, with its source. %>
+<% nisab = @evaluation.nisab %>
+<%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= tag.div(class: "space-y-4", **zakat_page_direction_attributes) do %>
+      <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
+        <% if nisab.kind == :gold_estimate && nisab.ready? %>
+          <p class="text-primary"><%= t(".current_gold", amount: zakat_amount_text(nisab.amount, ZakatAssessment::REPORT_CURRENCY), date: zakat_gregorian(nisab.gold_quote.quoted_on)) %></p>
+        <% elsif nisab.published? %>
+          <p class="text-primary"><%= t(".published") %></p>
+        <% else %>
+          <p class="text-primary"><%= t(".missing", date: zakat_date(@assessment.as_of_date)) %></p>
+        <% end %>
+        <p class="text-xs text-secondary"><%= t(".estimate_note") %></p>
+      </div>
+
+      <%= styled_form_with model: @assessment, url: zakat_report_threshold_path, method: :patch, class: "space-y-4",
+                           data: { controller: "zakat-form", testid: "zakat-threshold-form" } do |f| %>
+        <% if @assessment.errors.any? %>
+          <%= render DS::Alert.new(title: t(".errors_title"), variant: :error, live: :assertive) do %>
+            <ul class="list-disc ps-5"><% @assessment.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+          <% end %>
+        <% end %>
+
+        <fieldset class="space-y-1">
+          <legend class="text-sm font-medium text-primary"><%= t(".basis") %></legend>
+          <% ZakatAssessment::NISAB_OVERRIDE_BASES.each do |basis| %>
+            <label class="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-primary hover:bg-surface-hover">
+              <%= f.radio_button :nisab_override_basis, basis, data: { action: "change->zakat-form#refresh" } %>
+              <span><%= t(".bases.#{basis}") %></span>
+            </label>
+          <% end %>
+        </fieldset>
+
+        <div class="<%= "hidden" unless @assessment.nisab_override_basis == "amount" %>" data-zakat-form-target="conditional"
+             data-show-for="zakat_assessment[nisab_override_basis]" data-show-value="amount">
+          <%= f.number_field :nisab_override_amount, label: t(".amount"), min: 0, step: "any", inputmode: "decimal" %>
+        </div>
+        <div class="<%= "hidden" unless @assessment.nisab_override_basis == "gold_price" %>" data-zakat-form-target="conditional"
+             data-show-for="zakat_assessment[nisab_override_basis]" data-show-value="gold_price">
+          <%= f.number_field :nisab_override_gold_price, label: t(".gold_price"), min: 0, step: "any", inputmode: "decimal" %>
+        </div>
+
+        <%= render "zakat_reports/date_input", form: f, attribute: :nisab_override_on, value: @assessment.nisab_override_on,
+                   label: t(".date"), hint: t(".date_hint", days: ZakatAssessment::Rates::MAX_QUOTE_AGE_DAYS) %>
+        <%= f.text_field :nisab_override_source_title, label: t(".source_title"), maxlength: 255 %>
+        <%= f.url_field :nisab_override_source_url, label: t(".source_url"), placeholder: "https://" %>
+
+        <div class="flex flex-wrap justify-end gap-2">
+          <%= render DS::Button.new(text: t(".save"), type: :submit) %>
+        </div>
+      <% end %>
+
+      <% if @assessment.nisab_override_basis_in_database.present? %>
+        <%= render DS::Button.new(text: t(".remove"), variant: :ghost, href: zakat_report_threshold_path, method: :delete) %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

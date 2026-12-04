@@ -1,0 +1,122 @@
+<%# locals: (evaluation:) %>
+<%# The accounts in the report, one row each: name, own currency, the trusted
+    balance on the date, the user's share and what it adds in JOD, or one
+    reason it cannot yet. A row opens Account details. %>
+<% as_of = @assessment.as_of_date %>
+<% excluded = @assessment.account_choices.reject(&:included?).map(&:account).select { |account| @assessment.eligible_accounts.exists?(account.id) } %>
+<section id="zakat-accounts" class="space-y-3 scroll-mt-20" aria-labelledby="zakat-accounts-heading">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="zakat-accounts-heading" class="text-base font-medium text-primary"><%= t(".heading") %></h2>
+    <%= link_to t(".add_cash"), new_depository_path(return_to: zakat_report_path), class: "text-sm text-link underline" %>
+  </div>
+
+  <div class="rounded-xl bg-container shadow-border-xs">
+    <% if evaluation.account_lines.any? %>
+      <ul class="divide-y divide-primary" data-testid="zakat-account-rows">
+        <% evaluation.account_lines.each do |line| %>
+          <% account = line.account %>
+          <li id="zakat-account-<%= account.id %>" class="flex items-start gap-3 p-4" data-testid="zakat-account-row">
+            <%= form_with url: zakat_report_account_path(account), method: :patch, class: "pt-0.5", data: { controller: "auto-submit-form" } do %>
+              <%= hidden_field_tag "zakat_account_choice[included]", "0", id: nil %>
+              <%= check_box_tag "zakat_account_choice[included]", "1", true, id: "zakat_include_#{account.id}",
+                                class: "checkbox checkbox--light",
+                                aria: { label: t(".include_label", name: account.name) },
+                                data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "change" } %>
+            <% end %>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <%= link_to account.name, edit_zakat_report_account_path(account),
+                            class: "min-w-0 truncate font-medium text-primary hover:underline",
+                            data: { turbo_frame: "drawer", turbo_prefetch: false }, aria: { label: t(".details_label", name: account.name) } %>
+                <span class="text-sm font-medium text-primary privacy-sensitive" data-testid="zakat-account-contribution"><%= zakat_line_status(line) %></span>
+              </div>
+              <p class="flex flex-wrap gap-x-2 text-xs text-secondary">
+                <span><%= account.currency %></span>
+                <% if line.reading.ok? %>
+                  <span aria-hidden="true">·</span>
+                  <span class="privacy-sensitive">
+                    <%= t(line.reading.carried_forward?(as_of) ? ".balance_carried" : ".balance_on", date: zakat_gregorian(line.reading.balance_date)) %>
+                    <%= zakat_amount(line.reading.balance, account.currency) %>
+                  </span>
+                <% end %>
+                <span aria-hidden="true">·</span>
+                <span><%= zakat_share_label(line.choice, line) %></span>
+                <% if line.ok? && line.share&.positive? && line.share < 1 %>
+                  <span class="privacy-sensitive">(<%= zakat_amount(line.owned, account.currency) %>)</span>
+                <% end %>
+              </p>
+              <% if line.ok? && (line.restricted.to_d + line.interest.to_d).positive? %>
+                <p class="text-xs text-secondary privacy-sensitive">
+                  <%= t(".adjusted", amount: zakat_amount_text(line.restricted.to_d + line.interest.to_d, account.currency)) %>
+                </p>
+              <% end %>
+              <% unless line.ok? %>
+                <% reason = ZakatAssessment::Evaluation::Reason.new(key: line.reason, subject: account) %>
+                <% label, path, options = zakat_reason_fix(reason) %>
+                <% if label %>
+                  <%= link_to label, path, class: "inline-block text-xs text-link underline", **(options || {}) %>
+                <% end %>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="p-4 text-sm text-secondary"><%= t(".none_included") %></p>
+    <% end %>
+
+    <% if evaluation.undecided_accounts.any? %>
+      <div class="border-t border-primary p-4 space-y-2" id="zakat-new-accounts" data-testid="zakat-new-accounts">
+        <p class="text-sm font-medium text-primary"><%= t(".new_heading") %></p>
+        <ul class="space-y-2">
+          <% evaluation.undecided_accounts.each do |account| %>
+            <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span class="min-w-0 truncate text-primary"><%= account.name %> <span class="text-xs text-secondary"><%= account.currency %></span></span>
+              <span class="flex items-center gap-2">
+                <%= button_to t(".add"), zakat_report_account_path(account), method: :patch, params: { "zakat_account_choice[included]" => "1" },
+                              class: "text-link underline font-medium", form: { class: "inline" } %>
+                <%= button_to t(".leave_out"), zakat_report_account_path(account), method: :patch, params: { "zakat_account_choice[included]" => "0" },
+                              class: "text-secondary underline", form: { class: "inline" } %>
+              </span>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if excluded.any? %>
+      <details class="border-t border-primary p-4 text-sm" <%= "open" if evaluation.account_lines.empty? %>>
+        <summary class="cursor-pointer text-secondary"><%= t(".excluded_heading", count: excluded.size) %></summary>
+        <ul class="mt-2 space-y-2">
+          <% excluded.each do |account| %>
+            <li class="flex flex-wrap items-center justify-between gap-2">
+              <span class="min-w-0 truncate text-primary"><%= account.name %> <span class="text-xs text-secondary"><%= account.currency %></span></span>
+              <%= button_to t(".add_back"), zakat_report_account_path(account), method: :patch, params: { "zakat_account_choice[included]" => "1" },
+                            class: "text-link underline", form: { class: "inline" } %>
+            </li>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+
+    <div id="zakat-coverage" class="border-t border-primary p-4 scroll-mt-20" data-testid="zakat-coverage">
+      <% if @assessment.coverage_confirmed? %>
+        <p class="flex items-start gap-2 text-sm text-primary">
+          <%= icon("circle-check", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-success") %>
+          <span><%= t(".coverage_confirmed", date: zakat_gregorian(as_of)) %></span>
+        </p>
+      <% else %>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-primary"><%= t(".coverage_question", date: zakat_date(as_of)) %></p>
+          <div class="flex flex-wrap items-center gap-2">
+            <%= render DS::Button.new(text: t(".coverage_confirm"), variant: :secondary, size: :sm, href: zakat_report_path(confirm: "coverage", fingerprint: @assessment.coverage_fingerprint), method: :patch) %>
+            <%= render DS::Link.new(text: t(".add_cash"), variant: "ghost", size: :sm, href: new_depository_path(return_to: zakat_report_path)) %>
+          </div>
+        </div>
+      <% end %>
+      <% if @unsupported_accounts.present? %>
+        <p class="mt-2 text-xs text-secondary"><%= t(".unsupported", names: @unsupported_accounts.first(4).map(&:name).to_sentence, count: @unsupported_accounts.size) %></p>
+      <% end %>
+    </div>
+  </div>
+</section>

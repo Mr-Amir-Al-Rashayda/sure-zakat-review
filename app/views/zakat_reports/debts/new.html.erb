@@ -1,0 +1,8 @@
+<%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= tag.div(**zakat_page_direction_attributes) do %>
+      <%= render "zakat_reports/debts/form", debt: @debt %>
+    <% end %>
+  <% end %>
+<% end %>

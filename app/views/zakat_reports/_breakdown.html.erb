@@ -1,0 +1,33 @@
+<%# locals: (evaluation:, result:) %>
+<%# The calculation as four steps a reader can follow. Totals come straight
+    from the unrounded sums; each figure is rounded only for display. %>
+<% currency = ZakatAssessment::REPORT_CURRENCY %>
+<% ready = !result.verdict.in?(%i[updating review_needed]) %>
+<% steps = [
+     [ :cash, (ready ? result.cash_total : nil), false ],
+     [ :debt, (ready ? result.debt_total : nil), true ],
+     [ :base, result.base, false ],
+     [ :zakat, result.amount, false ]
+   ] %>
+<section aria-labelledby="zakat-breakdown-heading" class="space-y-2" data-testid="zakat-breakdown">
+  <h2 id="zakat-breakdown-heading" class="sr-only"><%= t(".heading") %></h2>
+  <ol class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+    <% steps.each_with_index do |(key, amount, negative), index| %>
+      <li class="relative rounded-xl bg-container shadow-border-xs p-4 space-y-1">
+        <p class="text-xs text-secondary"><%= t(".steps.#{key}") %></p>
+        <p class="text-lg font-medium text-primary privacy-sensitive" data-testid="zakat-step-<%= key %>">
+          <% if amount %>
+            <%= zakat_amount(amount, currency, negative: negative) %>
+          <% elsif key == :zakat && ready %>
+            <span class="text-secondary"><%= t(".no_zakat.#{result.verdict}", default: t(".not_yet")) %></span>
+          <% else %>
+            <span class="text-secondary"><%= t("zakat_reports.common.unavailable") %></span>
+          <% end %>
+        </p>
+        <% if index < steps.size - 1 %>
+          <%= icon("arrow-right", size: "sm", color: "current", class: "hidden lg:block absolute top-1/2 -end-3 -translate-y-1/2 text-subdued rtl:rotate-180") %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+</section>

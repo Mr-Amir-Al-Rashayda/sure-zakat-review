@@ -1,0 +1,14 @@
+<%# No account the method can read yet: say what counts and offer Sure's own
+    account creation, which comes back here. %>
+<%= render DS::Card.new(class: "gap-4 max-w-2xl", data: { testid: "zakat-empty" }) do %>
+  <div class="flex items-start gap-3">
+    <%= render DS::FilledIcon.new(variant: :container, icon: "hand-coins", size: "md", rounded: true) %>
+    <div class="space-y-1">
+      <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
+      <p class="text-sm text-secondary"><%= t(".body") %></p>
+    </div>
+  </div>
+  <div>
+    <%= render DS::Link.new(text: t(".add_account"), variant: "primary", icon: "plus", href: new_depository_path(return_to: zakat_report_path)) %>
+  </div>
+<% end %>

@@ -1,0 +1,40 @@
+# Every Zakat report request works on the signed-in user's own report and
+# nothing else. The first visit starts one (today, eligible accounts included,
+# nothing declared); a report saved before per-account choices is converted
+# on its next read.
+module ZakatReportScoped
+  extend ActiveSupport::Concern
+
+  included do
+    before_action :set_zakat_assessment
+  end
+
+  private
+    def set_zakat_assessment
+      @assessment = Current.user.zakat_assessment || ZakatAssessment.start_for!(Current.user)
+      @assessment.upgrade_legacy_inputs!
+    end
+
+    def zakat_evaluation
+      @evaluation ||= @assessment.evaluation(today: Date.current)
+    end
+
+    # Forms in the drawer submit inside its frame, so a successful save asks
+    # Turbo to visit the report; everything else is a plain redirect.
+    def back_to_report(anchor: nil, **messages)
+      url = zakat_report_path(anchor: anchor)
+      respond_to do |format|
+        format.turbo_stream do
+          messages.each { |key, message| flash[key] = message }
+          render turbo_stream: turbo_stream.action(:redirect, url)
+        end
+        format.html { redirect_to url, **messages }
+      end
+    end
+
+    # Gregorian or Hijri date fields under `prefix` (see _date_input), as one
+    # canonical Date; nil when blank, :invalid when they do not form a date.
+    def zakat_date_param(scope, prefix)
+      ZakatAssessment::DateInput.new(scope, prefix: prefix, offset: @assessment.hijri_offset_days).date
+    end
+end

@@ -1,0 +1,115 @@
+<%# locals: (evaluation:, result:) %>
+<%# Everything behind the figures, in one place and out of the way: the
+    rates with their direction, date and publisher, how the Nisab was set,
+    the Hijri convention, the method version, rules and sources. %>
+<% nisab = evaluation.nisab %>
+<div id="zakat-details" class="scroll-mt-20">
+  <%= render DS::Disclosure.new(title: t(".heading"), align: :left, variant: :default) do %>
+    <div class="space-y-5 text-sm text-secondary">
+      <section class="space-y-2">
+        <h3 class="text-sm font-medium text-primary"><%= t(".rates_heading") %></h3>
+        <% if evaluation.quotes_used.any? %>
+          <ul class="space-y-2" data-testid="zakat-rates">
+            <% evaluation.quotes_used.each do |quote| %>
+              <li class="flex flex-wrap items-baseline justify-between gap-2">
+                <span>
+                  <% if quote.usable? %>
+                    <%= zakat_rate_text(quote) %>
+                  <% else %>
+                    <span class="text-primary"><%= quote.base %></span>
+                  <% end %>
+                </span>
+                <span class="text-xs">
+                  <%= t(".quote_status.#{quote.status}", date: (quote.quoted_on ? zakat_gregorian(quote.quoted_on) : nil)) %>
+                  <% if quote.provider %>
+                    · <%= zakat_external_link(zakat_provider_name(quote.provider), ZakatReportsHelper::ZAKAT_PROVIDER_URLS[quote.provider]) %>
+                  <% elsif quote.status == :override %>
+                    · <%= zakat_external_link(quote.source_title, quote.source_url) %>
+                  <% end %>
+                  <% if quote.retrieved_at %>
+                    · <%= t(".retrieved", time: l(quote.retrieved_at, format: :short)) %>
+                  <% end %>
+                  <% if quote.base != ZakatAssessment::Rates::GOLD && (!quote.usable? || quote.status == :override) %>
+                    · <%= link_to t(".enter_rate"), edit_zakat_report_rate_path(quote.base), class: "text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+                  <% end %>
+                </span>
+              </li>
+            <% end %>
+          </ul>
+          <p class="text-xs"><%= t(".rates_note", days: ZakatAssessment::Rates::MAX_QUOTE_AGE_DAYS) %></p>
+        <% else %>
+          <p><%= t(".rates_none") %></p>
+        <% end %>
+      </section>
+
+      <section class="space-y-1">
+        <h3 class="text-sm font-medium text-primary"><%= t(".nisab_heading") %></h3>
+        <% case (nisab.ready? ? nisab.kind : nisab.status) %>
+        <% when :pending %>
+          <p><%= t(".nisab_pending") %></p>
+        <% when :published %>
+          <% publication = nisab.publication %>
+          <p><%= t(".nisab_published", authority: t("zakat_reports.nisab.publishers.#{publication.key}"),
+                   amount: zakat_amount_text(publication.amount, publication.currency),
+                   decided: zakat_gregorian(publication.decided_on), published: zakat_gregorian(publication.published_on),
+                   from: zakat_gregorian(publication.applies_from), until: zakat_gregorian(publication.applies_until)) %></p>
+          <p><%= zakat_external_link(t(".publication_link"), publication.url) %> · <%= zakat_external_link(t(".decision_link"), publication.decision_url) %></p>
+        <% when :gold_estimate %>
+          <p><%= t(".nisab_gold", grams: ZakatAssessment::Nisab::GOLD_GRAMS,
+                   price: zakat_amount_text(nisab.gold_price_per_gram, ZakatAssessment::REPORT_CURRENCY),
+                   ounce: zakat_amount_text(nisab.gold_quote.rate, ZakatAssessment::REPORT_CURRENCY),
+                   grams_per_ounce: ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE.to_s("F"),
+                   date: zakat_gregorian(nisab.gold_quote.quoted_on),
+                   provider: zakat_provider_name(nisab.gold_quote.provider)) %></p>
+        <% when :override_amount %>
+          <p><%= t(".nisab_override_amount", date: zakat_gregorian(@assessment.nisab_override_on)) %>
+             <%= zakat_external_link(@assessment.nisab_override_source_title, @assessment.nisab_override_source_url) %></p>
+        <% when :override_gold_price %>
+          <p><%= t(".nisab_override_gold", grams: ZakatAssessment::Nisab::GOLD_GRAMS,
+                   price: zakat_amount_text(nisab.gold_price_per_gram, ZakatAssessment::REPORT_CURRENCY),
+                   date: zakat_gregorian(@assessment.nisab_override_on)) %>
+             <%= zakat_external_link(@assessment.nisab_override_source_title, @assessment.nisab_override_source_url) %></p>
+        <% else %>
+          <p><%= t(".nisab_missing") %></p>
+        <% end %>
+        <% if nisab.kind != :published %>
+          <p class="text-xs"><%= t(".nisab_reference") %></p>
+        <% end %>
+        <% legacy_amount = @assessment[:nisab_amount] %>
+        <% if legacy_amount.present? && @assessment[:currency].present? && @assessment[:currency] != ZakatAssessment::REPORT_CURRENCY %>
+          <p class="text-xs text-warning"><%= t(".legacy_threshold", amount: zakat_amount_text(legacy_amount, @assessment[:currency])) %></p>
+        <% end %>
+      </section>
+
+      <section class="space-y-1">
+        <h3 class="text-sm font-medium text-primary"><%= t(".hawl_heading") %></h3>
+        <p><%= t(".hijri_convention") %></p>
+        <% if @assessment.hijri_offset_days.nonzero? %>
+          <p><%= t(".hijri_offset", count: @assessment.hijri_offset_days) %></p>
+        <% end %>
+      </section>
+
+      <section class="space-y-1">
+        <h3 class="text-sm font-medium text-primary"><%= t(".method_heading") %></h3>
+        <p><%= t(".method", version: ZakatAssessment::METHODOLOGY_VERSION) %></p>
+        <ul class="space-y-2">
+          <% ZakatReportsHelper::ZAKAT_RULE_SOURCES.each do |rule, sources| %>
+            <li>
+              <span class="font-medium text-primary"><%= rule %></span> — <%= t("zakat_reports.rules.#{rule}") %>
+              <span class="block text-xs"><%= safe_join(sources.map { |source| zakat_source_link(source) }, " · ") %></span>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+
+      <section class="space-y-1">
+        <h3 class="text-sm font-medium text-primary"><%= t(".assumptions_heading") %></h3>
+        <ul class="list-disc ps-5 space-y-1">
+          <% t(".assumptions").each do |item| %>
+            <li><%= item %></li>
+          <% end %>
+        </ul>
+      </section>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,82 @@
+<%# locals: (evaluation:, result:) %>
+<%# Eligible cash against the Nisab on one horizontal bar, with the Nisab
+    marked and both values written out. The comparison is exact (unrounded);
+    against an estimated threshold it says so. %>
+<% nisab = evaluation.nisab %>
+<% base = result.base %>
+<% comparison = result.comparison %>
+<% scale = [ base, nisab.amount ].compact.max %>
+<% scale = scale && scale.positive? ? scale * BigDecimal("1.15") : nil %>
+<%= render DS::Card.new(class: "gap-4", id: "zakat-nisab", data: { testid: "zakat-nisab" }) do %>
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div class="space-y-1 min-w-0">
+      <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
+      <p class="text-xs text-secondary" data-testid="zakat-nisab-source">
+        <% case (nisab.ready? ? nisab.kind : nisab.status) %>
+        <% when :pending %>
+          <%= t(".pending") %>
+        <% when :published %>
+          <%= zakat_external_link(t("zakat_reports.nisab.publishers.#{nisab.publication.key}"), nisab.publication.url) %>
+          · <%= zakat_gregorian(nisab.publication.published_on) %>
+        <% when :gold_estimate %>
+          <%= t(".gold_estimate") %><% if nisab.gold_quote&.quoted_on %> · <%= zakat_gregorian(nisab.gold_quote.quoted_on) %><% end %>
+        <% when :override_amount, :override_gold_price %>
+          <%= t(".override", source: @assessment.nisab_override_source_title) %> · <%= zakat_gregorian(@assessment.nisab_override_on) %>
+        <% else %>
+          <%= t(".needs_price") %>
+        <% end %>
+      </p>
+    </div>
+    <div class="text-end">
+      <p class="text-base font-medium text-primary" data-testid="zakat-nisab-amount"><%= nisab.amount ? zakat_amount(nisab.amount, ZakatAssessment::REPORT_CURRENCY) : t(nisab.status == :pending ? ".pending" : ".needs_price") %></p>
+      <% unless nisab.published? %>
+        <%= link_to (nisab.ready? ? t(".edit_threshold") : t(".set_threshold")), edit_zakat_report_threshold_path,
+                    class: "text-xs text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+      <% end %>
+    </div>
+  </div>
+
+  <figure class="space-y-3">
+    <% if scale %>
+      <div class="relative h-3 rounded-full bg-surface-inset" aria-hidden="true">
+        <% if base %>
+          <div class="absolute inset-y-0 start-0 rounded-full <%= comparison == :below ? "bg-gray-400" : "bg-success" %>" style="width: <%= zakat_bar_percent(base, scale) %>%"></div>
+        <% end %>
+        <% if nisab.amount %>
+          <div class="absolute -inset-y-1.5 w-0.5 bg-primary" style="inset-inline-start: <%= zakat_bar_percent(nisab.amount, scale) %>%"></div>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="h-3 rounded-full bg-surface-inset" aria-hidden="true"></div>
+    <% end %>
+
+    <figcaption class="space-y-2">
+      <p class="flex items-center gap-2 text-sm font-medium text-primary" data-testid="zakat-comparison">
+        <% case comparison %>
+        <% when :above, :at %>
+          <%= icon("circle-check", size: "sm", color: "current", class: "text-success shrink-0") %>
+          <span><%= t(".#{comparison}") %></span>
+        <% when :below %>
+          <%= icon("circle-minus", size: "sm", color: "current", class: "text-secondary shrink-0") %>
+          <span><%= t(".below") %></span>
+        <% else %>
+          <%= icon("circle-dashed", size: "sm", color: "current", class: "text-secondary shrink-0") %>
+          <span><%= t(".unavailable") %></span>
+        <% end %>
+      </p>
+      <% if nisab.estimated? && comparison != :unavailable %>
+        <p class="text-xs text-secondary"><%= t(".estimated_qualifier") %></p>
+      <% end %>
+      <dl class="grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt class="text-xs text-secondary"><%= t(".eligible_cash") %></dt>
+          <dd class="font-medium text-primary privacy-sensitive"><%= zakat_amount(base, ZakatAssessment::REPORT_CURRENCY) %></dd>
+        </div>
+        <div class="text-end">
+          <dt class="text-xs text-secondary"><%= t(".threshold") %></dt>
+          <dd class="font-medium text-primary"><%= zakat_amount(nisab.amount, ZakatAssessment::REPORT_CURRENCY) %></dd>
+        </div>
+      </dl>
+    </figcaption>
+  </figure>
+<% end %>

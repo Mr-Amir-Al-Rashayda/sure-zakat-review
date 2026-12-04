@@ -1,0 +1,83 @@
+<%# locals: (evaluation:) %>
+<%# Debts due and unpaid on the report date. Figures read from Sure say where
+    they come from; the user's own figures say so too. Liabilities Sure cannot
+    read a due amount from wait for the user, with the fact that is missing. %>
+<% as_of = @assessment.as_of_date %>
+<% lines = evaluation.debt_lines %>
+<% shown = lines.reject { |line| line.status.in?(%i[paid not_due]) } %>
+<% quiet = lines.select { |line| line.status.in?(%i[paid not_due]) } %>
+<section id="zakat-debts" class="space-y-3 scroll-mt-20" aria-labelledby="zakat-debts-heading">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="zakat-debts-heading" class="text-base font-medium text-primary"><%= t(".heading", date: zakat_gregorian(as_of)) %></h2>
+    <%= link_to t(".add_other"), new_zakat_report_debt_path, class: "text-sm text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+  </div>
+
+  <div class="rounded-xl bg-container shadow-border-xs">
+    <% if shown.any? %>
+      <ul class="divide-y divide-primary" data-testid="zakat-debt-rows">
+        <% shown.each do |line| %>
+          <li class="flex flex-wrap items-start justify-between gap-3 p-4" data-testid="zakat-debt-row">
+            <div class="min-w-0 flex-1 space-y-1">
+              <p class="font-medium text-primary truncate"><%= line.name %></p>
+              <p class="text-xs text-secondary">
+                <%= line.status == :review ? t(".sources.review") : t(".sources.#{line.kind}", due: (line.due_on && zakat_gregorian(line.due_on))) %>
+                <% if line.share && line.share < 1 %>
+                  · <%= t(".share", percent: zakat_percent(line.share)) %>
+                <% end %>
+              </p>
+              <% if line.status == :review %>
+                <p class="text-xs text-warning"><%= t(".review_reasons.#{line.reason}", date: zakat_gregorian(as_of)) %></p>
+              <% elsif line.status == :pending %>
+                <p class="text-xs text-secondary"><%= t(".pending") %></p>
+              <% end %>
+            </div>
+            <div class="text-end space-y-1">
+              <% case line.status %>
+              <% when :due %>
+                <p class="text-sm font-medium text-primary privacy-sensitive"><%= zakat_amount(line.owed, line.currency, negative: true) %></p>
+                <% if line.currency != ZakatAssessment::REPORT_CURRENCY %>
+                  <p class="text-xs text-secondary privacy-sensitive"><%= line.owed_jod ? zakat_amount(line.owed_jod, ZakatAssessment::REPORT_CURRENCY, negative: true) : t(".rate_needed") %></p>
+                <% end %>
+              <% when :excluded %>
+                <p class="text-sm text-secondary"><%= t(".excluded") %></p>
+              <% end %>
+              <% if line.kind == :manual %>
+                <%= link_to t(".change"), edit_zakat_report_debt_path(line.item), class: "text-xs text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+              <% elsif line.status != :pending %>
+                <%= link_to (line.status == :review ? t(".resolve") : t(".change")),
+                            edit_zakat_report_debt_decision_path(account_id: line.account.id, due_on: line.due_on.iso8601),
+                            class: "text-xs text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="p-4 text-sm text-secondary"><%= t(".none_listed") %></p>
+    <% end %>
+
+    <% if quiet.any? %>
+      <ul class="border-t border-primary p-4 space-y-1 text-xs text-secondary">
+        <% quiet.each do |line| %>
+          <li><%= t(".quiet.#{line.status}", name: line.name, date: (line.due_on ? zakat_gregorian(line.due_on) : "")) %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <div class="border-t border-primary p-4" data-testid="zakat-debts-confirmation">
+      <% if evaluation.debts_confirmed? %>
+        <p class="flex items-start gap-2 text-sm text-primary">
+          <%= icon("circle-check", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-success") %>
+          <span><%= t(".confirmed", date: zakat_gregorian(as_of)) %></span>
+        </p>
+      <% else %>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-primary">
+            <%= t(@assessment.debts_confirmed_on == as_of && @assessment.debts_confirmed_fingerprint.present? ? ".changed" : ".question", date: zakat_date(as_of)) %>
+          </p>
+          <%= render DS::Button.new(text: t(".confirm"), variant: :secondary, size: :sm, href: zakat_report_path(confirm: "debts", fingerprint: evaluation.debts_fingerprint), method: :patch) %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</section>

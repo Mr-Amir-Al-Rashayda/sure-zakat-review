@@ -1,0 +1,30 @@
+<%# A dated rate for one currency, entered with its source when no provider
+    quotes the pair for the date. Its direction is fixed: 1 unit = rate JOD. %>
+<%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
+  <% dialog.with_header(title: t(".title", currency: @currency)) %>
+  <% dialog.with_body do %>
+    <%= tag.div(class: "space-y-4", **zakat_page_direction_attributes) do %>
+      <p class="text-sm text-secondary"><%= t(".intro", currency: @currency, date: zakat_date(@assessment.as_of_date)) %></p>
+
+      <% if @errors.present? %>
+        <%= render DS::Alert.new(title: t(".errors_title"), variant: :error, live: :assertive) do %>
+          <ul class="list-disc ps-5"><% @errors.each do |field| %><li><%= t(".errors.#{field}", days: ZakatAssessment::Rates::MAX_QUOTE_AGE_DAYS) %></li><% end %></ul>
+        <% end %>
+      <% end %>
+
+      <%= styled_form_with scope: :rate, url: zakat_report_rate_path(@currency), method: :patch, class: "space-y-4" do |f| %>
+        <%= f.number_field :rate, label: t(".rate", currency: @currency), value: @override[:rate]&.to_s, min: 0, step: "any", inputmode: "decimal" %>
+        <%= render "zakat_reports/date_input", form: f, attribute: :on, value: @override[:on], label: t(".date") %>
+        <%= f.text_field :source_title, label: t(".source_title"), value: @override[:source_title], maxlength: 255 %>
+        <%= f.url_field :source_url, label: t(".source_url"), value: @override[:source_url], placeholder: "https://" %>
+        <div class="flex justify-end">
+          <%= render DS::Button.new(text: t(".save"), type: :submit) %>
+        </div>
+      <% end %>
+
+      <% if @assessment.rate_overrides.to_h.key?(@currency) %>
+        <%= render DS::Button.new(text: t(".remove"), variant: :ghost, href: zakat_report_rate_path(@currency), method: :delete) %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

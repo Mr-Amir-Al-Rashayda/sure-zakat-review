@@ -1,0 +1,42 @@
+<%# locals: (form:, attribute:, value:, label:, hint: nil) %>
+<%# A date typed in the Gregorian or the Hijri calendar. Only one canonical
+    Date is saved; the line under the fields shows it in both calendars, as
+    the server converts it, so preview, save and report agree. %>
+<% hijri = value.is_a?(Date) && ZakatAssessment::SUPPORTED_DATES.cover?(value) ? ZakatAssessment::Hijri.from_date(value, offset: @assessment.hijri_offset_days) : nil %>
+<% frame_id = "zakat_#{attribute}_preview" %>
+<fieldset class="space-y-2" data-controller="zakat-date" data-zakat-date-url-value="<%= zakat_report_date_preview_path %>">
+  <legend class="text-sm font-medium text-primary"><%= label %></legend>
+  <% if hint %>
+    <p class="text-xs text-secondary"><%= hint %></p>
+  <% end %>
+  <div class="flex flex-wrap gap-4 text-sm text-primary">
+    <% %w[gregorian hijri].each do |calendar| %>
+      <label class="flex items-center gap-2">
+        <%= form.radio_button "#{attribute}_calendar", calendar, checked: calendar == "gregorian",
+                              data: { zakat_date_target: "calendar", action: "zakat-date#toggle" } %>
+        <%= t("zakat_reports.date_input.#{calendar}") %>
+      </label>
+    <% end %>
+  </div>
+
+  <div data-zakat-date-target="gregorian">
+    <%= form.date_field attribute, label: t("zakat_reports.date_input.gregorian_date"), value: (value.is_a?(Date) ? value.iso8601 : nil),
+                        data: { zakat_date_target: "gregorianInput", action: "change->zakat-date#refresh" } %>
+  </div>
+
+  <div class="hidden grid grid-cols-3 gap-2" data-zakat-date-target="hijri">
+    <%= form.number_field "#{attribute}_hijri_day", label: t("zakat_reports.date_input.day"), value: hijri&.day, min: 1, max: 30, inputmode: "numeric",
+                          data: { zakat_date_target: "hijriDay", action: "input->zakat-date#refresh" } %>
+    <%= form.select "#{attribute}_hijri_month",
+                    ZakatAssessment::Hijri::MONTH_KEYS.each_with_index.map { |key, index| [ t("zakat_reports.calendar.hijri_months.#{key}"), index + 1 ] },
+                    { label: t("zakat_reports.date_input.month"), selected: hijri&.month },
+                    { data: { zakat_date_target: "hijriMonth", action: "change->zakat-date#refresh" } } %>
+    <%= form.number_field "#{attribute}_hijri_year", label: t("zakat_reports.date_input.year"), value: hijri&.year,
+                          min: ZakatAssessment::Hijri::MIN_YEAR, max: ZakatAssessment::Hijri::MAX_YEAR, inputmode: "numeric",
+                          data: { zakat_date_target: "hijriYear", action: "input->zakat-date#refresh" } %>
+  </div>
+
+  <%= turbo_frame_tag frame_id, data: { zakat_date_target: "preview" } do %>
+    <%= render "zakat_reports/date_previews/preview_body", date: value %>
+  <% end %>
+</fieldset>

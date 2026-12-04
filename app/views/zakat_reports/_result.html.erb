@@ -1,0 +1,89 @@
+<%# locals: (evaluation:, result:) %>
+<%# The result first: one plain state, the figure that state allows, one
+    line of explanation, then only what is missing, each with its fix.
+    role=status lets a screen reader hear the state when a refresh morphs it. %>
+<% icons = { zakat_due: "hand-coins", estimated: "calculator", hawl_in_progress: "hourglass", below_nisab: "circle-check", updating: "loader-circle", review_needed: "circle-alert" } %>
+<% tones = { zakat_due: "text-primary", estimated: "text-warning", hawl_in_progress: "text-secondary", below_nisab: "text-success", updating: "text-secondary", review_needed: "text-warning" } %>
+<%= render DS::Card.new(class: "gap-4", id: "zakat-result", data: { testid: "zakat-result", verdict: result.verdict }) do %>
+  <div role="status" aria-live="polite" class="space-y-2">
+    <h2 class="flex items-center gap-2 text-base font-medium <%= tones[result.verdict] %>" data-testid="zakat-state">
+      <%= icon(icons[result.verdict], size: "sm", color: "current", class: (result.verdict == :updating ? "animate-spin" : nil)) %>
+      <span><%= t("zakat_reports.verdicts.#{result.verdict}.label") %></span>
+    </h2>
+
+    <% if result.amount %>
+      <p class="text-3xl lg:text-4xl font-medium text-primary privacy-sensitive" data-testid="zakat-amount">
+        <%= zakat_amount(result.amount, result.currency) %>
+      </p>
+    <% end %>
+
+    <p class="text-sm text-secondary">
+      <% case result.verdict %>
+      <% when :zakat_due %>
+        <%= t("zakat_reports.verdicts.zakat_due.body", date: zakat_date(result.as_of)) %>
+      <% when :estimated %>
+        <%= t("zakat_reports.verdicts.estimated.body") %>
+      <% when :hawl_in_progress %>
+        <%= t("zakat_reports.verdicts.hawl_in_progress.body", due_date: zakat_date(result.hawl.due_date)) %>
+      <% when :below_nisab %>
+        <%= t("zakat_reports.verdicts.below_nisab.#{result.nisab_estimated ? :body_estimated : :body}") %>
+      <% when :updating %>
+        <%= t("zakat_reports.verdicts.updating.#{evaluation.data_status == :updating ? :body : :body_rates}") %>
+      <% else %>
+        <%= t("zakat_reports.verdicts.review_needed.body") %>
+      <% end %>
+    </p>
+  </div>
+
+  <% if result.verdict == :estimated && result.conditions.any? %>
+    <ul class="space-y-1 text-sm text-primary" data-testid="zakat-conditions">
+      <% result.conditions.each do |condition| %>
+        <li class="flex items-start gap-2">
+          <%= icon("info", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-secondary") %>
+          <span>
+            <%= zakat_condition_text(condition, evaluation) %>
+            <% if condition == :hawl_past_due %>
+              <%= button_to t("zakat_reports.conditions.view_due_date"), zakat_report_date_path, method: :patch,
+                            params: { "zakat_assessment[as_of_date]" => result.hawl.due_date.iso8601 },
+                            form: { class: "inline" }, class: "text-link underline font-medium" %>
+            <% elsif condition.to_s.start_with?("hawl_") %>
+              <%= link_to t("zakat_reports.conditions.review_hawl"), edit_zakat_report_hawl_path, class: "text-link underline font-medium", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+            <% end %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% if result.verdict == :review_needed %>
+    <% shown = evaluation.reasons.first(5) %>
+    <ul class="space-y-2 text-sm text-primary" data-testid="zakat-reasons">
+      <% shown.each do |reason| %>
+        <li class="flex items-start gap-2">
+          <%= icon("circle-dot", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-warning") %>
+          <span><%= zakat_reason_with_fix(reason) %></span>
+        </li>
+      <% end %>
+    </ul>
+    <% if evaluation.reasons.size > shown.size %>
+      <p class="text-xs text-secondary"><%= t(".more_items", count: evaluation.reasons.size - shown.size) %></p>
+    <% end %>
+
+    <% known = evaluation.account_lines.count(&:ok?) %>
+    <% if known.positive? %>
+      <p class="text-sm text-secondary" data-testid="zakat-partial">
+        <%= t(".known_so_far", count: known, total: evaluation.account_lines.size) %>
+        <span class="font-medium text-primary privacy-sensitive"><%= zakat_amount(evaluation.known_cash_total, ZakatAssessment::REPORT_CURRENCY) %></span>
+      </p>
+    <% end %>
+  <% end %>
+
+  <% if evaluation.stale_accounts.any? && evaluation.data_status.in?(%i[stale failed]) %>
+    <div id="zakat-sync" class="flex flex-wrap items-center gap-2">
+      <% evaluation.stale_accounts.each do |account| %>
+        <%= render DS::Button.new(text: t(".sync_account", name: account.name), variant: :secondary, icon: "refresh-cw",
+                                  href: sync_account_path(account), method: :post) %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

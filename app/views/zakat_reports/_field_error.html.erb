@@ -1,4 +1,0 @@
-<%# locals: (assessment:, attribute:) %>
-<% if assessment.errors[attribute].any? %>
-  <p id="zakat_<%= attribute %>_error" class="mt-1 text-xs text-destructive px-1"><%= assessment.errors.full_messages_for(attribute).to_sentence %></p>
-<% end %>

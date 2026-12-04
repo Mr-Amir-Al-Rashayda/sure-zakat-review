@@ -490,9 +490,24 @@ Rails.application.routes.draw do
     delete :destroy_all, on: :collection
   end
 
-  # The signed-in user's own Zakat report (PS-CASH-V1); one per user, so the
-  # URL carries no id.
-  resource :zakat_report, path: "reports/zakat", only: %i[show new create edit update]
+  # The signed-in user's own Zakat report; one per user, so the URL carries no
+  # report id. Account and debt ids below are checked against what the user
+  # may read on every request.
+  resource :zakat_report, path: "reports/zakat", only: %i[show update]
+  get "reports/zakat/new", to: redirect("/reports/zakat")
+  get "reports/zakat/edit", to: redirect("/reports/zakat")
+  scope "reports/zakat", module: :zakat_reports, as: :zakat_report do
+    resources :accounts, only: %i[edit update], param: :account_id do
+      get :preview, on: :member
+    end
+    resources :debts, only: %i[new create edit update destroy]
+    resource :debt_decision, only: %i[edit update]
+    resource :threshold, only: %i[edit update destroy]
+    resources :rates, only: %i[edit update destroy], param: :currency
+    resource :hawl, only: %i[edit update]
+    resource :date, only: %i[edit update]
+    resource :date_preview, only: :show
+  end
 
   resources :reports, only: %i[index] do
     patch :update_preferences, on: :collection

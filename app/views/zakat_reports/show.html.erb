@@ -1,18 +1,35 @@
-<%= tag.div class: "space-y-6 pb-6 lg:pb-12", **zakat_page_direction_attributes do %>
+<% evaluation = @evaluation %>
+<% result = evaluation.result %>
+<%= tag.div class: "space-y-6 pb-24 lg:pb-12", data: { testid: "zakat-report" }, **zakat_page_direction_attributes do %>
   <header class="flex flex-wrap items-start justify-between gap-4">
     <div class="space-y-1 min-w-0">
       <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t("zakat_reports.title") %></h1>
-      <p class="text-sm lg:text-base text-secondary"><%= t(".subtitle") %></p>
+      <p class="text-sm lg:text-base text-secondary" data-testid="zakat-as-of">
+        <%= zakat_date(@assessment.as_of_date) %>
+        <%= link_to t(".change_date"), edit_zakat_report_date_path, class: "ms-2 text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+      </p>
     </div>
 
-    <% if @assessment %>
-      <%= render DS::Link.new(text: t(".edit_setup"), variant: "outline", icon: "pencil", href: edit_zakat_report_path) %>
+    <% first_reason = evaluation.reasons.first %>
+    <% fix = first_reason && zakat_reason_fix(first_reason) %>
+    <% if fix %>
+      <%= render DS::Link.new(text: t(".review_details"), variant: "primary", icon: "list-checks", href: fix[1], **(fix[2] || {})) %>
+    <% elsif !evaluation.no_accounts? %>
+      <%= render DS::Link.new(text: t(".update_accounts"), variant: "outline", icon: "wallet", href: "#zakat-accounts") %>
     <% end %>
   </header>
 
-  <% if @assessment %>
-    <%= render "zakat_reports/report", assessment: @assessment, evaluation: @evaluation %>
+  <% if evaluation.no_accounts? %>
+    <%= render "zakat_reports/empty" %>
   <% else %>
-    <%= render "zakat_reports/intro" %>
+    <%= render "zakat_reports/result", evaluation: evaluation, result: result %>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <%= render "zakat_reports/nisab_comparison", evaluation: evaluation, result: result %>
+      <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>
+    </div>
+    <%= render "zakat_reports/breakdown", evaluation: evaluation, result: result %>
+    <%= render "zakat_reports/accounts", evaluation: evaluation %>
+    <%= render "zakat_reports/debts", evaluation: evaluation %>
+    <%= render "zakat_reports/details", evaluation: evaluation, result: result %>
   <% end %>
 <% end %>

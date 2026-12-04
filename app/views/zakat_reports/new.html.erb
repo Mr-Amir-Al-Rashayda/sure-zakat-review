@@ -1,8 +1,0 @@
-<%= tag.div class: "max-w-3xl space-y-6 pb-6 lg:pb-12", **zakat_page_direction_attributes do %>
-  <header class="space-y-1">
-    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".heading") %></h1>
-    <p class="text-sm text-secondary"><%= t(".subtitle") %></p>
-  </header>
-
-  <%= render "zakat_reports/form", assessment: @assessment, eligible_accounts: @eligible_accounts, unsupported_accounts: @unsupported_accounts %>
-<% end %>

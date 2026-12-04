@@ -1,0 +1,4 @@
+<%# locals: (date:, frame_id:) %>
+<%= turbo_frame_tag frame_id do %>
+  <%= render "zakat_reports/date_previews/preview_body", date: date %>
+<% end %>

@@ -1,0 +1,17 @@
+<%# locals: (choice:, balance:, quote:, account:) %>
+<%# The user's part of the balance in the account currency and in JOD, from
+    the server's validation and the report's own rate. %>
+<div class="text-xs" aria-live="polite" data-testid="zakat-share-preview">
+  <% if choice.errors[:share_percent].any? %>
+    <p class="text-destructive"><%= choice.errors.full_messages_for(:share_percent).to_sentence %></p>
+  <% elsif choice.partly_mine? && choice.share_fraction && balance %>
+    <% owned = balance * choice.share_fraction %>
+    <p class="text-secondary">
+      <%= t("zakat_reports.accounts.edit.ownership.preview") %>
+      <span class="font-medium text-primary privacy-sensitive"><%= zakat_amount(owned, account.currency) %></span>
+      <% if account.currency != ZakatAssessment::REPORT_CURRENCY && quote&.usable? %>
+        · <span class="privacy-sensitive"><%= zakat_amount(owned * quote.rate, ZakatAssessment::REPORT_CURRENCY) %></span>
+      <% end %>
+    </p>
+  <% end %>
+</div>
