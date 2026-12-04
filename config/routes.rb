@@ -490,6 +490,10 @@ Rails.application.routes.draw do
     delete :destroy_all, on: :collection
   end
 
+  # The signed-in user's own Zakat report (PS-CASH-V1); one per user, so the
+  # URL carries no id.
+  resource :zakat_report, path: "reports/zakat", only: %i[show new create edit update]
+
   resources :reports, only: %i[index] do
     patch :update_preferences, on: :collection
     get :export_transactions, on: :collection

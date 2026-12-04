@@ -1,0 +1,48 @@
+---
+en:
+  activerecord:
+    attributes:
+      zakat_assessment:
+        as_of_date: Assessment date
+        account_ids: Accounts
+        currency: Currency
+        ownership_status: Ownership and access
+        coverage_status: Coverage
+        restricted_funds_status: Restricted money
+        interest_status: Bank interest
+        nisab_amount: Nisab amount
+        nisab_kind: Nisab kind
+        nisab_source_title: Nisab source
+        nisab_source_url: Nisab source link
+        nisab_source_date: Nisab publication or pricing date
+        debt_status: Debt due
+        debt_amount: Debt amount
+        hawl_start_date: Date Nisab was first reached
+        hawl_due_date: Date the lunar year completes
+        hawl_start_status: Nisab at the start
+        hawl_depletion_status: Cash running out
+        hawl_restart_date: Date Nisab was reached again
+        hawl_restart_due_date: Date the new lunar year completes
+    errors:
+      models:
+        zakat_assessment:
+          attributes:
+            as_of_date:
+              in_future: can't be in the future
+            account_ids:
+              blank: must include at least one eligible account
+              not_selectable: include an account that can't be used in this report. Choose from the list shown
+              mixed_currencies: must all use the same currency
+            nisab_source_url:
+              invalid: must be a web link starting with http:// or https://
+            nisab_source_date:
+              in_future: can't be in the future
+            hawl_start_date:
+              after_as_of: must be on or before the assessment date
+            hawl_due_date:
+              not_after_start: must be after the date Nisab was first reached
+            hawl_restart_date:
+              not_after_start: must be after the date Nisab was first reached
+              after_as_of: must be on or before the assessment date
+            hawl_restart_due_date:
+              not_after_start: must be after the date Nisab was reached again

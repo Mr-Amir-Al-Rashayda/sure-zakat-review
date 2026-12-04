@@ -1,0 +1,18 @@
+<%= tag.div class: "space-y-6 pb-6 lg:pb-12", **zakat_page_direction_attributes do %>
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div class="space-y-1 min-w-0">
+      <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t("zakat_reports.title") %></h1>
+      <p class="text-sm lg:text-base text-secondary"><%= t(".subtitle") %></p>
+    </div>
+
+    <% if @assessment %>
+      <%= render DS::Link.new(text: t(".edit_setup"), variant: "outline", icon: "pencil", href: edit_zakat_report_path) %>
+    <% end %>
+  </header>
+
+  <% if @assessment %>
+    <%= render "zakat_reports/report", assessment: @assessment, evaluation: @evaluation %>
+  <% else %>
+    <%= render "zakat_reports/intro" %>
+  <% end %>
+<% end %>

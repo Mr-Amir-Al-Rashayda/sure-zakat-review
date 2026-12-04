@@ -1,0 +1,296 @@
+---
+en:
+  zakat_reports:
+    title: Zakat on recorded cash
+    show:
+      subtitle: A personal estimate from your own checking and savings balances in Sure, under the PS-CASH-V1 method.
+      edit_setup: Edit setup
+    intro:
+      heading: Estimate Zakat on the cash you record in Sure
+      body: Choose a date and the checking or savings accounts that hold your cash. Sure adds up their recorded balances, applies the Nisab, debt and Hawl you confirm, and shows how it reached each figure. Nothing is saved until you set it up.
+      covers_heading: What it covers
+      covers:
+        - Manual checking and savings accounts you own, in one currency
+        - The balance Sure has recorded on the date you choose, including past dates
+        - A dated Nisab you enter with its source, debt due on the date, and your Hawl dates
+        - Updated results after you add, edit, delete or import transactions
+      excludes_heading: Not covered yet
+      excludes:
+        - Gold, silver, investments, property, crypto and business stock
+        - Linked bank connections, shared or partly owned accounts, and mixed currencies
+        - Payments, past years' arrears and monthly charts
+      method_note: Method %{version}. An estimate based on the Palestinian official and independent sources cited for each rule, within the cases and assumptions shown. It is not a fatwa or an official calculation.
+      setup: Set up Zakat report
+    new:
+      heading: Set up your Zakat report
+      subtitle: Your answers are saved for you only. Other members of your family have their own report.
+    edit:
+      heading: Edit your Zakat report
+      subtitle: Changing the date or accounts asks you to confirm your statements again.
+      reconfirm_title: Confirm your statements again
+      reconfirm_body: The date, accounts or currency changed since you last confirmed. Review each answer below for the new scope and save to confirm it.
+    create:
+      saved: Your Zakat report is set up.
+    update:
+      saved: Your Zakat report is updated.
+      reconfirm: You changed the date or accounts. Review your confirmations for the new scope and save again.
+    form:
+      errors_title: Please check the highlighted answers
+      cancel: Cancel
+      save: Save and view report
+      scope:
+        heading: Date and accounts
+        body: The report reads the balance Sure recorded for each account on this date.
+        as_of_date: Assessment date
+        as_of_hint: Today or an earlier date. For the amount due, use the date your Hawl completes.
+        accounts: Accounts to include
+        accounts_hint: Manual checking and savings accounts you own and include in reports. All must use the same currency.
+        account_meta: "%{subtype} · %{currency}"
+        closed: Closed
+        no_accounts: You have no manual checking or savings account that you own and include in reports. Add one to use this report.
+        unsupported_title: Wealth this method cannot read
+        unsupported_body: These accounts are not part of this method. If they hold wealth that should count towards Zakat, answer that your selection is incomplete below.
+        unsupported_more:
+          one: "%{names} and 1 more"
+          other: "%{names} and %{count} more"
+      confirmations:
+        heading: Your confirmations for this date
+        body: These apply to the date and accounts above. Choose "I don't know" whenever you are unsure; the report will say what is missing instead of assuming.
+      nisab:
+        heading: Nisab
+        body: Enter the Nisab that applies to this date in the accounts' currency, with its source. Sure does not fill in a figure for you.
+        amount: Nisab amount (%{currency})
+        account_currency: account currency
+        source_title: Source
+        source_title_placeholder: Published announcement, or the gold price you used
+        source_url: Source link (optional)
+        source_date: Publication or pricing date (optional)
+        reference: For reference only, the Palestinian announcement of 23 February 2026 set the cash Nisab at 85 g of 24-karat gold and announced 7,000 JOD for that season, subject to change with gold prices. Check what applies to your date.
+        applicability: I confirm this Nisab applies to the assessment date and currency.
+      debt:
+        heading: Debt due on this date
+        body: Only personal debt that was due and still unpaid on the assessment date. Do not include deferred loan balances, future instalments, or payments already taken out of your cash.
+        amount: Total eligible due debt (%{currency})
+      hawl:
+        heading: Hawl
+        body: The lunar year over which your cash stayed at or above Nisab. Enter the dates from your own calendar or reference; Sure does not work them out from account dates.
+        start_date: Date Nisab was first reached
+        due_date: Gregorian date the lunar year completes
+        due_date_hint: The day the Hawl completes, as you confirm it from a Hijri calendar.
+        restart_date: Date Nisab was reached again
+        restart_due_date: Gregorian date the new lunar year completes
+      options:
+        ownership_status:
+          legend: Do you fully own the cash in these accounts and have access to it on this date?
+          confirmed:
+            label: Yes, I confirm
+            hint: The money is mine and I can use it.
+          unknown:
+            label: I don't know
+            hint: The report will stay incomplete.
+        coverage_status:
+          legend: Do these accounts cover all your cash that could affect Zakat on this date?
+          complete:
+            label: Yes, it is all here
+            hint: No relevant cash outside these accounts.
+          incomplete:
+            label: Some is missing
+            hint: Cash elsewhere, or wealth this method cannot read.
+          unknown:
+            label: I don't know
+            hint: The report will stay incomplete.
+        restricted_funds_status:
+          legend: Do any of these accounts hold restricted or blocked money?
+          none:
+            label: "No"
+            hint: All of it is available to me.
+          present:
+            label: "Yes"
+            hint: It needs review before a result.
+          unknown:
+            label: I don't know
+            hint: The report will stay incomplete.
+        interest_status:
+          legend: Do these balances include bank interest that is not separated out?
+          none:
+            label: "No"
+            hint: Nothing to separate.
+          present:
+            label: "Yes"
+            hint: It needs review before a result.
+          unknown:
+            label: I don't know
+            hint: The report will stay incomplete.
+        nisab_kind:
+          legend: What kind of Nisab figure is this?
+          published:
+            label: Published figure
+            hint: An announced amount you confirm applies to this date.
+          estimated:
+            label: My estimate
+            hint: 85 g of 24-karat gold at a dated local price.
+        debt_status:
+          legend: Did you have personal debt due and unpaid on this date?
+          none:
+            label: No eligible due debt
+            hint: Nothing is deducted.
+          confirmed:
+            label: Yes, I confirm an amount
+            hint: Deducted once from your cash.
+          unknown:
+            label: I don't know, or it's complex
+            hint: The base stays undetermined.
+        hawl_start_status:
+          legend: Did your eligible cash reach Nisab on the start date?
+          confirmed:
+            label: Yes, I confirm
+            hint: After any eligible due debt.
+          unknown:
+            label: I don't know
+            hint: The Hawl stays unconfirmed.
+        hawl_depletion_status:
+          legend: During the year, did your eligible cash ever run out completely?
+          not_depleted:
+            label: No, some always remained
+            hint: A dip below Nisab keeps the same due date.
+          depleted:
+            label: Yes, it all ran out
+            hint: A new Hawl starts when Nisab is reached again.
+          unknown:
+            label: I don't know
+            hint: The Hawl stays unconfirmed.
+    report:
+      as_of: "As of %{date} · %{currency}"
+      reasons_title: What is missing
+      review_setup: Review setup
+      reload: Check again
+      sync_account: Sync %{name}
+      not_determined: Not determined
+      breakdown:
+        heading: How it was calculated
+        cash: Recorded cash
+        cash_partial: Verified cash (some accounts missing)
+        debt: Eligible due debt
+        base: Zakatable base
+        nisab: Nisab
+        nisab_kind:
+          published: Published
+          estimated: Estimate
+        comparison: Compared with Nisab
+        meets_nisab:
+          "true":
+            published: At or above Nisab
+            estimated: At or above the estimated Nisab
+          "false":
+            published: Below Nisab
+            estimated: Below the estimated Nisab
+        hawl: Hawl
+        rate: Rate
+        rate_value: 2.5% of the whole base
+      accounts:
+        heading: Accounts
+        name: Account
+        contribution: Contribution
+        balance_date: Balance used
+        on_date: Recorded on %{date}
+        carried_forward: Last recorded on %{date}, no activity since
+        note: Each account adds its recorded balance to the base. Nisab, debt and Hawl apply to the combined total, not to each account.
+      method:
+        heading: Method, assumptions and sources
+        version: Method version %{version}. Results are worked out from your current balances each time you open the report; nothing calculated is stored.
+        claim: An estimate of Zakat based on the Palestinian official and independent sources cited for each rule, within the cases and assumptions shown. It is not a fatwa or an official calculation.
+        rules_heading: Rules applied
+        assumptions_heading: Assumptions
+        assumptions:
+          - Only cash in the selected manual checking and savings accounts counts, in one currency.
+          - Your confirmations of ownership, coverage, debt and Hawl are taken as given for this date.
+          - The Nisab is the figure you entered for this date; Sure does not look up gold prices.
+          - Only debt due and unpaid on the date is deducted, once. Deferred loans are not deducted.
+          - A dip below Nisab during the year keeps the due date; cash running out completely starts a new Hawl.
+          - Balances count only from a recorded opening or reconciled balance; a missing record is never treated as zero.
+    states:
+      due_under_policy:
+        label: Due under the method
+        heading: Zakat due on this date under PS-CASH-V1
+        body: 2.5% of your zakatable base, on the date your Hawl completes, with every confirmation in place.
+      below_nisab:
+        label: Below Nisab
+        heading: Below Nisab on this date
+        body: Your zakatable base is below the Nisab you entered, so no Zakat is due on this cash under the method.
+      hawl_not_elapsed:
+        label: Hawl not complete
+        heading: The Hawl is not complete on this date
+        body: Your cash meets Nisab, but your Hawl completes on %{due_date}. No amount is due in this report yet.
+      conditional_estimate:
+        label: Conditional estimate
+        heading: Conditional estimate
+        body: Shown for guidance only, under the conditions below.
+        below_estimate: Below the estimated Nisab, so no estimate is shown.
+      unavailable_updating:
+        label: Updating
+        heading: Balances are being updated
+        body: Sure is still recalculating the balances for your selected accounts. The result will appear once they are ready; this page refreshes when the update finishes.
+      unavailable_stale:
+        label: Not up to date
+        heading: Balances are not confirmed as current
+        body: A recent change has not been included in the stored balances yet. Sync the account below or check again shortly.
+      unavailable_failed:
+        label: Update failed
+        heading: The last balance update did not finish
+        body: The result is not shown because the balances may be missing your latest changes. Try syncing the account again.
+      unavailable_incomplete:
+        label: Incomplete
+        heading: Not enough information for a result
+        body: Sure shows what it could verify, but no amount until the items below are resolved.
+    conditions:
+      nisab_estimated: The Nisab is your estimate, so the result is an estimate too.
+      hawl_unknown: Your Hawl is not confirmed.
+      hawl_needs_reconfirmation: A change in your records affects your Hawl confirmation. Review the Hawl answers and save again.
+      hawl_past_due: This date is after your Hawl completed on %{due_date}. Assess %{due_date} for the amount due.
+      hawl_not_elapsed: Your Hawl completes on %{due_date}.
+    hawl_statuses:
+      confirmed: Completes on %{due_date}
+      not_elapsed: Completes on %{due_date}, not yet
+      past_due: Completed on %{due_date}, before this date
+      unknown: Not confirmed
+      needs_reconfirmation: Needs your confirmation again
+    reasons:
+      no_accounts_selected: No accounts are selected.
+      selection_needs_review: One or more selected accounts can no longer be used. Review your account selection.
+      currency_mismatch: The selected accounts no longer share the report's currency.
+      transfer_gap: The date falls between the two sides of a transfer between your selected accounts, so the cash was in neither on this date.
+      no_balance_basis: An account has no recorded opening or reconciled balance on or before this date.
+      foreign_currency_activity: An account has activity in another currency in this period, which this method cannot convert.
+      missing_balance: Sure has no stored balance for an account on or before this date.
+      unproven_basis: An account's stored balances do not start from its recorded opening or reconciled balance. Sync the account.
+      unreflected_activity: An account has activity after its last stored balance. Sync the account.
+      negative_balance: An account has a negative balance on this date, which needs review.
+      cash_unverified: The cash could not be verified.
+      attestations_need_reconfirmation: The date, accounts or currency changed since you confirmed your statements. Confirm them again.
+      ownership_unanswered: Confirm whether you fully own and can use this cash.
+      ownership_unconfirmed: Full ownership of and access to the cash is not confirmed.
+      coverage_unanswered: Confirm whether these accounts cover all your relevant cash.
+      coverage_incomplete: Your selection does not cover all wealth that could affect the result.
+      restricted_funds_review: Restricted money in a selected account needs review.
+      restricted_funds_unknown: Confirm whether any selected account holds restricted money.
+      interest_review: Bank interest mixed into a balance needs review.
+      interest_unknown: Confirm whether the balances include unseparated bank interest.
+      nisab_missing: Enter the Nisab for this date.
+      nisab_not_positive: The Nisab must be more than zero.
+      nisab_source_missing: Add the source of the Nisab figure.
+      nisab_unconfirmed: Confirm that the Nisab applies to this date and currency.
+      debt_unanswered: Answer whether you had debt due on this date.
+      debt_unknown: Debt due on this date is unknown, so the base cannot be worked out.
+      debt_amount_missing: Enter the confirmed debt amount.
+    rules:
+      R01: Cash Nisab is valued in gold (85 g of 24-karat gold); the dated figure and its source are shown separately.
+      R02: The Hawl is a lunar year; Zakat is 2.5% of the wealth held at its end.
+      R03: Debt that is not yet due does not cancel Zakat by itself; only debt due on the date is deducted.
+      R15: For cash, the two ends of the Hawl count; a dip during the year keeps the due date unless the wealth runs out entirely.
+    sources:
+      S03: Dar al-Ifta / Higher Fatwa Council, Nisab and Zakat al-Fitr announcement for 1447 AH / 2026 (23 Feb 2026)
+      S04: Palestinian Dar al-Ifta, fatwa 891 on mixed wealth and due debt
+      S05: Palestinian Dar al-Ifta, fatwa 886 on the Nisab of money
+      S06: Palestinian Dar al-Ifta, fatwa 889 on wealth found later
+      S15: Islamic Council for Fatwa in the Palestinian interior (an independent body), Zakat decisions, Fatwa Bank item 189
+      S20: Al-Tawalbeh, "Interruption of the Hawl in Zakat" (IUG Journal, 2021)

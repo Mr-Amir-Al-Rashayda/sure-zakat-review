@@ -1,0 +1,13 @@
+<%# locals: (form:, assessment:, attribute:) %>
+<%# A confirmation as a fieldset of radio cards (the goals form's radio-card
+    shape); the error, if any, is tied to the group. %>
+<%= tag.fieldset class: "space-y-2", aria: { describedby: (assessment.errors[attribute].any? ? "zakat_#{attribute}_error" : nil) } do %>
+  <legend class="text-sm font-medium text-primary"><%= t("zakat_reports.form.options.#{attribute}.legend") %></legend>
+  <div class="grid gap-2 sm:grid-cols-3">
+    <% zakat_status_options(attribute).each do |value, label, hint| %>
+      <%= render "goals/radio_card", form: form, attribute: attribute, value: value, label: label, hint: hint,
+                 radio_options: { data: { action: "change->zakat-form#refresh" } } %>
+    <% end %>
+  </div>
+  <%= render "zakat_reports/field_error", assessment: assessment, attribute: attribute %>
+<% end %>

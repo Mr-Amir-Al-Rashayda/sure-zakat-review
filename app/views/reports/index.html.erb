@@ -17,6 +17,11 @@
         </div>
       <% end %>
 
+      <div class="flex items-center gap-2">
+      <%# Zakat report: a personal report each member sets up for themselves %>
+      <%= render DS::Link.new(text: t("reports.index.zakat_report"), variant: "outline", icon: "hand-coins",
+                              href: zakat_report_path, data: { testid: "zakat-report-link" }) %>
+
       <%# Print Report Button %>
         <%= link_to print_reports_path(period_type: @period_type, start_date: @start_date, end_date: @end_date, **reports_filter_params),
                   target: "_blank",
@@ -26,6 +31,7 @@
         <%= icon("printer", size: "sm") %>
         <span class="hidden sm:inline"><%= t("reports.index.print_report") %></span>
       <% end %>
+      </div>
     </header>
 
     <%# Period Navigation Tabs %>
