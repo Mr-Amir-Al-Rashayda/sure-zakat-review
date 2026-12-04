@@ -2,23 +2,32 @@
 # Account.create_and_sync, entries via Entry, transfers via Transfer, and
 # balances only by running the real SyncJob (Account::Syncer and
 # Balance::Materializer). Nothing writes to the balances table directly.
+#
+# Rates are deterministic: quotes are stored in the ZakatRateQuote cache the
+# report reads, exactly as ZakatRatesJob would store a provider's answer, and
+# no test calls a provider over the network.
 module ZakatTestHelper
   include ActiveJob::TestHelper
 
   # All dates in these tests are on or before this day.
   TODAY = Date.new(2026, 12, 10)
+  AS_OF = Date.new(2026, 12, 4)
+  PMA = ZakatAssessment::RateSource::PMA_KEY
+  # 23 Jumada al-Akhirah 1447: one Hijri year later is AS_OF, 23 Jumada al-Akhirah 1448.
+  HAWL_START = Date.new(2025, 12, 14)
 
   def setup_zakat_clock
     travel_to Time.zone.local(TODAY.year, TODAY.month, TODAY.day, 12)
-    # Exchange-rate backfill is unrelated to native-currency cash.
+    # Sure's own exchange-rate backfill is unrelated to the Zakat rate cache.
     Account::MarketDataImporter.any_instance.stubs(:import_all)
   end
 
+  # A family with no other accounts, so nothing else lands in the report.
   def zakat_user
-    users(:family_admin)
+    users(:empty)
   end
 
-  def zakat_account(name, opening:, opened_on:, subtype: "checking", currency: "JOD", owner: zakat_user, sync: true)
+  def zakat_account(name, opening:, opened_on: Date.new(2025, 11, 1), subtype: "checking", currency: "JOD", owner: zakat_user, sync: true)
     account = Account.create_and_sync(
       {
         family: owner.family, owner: owner, name: name, balance: opening, currency: currency,
@@ -30,7 +39,28 @@ module ZakatTestHelper
     account
   end
 
-  # Positive amounts are outflows, negative inflows.
+  def zakat_card(name, opened_on: Date.new(2025, 11, 1), close_day: 5, due_day: 25, currency: "JOD", owner: zakat_user)
+    Account.create_and_sync(
+      {
+        family: owner.family, owner: owner, name: name, balance: 0, currency: currency,
+        accountable_type: "CreditCard",
+        accountable_attributes: { subtype: "credit_card", statement_close_day: close_day, due_day: due_day }
+      },
+      opening_balance_date: opened_on, skip_initial_sync: true
+    )
+  end
+
+  def zakat_loan(name, balance:, opened_on: Date.new(2025, 11, 1), owner: zakat_user)
+    Account.create_and_sync(
+      {
+        family: owner.family, owner: owner, name: name, balance: balance, currency: "JOD",
+        accountable_type: "Loan", accountable_attributes: { subtype: "auto" }
+      },
+      opening_balance_date: opened_on, skip_initial_sync: true
+    )
+  end
+
+  # Positive amounts are outflows (or card charges), negative inflows.
   def add_entry(account, date:, amount:, name: "Synthetic entry", currency: account.currency)
     account.entries.create!(date: date, amount: amount, currency: currency, name: name, entryable: Transaction.new)
   end
@@ -50,30 +80,58 @@ module ZakatTestHelper
     Transfer.create!(inflow_transaction: inflow.transaction, outflow_transaction: outflow.transaction, status: "confirmed")
   end
 
-  # Replaces the user's saved inputs, as there is one set per user.
-  def zakat_assessment_for(accounts, user: zakat_user, as_of: Date.new(2026, 12, 4), **overrides)
-    ZakatAssessment.where(user: user).delete_all
-    assessment = ZakatAssessment.new({
-      user: user,
-      as_of_date: as_of,
-      account_ids: accounts.map(&:id),
-      ownership_status: "confirmed",
-      coverage_status: "complete",
-      restricted_funds_status: "none",
-      interest_status: "none",
-      nisab_kind: "published",
-      nisab_amount: 7_000,
-      nisab_source_title: "Synthetic test Nisab",
-      nisab_applicability_confirmed: true,
-      debt_status: "none",
-      hawl_start_date: Date.new(2025, 12, 15),
-      hawl_due_date: as_of,
-      hawl_start_status: "confirmed",
-      hawl_depletion_status: "not_depleted"
-    }.merge(overrides))
-    assessment.valid?
-    assessment.attest!(hawl_start_balance: ZakatAssessment::CashReader.new(assessment).pool_balance_on(assessment.hawl_start_date)) if assessment.hawl_start_date
-    assessment.save!
-    assessment
+  # A provider's answer for `base` → JOD as the job would store it: "1 base =
+  # rate JOD", published on `quoted_on`, asked for `on`.
+  def seed_quote(base, on:, rate:, quoted_on: on, provider: PMA)
+    ZakatRateQuote.create!(provider: provider, base: base, quote: "JOD", requested_on: on, quoted_on: quoted_on,
+                           rate: BigDecimal(rate.to_s), status: "ok", retrieved_at: Time.current)
+  end
+
+  # A gold quote in JOD per troy ounce that makes the gold-based Nisab come
+  # out at exactly `nisab` JOD.
+  def seed_gold_for_nisab(nisab, on: AS_OF, quoted_on: on)
+    per_ounce = BigDecimal(nisab.to_s) / ZakatAssessment::Nisab::GOLD_GRAMS * ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE
+    seed_quote("XAU", on: on, rate: per_ounce, quoted_on: quoted_on)
+  end
+
+  # A test-only official publication of `amount` JOD for the dates given.
+  def with_test_publication(amount, from: Date.new(2026, 11, 1), to: Date.new(2026, 12, 31))
+    publication = ZakatAssessment::Nisab::Publication.new(
+      key: "dar_al_ifta_1447", amount: BigDecimal(amount.to_s), currency: "JOD",
+      published_on: from, decided_on: from, applies_from: from, applies_until: to,
+      url: "https://example.com/test-publication", decision_url: "https://example.com/test-decision"
+    )
+    ZakatAssessment::Nisab.stubs(:publications).returns([ publication ])
+    publication
+  end
+
+  # A report with every question answered for `accounts` ({ account =>
+  # ownership attributes }), so a test changes only what it is about.
+  def zakat_report(accounts, user: zakat_user, as_of: AS_OF, hawl_start: HAWL_START, coverage: true, debts: true, **attributes)
+    ZakatAssessment.where(user: user).destroy_all
+    assessment = ZakatAssessment.create!(user: user, as_of_date: as_of, **attributes)
+    accounts.each do |account, answers|
+      answers = { ownership: answers } if answers.is_a?(String)
+      assessment.account_choices.create!(
+        { account: account, included: true, restricted_status: "none", interest_status: "none" }.merge(answers || { ownership: "all_mine" })
+      )
+    end
+    assessment.reload
+    assessment.confirm_coverage! if coverage
+    if hawl_start
+      assessment.update!(hawl_start_date: hawl_start, hawl_start_source: "manual")
+      evidence = ZakatAssessment::CashReader.new(assessment).balances_on(hawl_start)
+      assessment.update!(hawl_start_evidence: evidence.transform_keys(&:to_s).transform_values { |value| value&.to_s })
+    end
+    confirm_debts(assessment) if debts
+    assessment.reload
+  end
+
+  def confirm_debts(assessment)
+    assessment.confirm_debts!(evaluate(assessment).debts_fingerprint)
+  end
+
+  def evaluate(assessment, today: TODAY)
+    assessment.reload.evaluation(today: today)
   end
 end
