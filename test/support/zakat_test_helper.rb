@@ -5,7 +5,7 @@
 #
 # Rates are deterministic: quotes are stored in the ZakatRateQuote cache the
 # report reads, exactly as ZakatRatesJob would store a provider's answer, and
-# no test calls a provider over the network.
+# no test calls the network.
 module ZakatTestHelper
   include ActiveJob::TestHelper
 
@@ -13,13 +13,17 @@ module ZakatTestHelper
   TODAY = Date.new(2026, 12, 10)
   AS_OF = Date.new(2026, 12, 4)
   PMA = ZakatAssessment::RateSource::PMA_KEY
-  # 23 Jumada al-Akhirah 1447: one Hijri year later is AS_OF, 23 Jumada al-Akhirah 1448.
+  # 23 Jumada al-Akhirah 1447: one Hijri year later is AS_OF, 23 Jumada
+  # al-Akhirah 1448. Accounts open on this day by default, so the Hawl taken
+  # from the records starts here and completes on AS_OF.
   HAWL_START = Date.new(2025, 12, 14)
 
   def setup_zakat_clock
     travel_to Time.zone.local(TODAY.year, TODAY.month, TODAY.day, 12)
     # Sure's own exchange-rate backfill is unrelated to the Zakat rate cache.
     Account::MarketDataImporter.any_instance.stubs(:import_all)
+    # Day-by-day prices count as fetched; tests about fetching unstub this.
+    ZakatAssessment::Rates.stubs(:series_fetched?).returns(true)
   end
 
   # A family with no other accounts, so nothing else lands in the report.
@@ -27,11 +31,23 @@ module ZakatTestHelper
     users(:empty)
   end
 
-  def zakat_account(name, opening:, opened_on: Date.new(2025, 11, 1), subtype: "checking", currency: "JOD", owner: zakat_user, sync: true)
+  def zakat_account(name, opening:, opened_on: HAWL_START, subtype: "checking", currency: "JOD", owner: zakat_user, sync: true)
     account = Account.create_and_sync(
       {
         family: owner.family, owner: owner, name: name, balance: opening, currency: currency,
         accountable_type: "Depository", accountable_attributes: { subtype: subtype }
+      },
+      opening_balance_date: opened_on, skip_initial_sync: true
+    )
+    run_syncs(account) if sync
+    account
+  end
+
+  def zakat_asset(name, value:, type: "Property", opened_on: HAWL_START, currency: "JOD", owner: zakat_user, sync: true)
+    account = Account.create_and_sync(
+      {
+        family: owner.family, owner: owner, name: name, balance: value, currency: currency,
+        accountable_type: type, accountable_attributes: (type == "Property" ? { subtype: "plot" } : {})
       },
       opening_balance_date: opened_on, skip_initial_sync: true
     )
@@ -87,15 +103,28 @@ module ZakatTestHelper
                            rate: BigDecimal(rate.to_s), status: "ok", retrieved_at: Time.current)
   end
 
-  # A gold quote in JOD per troy ounce that makes the gold-based Nisab come
-  # out at exactly `nisab` JOD.
-  def seed_gold_for_nisab(nisab, on: AS_OF, quoted_on: on)
-    per_ounce = BigDecimal(nisab.to_s) / ZakatAssessment::Nisab::GOLD_GRAMS * ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE
-    seed_quote("XAU", on: on, rate: per_ounce, quoted_on: quoted_on)
+  # A day-by-day series (every other day) as the job's series fetch stores it.
+  def seed_series(base, rate:, from: HAWL_START - 60, to: TODAY)
+    rows = (from..to).step(2).map do |day|
+      { provider: "#{PMA}:series", base: base, quote: "JOD", requested_on: day, quoted_on: day,
+        rate: BigDecimal(rate.to_s), status: "ok", retrieved_at: Time.current, created_at: Time.current, updated_at: Time.current }
+    end
+    ZakatRateQuote.insert_all(rows)
+  end
+
+  def gold_per_ounce_for(nisab)
+    BigDecimal(nisab.to_s) / ZakatAssessment::Nisab::GOLD_GRAMS * ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE
+  end
+
+  # A gold quote that makes the gold-based Nisab come out at exactly `nisab`
+  # JOD on `on`, and the same price day by day for the Hawl.
+  def seed_gold_for_nisab(nisab, on: AS_OF, quoted_on: on, series: true)
+    seed_series("XAU", rate: gold_per_ounce_for(nisab)) if series && !ZakatRateQuote.exists?(provider: "#{PMA}:series", base: "XAU")
+    seed_quote("XAU", on: on, rate: gold_per_ounce_for(nisab), quoted_on: quoted_on)
   end
 
   # A test-only official publication of `amount` JOD for the dates given.
-  def with_test_publication(amount, from: Date.new(2026, 11, 1), to: Date.new(2026, 12, 31))
+  def with_test_publication(amount, from: HAWL_START - 60, to: Date.new(2026, 12, 31))
     publication = ZakatAssessment::Nisab::Publication.new(
       key: "dar_al_ifta_1447", amount: BigDecimal(amount.to_s), currency: "JOD",
       published_on: from, decided_on: from, applies_from: from, applies_until: to,
@@ -105,24 +134,21 @@ module ZakatTestHelper
     publication
   end
 
+  SHARES = { "all_mine" => 100, "none_mine" => 0 }.freeze
+
   # A report with every question answered for `accounts` ({ account =>
-  # ownership attributes }), so a test changes only what it is about.
-  def zakat_report(accounts, user: zakat_user, as_of: AS_OF, hawl_start: HAWL_START, coverage: true, debts: true, **attributes)
+  # answers }), so a test changes only what it is about. "all_mine" means
+  # 100%, "none_mine" 0%.
+  def zakat_report(accounts, user: zakat_user, as_of: AS_OF, coverage: true, debts: true, **attributes)
     ZakatAssessment.where(user: user).destroy_all
     assessment = ZakatAssessment.create!(user: user, as_of_date: as_of, **attributes)
     accounts.each do |account, answers|
-      answers = { ownership: answers } if answers.is_a?(String)
-      assessment.account_choices.create!(
-        { account: account, included: true, restricted_status: "none", interest_status: "none" }.merge(answers || { ownership: "all_mine" })
-      )
+      answers = { share_percent: SHARES.fetch(answers) } if answers.is_a?(String)
+      answers ||= { share_percent: 100 }
+      assessment.account_choices.create!({ account: account, included: true, interest_status: "none" }.merge(answers))
     end
     assessment.reload
     assessment.confirm_coverage! if coverage
-    if hawl_start
-      assessment.update!(hawl_start_date: hawl_start, hawl_start_source: "manual")
-      evidence = ZakatAssessment::CashReader.new(assessment).balances_on(hawl_start)
-      assessment.update!(hawl_start_evidence: evidence.transform_keys(&:to_s).transform_values { |value| value&.to_s })
-    end
     confirm_debts(assessment) if debts
     assessment.reload
   end

@@ -2,7 +2,8 @@ require "test_helper"
 require Rails.root.join("test/support/zakat_test_helper").to_s
 
 # Debts due on the date, read from the user's own liabilities in Sure, and the
-# Hijri Hawl with its start, dips, depletion and suggestion (spec §6, §8).
+# Hijri Hawl taken from the dates Sure records money entering the accounts
+# (spec §6, §8).
 class ZakatAssessment::DebtsAndHawlTest < ActiveSupport::TestCase
   include ZakatTestHelper
 
@@ -139,67 +140,6 @@ class ZakatAssessment::DebtsAndHawlTest < ActiveSupport::TestCase
     assert_nil debt_line(evaluate(report), member_card)
   end
 
-  # --- Hawl ---------------------------------------------------------------
-
-  test "the Hawl completes one Hijri year after its start: on, before and after that date" do
-    on_due = evaluate(report).result
-    assert_equal :complete, on_due.hawl.status
-    assert_equal AS_OF, on_due.hawl.due_date
-    assert_equal :zakat_due, on_due.verdict
-
-    before = evaluate(report(as_of: AS_OF - 1)).result
-    assert_equal :hawl_in_progress, before.verdict
-
-    after = evaluate(report(as_of: AS_OF + 2)).result
-    assert_equal :past_due, after.hawl.status
-    assert_equal :estimated, after.verdict
-  end
-
-  test "a dip below Nisab with cash remaining does not reset the Hawl" do
-    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 8_500) # 500 left
-    add_entry(@cash, date: Date.new(2026, 9, 1), amount: -8_000)
-    run_syncs(@cash)
-    evaluation = evaluate(report)
-
-    assert_equal :records, evaluation.continuity
-    assert_equal :complete, evaluation.result.hawl.status
-  end
-
-  test "cash recorded at zero asks the user instead of assuming it all ran out" do
-    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 9_000)
-    add_entry(@cash, date: Date.new(2026, 6, 1), amount: -9_500)
-    run_syncs(@cash)
-    evaluation = evaluate(report)
-
-    assert_equal :zero_recorded, evaluation.continuity
-    assert_equal Date.new(2026, 5, 1), evaluation.zero_day
-    assert_equal :needs_confirmation, evaluation.result.hawl.status
-    assert_equal :estimated, evaluation.result.verdict
-  end
-
-  test "the user's answer that cash never all ran out settles a recorded zero, until a later one appears" do
-    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 9_000)
-    add_entry(@cash, date: Date.new(2026, 6, 1), amount: -9_500)
-    run_syncs(@cash)
-    assessment = report
-    assessment.update!(hawl_depletion_status: "not_depleted", hawl_continuity_confirmed_through: AS_OF)
-
-    assert_equal :complete, evaluate(assessment).result.hawl.status
-
-    assessment.update!(hawl_continuity_confirmed_through: Date.new(2026, 4, 30))
-    assert_equal :needs_confirmation, evaluate(assessment).result.hawl.status
-  end
-
-  test "Not sure whether cash ran out keeps the start on screen and asks only that" do
-    assessment = report
-    assessment.update!(hawl_depletion_status: "unknown")
-    evaluation = evaluate(assessment)
-
-    assert_equal :needs_confirmation, evaluation.result.hawl.status
-    assert_equal HAWL_START, evaluation.result.hawl.start_date
-    assert_equal :user, evaluation.continuity
-  end
-
   test "a card bill paid on the statement close day is not deducted again" do
     card = zakat_card("Visa", close_day: 5, due_day: 25)
     add_entry(card, date: Date.new(2026, 9, 20), amount: 300)   # billed 5 Oct, due 25 Oct
@@ -211,39 +151,81 @@ class ZakatAssessment::DebtsAndHawlTest < ActiveSupport::TestCase
     assert_equal :not_due, line.status
   end
 
-  test "confirmed depletion starts a new Hawl from the day Nisab was reached again" do
-    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 9_000)
-    add_entry(@cash, date: Date.new(2026, 6, 1), amount: -9_500)
-    run_syncs(@cash)
-    assessment = report
-    assessment.update!(hawl_depletion_status: "depleted", hawl_restart_date: Date.new(2026, 6, 1))
-    hawl = evaluate(assessment).result.hawl
+  # --- Hawl, from the records ---------------------------------------------
 
-    assert_equal Date.new(2026, 6, 1), hawl.start_date
-    assert_equal ZakatAssessment::Hijri.from_date(Date.new(2026, 6, 1)).anniversary.to_date, hawl.due_date
-    assert_equal :in_progress, hawl.status
+  test "the Hawl starts on the first recorded day the money is at Nisab and completes one Hijri year later" do
+    evaluation = evaluate(report)
+    info = evaluation.hawl_info
+
+    assert_equal HAWL_START, info.start
+    assert_equal :first_record, info.start_kind
+    assert_equal AS_OF, info.due
+    assert_equal :complete, evaluation.result.hawl.status
+    assert_equal :zakat_due, evaluation.result.verdict
+
+    assert_equal :hawl_in_progress, evaluate(report(as_of: AS_OF - 1)).result.verdict
+    after = evaluate(report(as_of: AS_OF + 2)).result
+    assert_equal :past_due, after.hawl.status
+    assert_equal :estimated, after.verdict
   end
 
-  test "a start before Sure's records needs the user's answer about the whole year" do
-    late = zakat_account("Opened late", opening: 9_000, opened_on: Date.new(2026, 3, 1))
-    assessment = zakat_report({ late => "all_mine", @cash => { included: false } })
+  test "money counts from the date it entered the account, even when it is recorded later" do
+    small = zakat_account("Small JOD", opening: 1_000, opened_on: Date.new(2025, 11, 1))
+    assessment = zakat_report({ small => "all_mine", @cash => { included: false } })
+    assert_nil evaluate(assessment).hawl_info
+
+    # Recorded today, dated 20 Nov 2025: the Hawl starts that day.
+    add_entry(small, date: Date.new(2025, 11, 20), amount: -8_000, name: "Deposit recorded late")
+    run_syncs(small)
+    info = evaluate(assessment).hawl_info
+
+    assert_equal Date.new(2025, 11, 20), info.start
+    assert_equal :reached, info.start_kind
+    assert_equal assessment.hijri_anniversary(Date.new(2025, 11, 20)), info.calculated_due
+  end
+
+  test "a dip below Nisab with money left does not reset the Hawl" do
+    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 8_500) # 500 left
+    add_entry(@cash, date: Date.new(2026, 9, 1), amount: -8_000)
+    run_syncs(@cash)
+    evaluation = evaluate(report)
+
+    assert_equal HAWL_START, evaluation.hawl_info.start
+    assert_equal :complete, evaluation.result.hawl.status
+  end
+
+  test "when the money is all gone, a new Hawl starts the day it reaches Nisab again" do
+    add_entry(@cash, date: Date.new(2026, 5, 1), amount: 9_000)  # all gone
+    add_entry(@cash, date: Date.new(2026, 6, 1), amount: -9_500) # back above Nisab
+    run_syncs(@cash)
+    evaluation = evaluate(report)
+
+    assert_equal Date.new(2026, 6, 1), evaluation.hawl_info.start
+    assert_equal :in_progress, evaluation.result.hawl.status
+    assert_equal :hawl_in_progress, evaluation.result.verdict
+  end
+
+  test "an account opened later counts from its own first balance, not before" do
+    later = zakat_account("Later JOD", opening: 4_000, opened_on: Date.new(2026, 3, 1))
+    small = zakat_account("Small JOD", opening: 4_000)
+    assessment = zakat_report({ small => "all_mine", later => "all_mine", @cash => { included: false } })
+
+    assert_equal Date.new(2026, 3, 1), evaluate(assessment).hawl_info.start
+  end
+
+  test "stock held for sale counts toward reaching Nisab from the day it is held for sale" do
+    small = zakat_account("Small JOD", opening: 3_000)
+    land = zakat_asset("Land", value: 6_000, opened_on: HAWL_START)
+    assessment = zakat_report({ small => "all_mine", @cash => { included: false } })
+    assessment.account_choices.create!(account: land, included: false, purpose: "trade", share_percent: 100,
+                                       ownership_effective_on: Date.new(2026, 2, 1))
     evaluation = evaluate(assessment)
-    assert_equal :user, evaluation.continuity
-    assert_equal :needs_confirmation, evaluation.result.hawl.status
 
-    assessment.update!(hawl_depletion_status: "not_depleted")
-    assert_equal :complete, evaluate(assessment).result.hawl.status
+    assert_equal Date.new(2026, 2, 1), evaluation.hawl_info.start
+    assert_equal BigDecimal("9000"), evaluation.result.cash_total
   end
 
-  test "a correction to the balances on the start date asks for the start again" do
-    assessment = report
-    add_entry(@cash, date: HAWL_START - 5, amount: 1_000)
-    run_syncs(@cash)
-
-    assert_equal :needs_confirmation, evaluate(assessment).result.hawl.status
-  end
-
-  test "a later change to ending cash recomputes without asking about the start" do
+  test "a later change to ending cash recomputes without moving the Hawl" do
     assessment = report
     add_entry(@cash, date: AS_OF - 1, amount: 1_000)
     run_syncs(@cash)
@@ -253,76 +235,42 @@ class ZakatAssessment::DebtsAndHawlTest < ActiveSupport::TestCase
     assert_equal BigDecimal("8000"), result.base
   end
 
-  test "a local Hijri correction moves the Hijri dates and how a Hijri start is read, not the length of the year" do
+  test "a local Hijri correction moves the Hijri dates shown; a corrected completion date applies to its own Hawl year" do
     assessment = report
     assessment.update!(hijri_offset_days: -1)
-
     assert_equal 22, assessment.hijri(HAWL_START).day
-    assert_equal AS_OF, assessment.calculated_hawl_due_date
+    assert_equal AS_OF, evaluate(assessment).hawl_info.due
 
-    hijri_start = ZakatAssessment::DateInput.new(
-      { start_calendar: "hijri", start_hijri_year: "1447", start_hijri_month: "6", start_hijri_day: "23" },
-      prefix: :start, offset: -1
-    ).date
-    assessment.update!(hawl_start_date: hijri_start)
-    assert_equal HAWL_START + 1, hijri_start
-    assert_equal AS_OF + 1, assessment.calculated_hawl_due_date
-    assert_equal :hawl_in_progress, evaluate(assessment).result.verdict
+    assessment.update!(hawl_start_date: HAWL_START, hawl_due_date: AS_OF + 1)
+    evaluation = evaluate(assessment)
+    assert evaluation.hawl_info.corrected
+    assert_equal :hawl_in_progress, evaluation.result.verdict
+
+    assessment.update!(hawl_start_date: HAWL_START + 3)
+    refute evaluate(assessment).hawl_info.corrected
   end
 
-  test "a completion date the user corrects is used instead of the calculated one" do
-    assessment = report
-    assessment.update!(hawl_due_date: AS_OF + 1)
+  test "the Hawl waits for day-by-day prices before it is worked out" do
+    ZakatAssessment::Rates.unstub(:series_fetched?)
+    evaluation = evaluate(report)
 
-    assert_equal :hawl_in_progress, evaluate(assessment).result.verdict
-  end
-
-  test "a due date entered earlier is kept and shown beside the calculated one" do
-    assessment = report
-    assessment.update!(hawl_due_date: AS_OF - 1)
-
-    assert_equal AS_OF - 1, assessment.hawl_due_date_in_use
-    assert_equal AS_OF, assessment.calculated_hawl_due_date
-  end
-
-  test "without a start, Sure suggests the earliest day its records show cash at that day's Nisab" do
-    ZakatAssessment::Nisab.unstub(:publications)
-    ZakatAssessment::Nisab.stubs(:publications).returns([])
-    ZakatAssessment::Rates.stubs(:series_fetched?).returns(true)
-    cash = zakat_account("Late cash", opening: 2_000, opened_on: Date.new(2026, 1, 5))
-    add_entry(cash, date: Date.new(2026, 2, 10), amount: -6_000)
-    run_syncs(cash)
-    (Date.new(2026, 1, 1)..AS_OF).step(3).each { |day| seed_gold_for_nisab(7_000, on: day) }
-    assessment = zakat_report({ cash => "all_mine", @cash => { included: false } }, hawl_start: nil)
-    suggestion = evaluate(assessment).hawl_suggestion
-
-    assert_equal Date.new(2026, 2, 10), suggestion.date
-    refute suggestion.earliest_in_records
-    assert_equal :unknown, evaluate(assessment).result.hawl.status
-  end
-
-  test "the suggestion waits for day-by-day prices instead of trusting one cached quote" do
-    ZakatAssessment::Nisab.unstub(:publications)
-    ZakatAssessment::Nisab.stubs(:publications).returns([])
-    seed_gold_for_nisab(7_000, on: AS_OF)
-    evaluation = evaluate(report(hawl_start: nil))
-
-    assert_nil evaluation.hawl_suggestion
-    assert_equal :pending, evaluation.suggestion_status
     assert evaluation.needs_rate_series?
+    assert_equal [ HAWL_START, AS_OF ], evaluation.hawl_window
+    assert_includes evaluation.hawl_series_bases, "XAU"
+    assert_equal :updating, evaluation.result.verdict
 
-    ZakatAssessment::Rates.mark_series_fetched("XAU", *evaluation.suggestion_window)
-    assert ZakatAssessment::Rates.series_fetched?("XAU", *evaluation.suggestion_window)
+    ZakatAssessment::Rates.mark_series_fetched("XAU", HAWL_START, AS_OF)
+    assert ZakatAssessment::Rates.series_fetched?("XAU", HAWL_START, AS_OF)
+    refute evaluate(report).needs_rate_series?
   end
 
-  test "a suggestion on the first recorded day says history may start earlier" do
+  test "the Hawl uses that day's Nisab, from gold where no publication covers the day" do
     ZakatAssessment::Nisab.unstub(:publications)
     ZakatAssessment::Nisab.stubs(:publications).returns([])
-    ZakatAssessment::Rates.stubs(:series_fetched?).returns(true)
-    (Date.new(2025, 11, 1)..AS_OF).step(3).each { |day| seed_gold_for_nisab(7_000, on: day) }
-    suggestion = evaluate(report(hawl_start: nil)).hawl_suggestion
+    seed_series("XAU", rate: gold_per_ounce_for(9_500), from: HAWL_START - 60, to: Date.new(2026, 1, 31))
+    seed_series("XAU", rate: gold_per_ounce_for(8_000), from: Date.new(2026, 2, 1), to: TODAY)
+    seed_quote("XAU", on: AS_OF, rate: gold_per_ounce_for(8_000))
 
-    assert_equal Date.new(2025, 11, 1), suggestion.date
-    assert suggestion.earliest_in_records
+    assert_equal Date.new(2026, 2, 1), evaluate(report).hawl_info.start
   end
 end

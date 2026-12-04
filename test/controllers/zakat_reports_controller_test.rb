@@ -12,6 +12,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     @cash = zakat_account("Cash JOD", opening: 6_000)
     @usd = zakat_account("Savings USD", opening: 4_000, currency: "USD", subtype: "savings")
     seed_quote("USD", on: AS_OF, rate: "0.709")
+    seed_series("USD", rate: "0.709")
     seed_gold_for_nisab(7_000)
     sign_in zakat_user
   end
@@ -69,15 +70,17 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
-  test "the Arabic page reads right to left with Arabic dates and isolated ISO amounts" do
-    zakat_report({ @cash => "all_mine", @usd => { ownership: "partly_mine", share_percent: 40 } })
+  test "the report stays in English, whatever locale is asked for" do
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path(locale: "ar")
-    section = report_section
 
-    assert_equal "rtl", section["dir"]
-    assert_includes section.text, "الزكاة"
-    assert_includes section.text, "٤ كانون الأول ٢٠٢٦ (٢٣ جمادى الآخرة ١٤٤٨ هـ)"
-    assert section.css("bdi[dir='ltr']").any? { |node| node.text == "7,134.400 JOD" }
+    assert_includes report_section.text, "4 December 2026 (23 Jumada al-Akhirah 1448 AH)"
+    refute report_section["dir"]
+    refute_match(/[؀-ۿ]/, report_section.text)
+  end
+
+  test "JOD is shown with a Latin symbol across Sure" do
+    assert_equal "JD6,000.000", Money.new(6_000, "JOD").format
   end
 
   test "account details are reachable only for the user's own eligible accounts" do
@@ -94,38 +97,95 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     [ member_cash, shared, other_family ].each do |account|
       get edit_zakat_report_account_path(account)
       assert_response :not_found
-      patch zakat_report_account_path(account), params: { zakat_account_choice: { included: "1", ownership: "all_mine" } }
+      patch zakat_report_account_path(account), params: { zakat_account_choice: { share_basis: "percent", share_percent: "100", interest_status: "none" } }
       assert_response :not_found
     end
     refute ZakatAccountChoice.exists?(account: [ member_cash, shared, other_family ])
   end
 
-  test "partial ownership is saved from the drawer, and an invalid share is shown in place" do
+  test "the drawer saves a share and the interest answer together, and refuses an incomplete answer in place" do
     ZakatAssessment.start_for!(zakat_user).update!(as_of_date: AS_OF)
 
-    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { ownership: "partly_mine", share_percent: "140", restricted_status: "none", interest_status: "none" } }
+    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "percent", share_percent: "140", interest_status: "none" } }
     assert_response :unprocessable_entity
     assert_select "[data-testid='zakat-account-form']"
 
-    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { ownership: "partly_mine", share_percent: "40", restricted_status: "none", interest_status: "none" } }
+    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "percent", share_percent: "40" } }
+    assert_response :unprocessable_entity
+
+    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "percent", share_percent: "40", interest_status: "none" } }
     assert_redirected_to zakat_report_path(anchor: "zakat-accounts")
-    assert_equal BigDecimal("40"), ZakatAccountChoice.find_by!(account: @usd).share_percent
+    choice = ZakatAccountChoice.find_by!(account: @usd)
+    assert_equal BigDecimal("40"), choice.share_percent
+    assert_equal "partly_mine", choice.ownership
   end
 
-  test "the share preview is server-rendered in the account and report currencies" do
+  test "a share typed as a JOD amount is saved as the percentage it is of the value" do
+    ZakatAssessment.start_for!(zakat_user).update!(as_of_date: AS_OF)
+
+    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "amount", share_amount: "1134.4", interest_status: "none" } }
+    assert_equal BigDecimal("40"), ZakatAccountChoice.find_by!(account: @usd).share_percent
+
+    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "amount", share_amount: "5000", interest_status: "none" } }
+    assert_response :unprocessable_entity
+  end
+
+  test "the share calculator works both ways on the server" do
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
 
-    get preview_zakat_report_account_path(@usd, share_percent: "40")
+    get preview_zakat_report_account_path(@usd, share_basis: "percent", share_percent: "40")
     assert_response :success
-    assert_includes response.body, "1,600.00 USD"
     assert_includes response.body, "1,134.400 JOD"
+    assert_includes response.body, "(1,600.00 USD)"
+    assert_select "[data-testid='zakat-share-preview'][data-amount='1134.4']"
 
-    get preview_zakat_report_account_path(@usd, share_percent: "40.123456")
+    get preview_zakat_report_account_path(@usd, share_basis: "amount", share_amount: "709")
+    assert_includes response.body, "25%"
+    assert_select "[data-testid='zakat-share-preview'][data-percent='25']"
+
+    get preview_zakat_report_account_path(@usd, share_basis: "percent", share_percent: "140")
     assert_select "[data-testid='zakat-share-preview'] .text-destructive"
   end
 
+  test "a property's purpose and share are saved from its drawer; other people's properties are not reachable" do
+    land = zakat_asset("Land for sale", value: 10_000)
+    sibling = zakat_user.family.users.create!(email: "sibling2@example.com", first_name: "Sib", last_name: "Ling", role: "member",
+                                              password: user_password_test, onboarded_at: Time.current)
+    theirs = zakat_asset("Their land", value: 10_000, owner: sibling)
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+
+    patch zakat_report_asset_path(land), params: { zakat_account_choice: { purpose: "trade", share_basis: "percent", share_percent: "" } }
+    assert_response :unprocessable_entity
+
+    patch zakat_report_asset_path(land), params: { zakat_account_choice: { purpose: "trade", share_basis: "percent", share_percent: "50" } }
+    assert_redirected_to zakat_report_path(anchor: "zakat-assets")
+    choice = ZakatAccountChoice.find_by!(account: land)
+    assert_equal [ "trade", BigDecimal("50") ], [ choice.purpose, choice.share_percent ]
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-asset-row']", text: /Land for sale/
+    assert_select "[data-testid='zakat-asset-contribution']", text: "5,000.000 JOD"
+
+    get edit_zakat_report_asset_path(theirs)
+    assert_response :not_found
+    patch zakat_report_asset_path(theirs), params: { zakat_account_choice: { purpose: "personal" } }
+    assert_response :not_found
+    get edit_zakat_report_asset_path(@cash)
+    assert_response :not_found
+  end
+
+  test "a completed account leaves the review list" do
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: nil } })
+    get zakat_report_path
+    assert_select "[data-testid='zakat-reason']", text: /Savings USD/
+
+    patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "percent", share_percent: "40", interest_status: "none" } }
+    get zakat_report_path
+    assert_select "[data-testid='zakat-reason']", text: /Savings USD/, count: 0
+  end
+
   test "leaving an account out is remembered, and adding it back keeps its answers" do
-    zakat_report({ @cash => "all_mine", @usd => { ownership: "partly_mine", share_percent: 40 } })
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
 
     patch zakat_report_account_path(@usd), params: { zakat_account_choice: { included: "0" } }
     refute ZakatAccountChoice.find_by!(account: @usd).included?
@@ -184,18 +244,16 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_nil zakat_user.zakat_assessment.reload.nisab_override_basis
   end
 
-  test "moving the Hawl start drops the completion date the form shows again" do
+  test "a corrected completion date is kept with the Hawl year it corrects, and can be dropped again" do
+    seed_series("USD", rate: "0.709")
     assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
-    assessment.update!(hawl_due_date: AS_OF + 3)
 
-    patch zakat_report_hawl_path, params: { zakat_assessment: {
-      hawl_start_date: (HAWL_START + 2).iso8601,
-      hawl_due_date: (AS_OF + 3).iso8601, hawl_due_date_shown: (AS_OF + 3).iso8601
-    } }
-
+    patch zakat_report_hawl_path, params: { zakat_assessment: { hawl_due_date: (AS_OF + 1).iso8601, hawl_due_date_shown: "" } }
     assessment.reload
-    assert_nil assessment.hawl_due_date
-    assert_equal AS_OF + 2, assessment.calculated_hawl_due_date
+    assert_equal [ HAWL_START, AS_OF + 1 ], [ assessment.hawl_start_date, assessment.hawl_due_date ]
+
+    patch zakat_report_hawl_path, params: { zakat_assessment: { use_calculated_due_date: "1" } }
+    assert_nil assessment.reload.hawl_due_date
   end
 
   test "a mistyped year is refused instead of breaking the report" do
@@ -276,16 +334,6 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
 
     get zakat_report_date_preview_path(frame: "p", date_calendar: "gregorian", date: "2026-12-04")
     assert_includes response.body, "4 December 2026 (23 Jumada al-Akhirah 1448 AH)"
-  end
-
-  test "saving a Hawl start records the balances it rests on" do
-    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, hawl_start: nil)
-
-    patch zakat_report_hawl_path, params: { zakat_assessment: { hawl_start_date: HAWL_START.iso8601, start_source: "suggested" } }
-    assessment.reload
-    assert_equal HAWL_START, assessment.hawl_start_date
-    assert_equal "suggested", assessment.hawl_start_source
-    assert_equal "6000.0", assessment.hawl_start_evidence[@cash.id.to_s]
   end
 
   test "a report saved by the earlier version is converted on the next visit" do

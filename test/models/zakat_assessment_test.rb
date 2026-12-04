@@ -13,7 +13,7 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
 
   test "a share must be between 0 and 100 with at most four decimals, checked on the server" do
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
-    choice = assessment.account_choices.build(account: @cash, ownership: "partly_mine")
+    choice = assessment.account_choices.build(account: @cash)
 
     choice.share_percent = "40.12345"
     refute choice.valid?
@@ -26,31 +26,48 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     refute choice.valid?
 
     choice.share_percent = ""
-    refute choice.valid?
+    assert choice.valid?
+    refute choice.valid?(:cash_details), "the drawer needs a share"
 
     choice.share_percent = "37.5"
-    assert choice.valid?
+    choice.interest_status = "none"
+    assert choice.valid?(:cash_details)
     assert_equal BigDecimal("0.375"), choice.share_fraction
+    assert_equal "partly_mine", choice.ownership
+  end
+
+  test "the drawer needs the interest question answered, and a property needs a purpose" do
+    assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
+    choice = assessment.account_choices.build(account: @cash, share_percent: 100)
+    refute choice.valid?(:cash_details)
+    assert choice.errors.added?(:interest_status, :inclusion, value: nil)
+
+    land = zakat_asset("Land", value: 1_000)
+    asset_choice = assessment.account_choices.build(account: land, included: false)
+    refute asset_choice.valid?(:asset_details)
+    asset_choice.purpose = "personal"
+    assert asset_choice.valid?(:asset_details)
+    asset_choice.purpose = "trade"
+    refute asset_choice.valid?(:asset_details), "stock held for sale needs a share"
   end
 
   test "persisting and reading an answer gives back the same answer for the same account and report" do
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
-    assessment.account_choices.create!(account: @cash, ownership: "partly_mine", share_percent: "12.3456",
-                                       restricted_status: "present", restricted_amount: "10.5", interest_status: "none")
+    assessment.account_choices.create!(account: @cash, share_percent: "12.3456", interest_status: "present", interest_amount: "10.5")
     choice = ZakatAssessment.find(assessment.id).account_choices.find_by!(account: @cash)
 
     assert_equal "partly_mine", choice.ownership
     assert_equal BigDecimal("12.3456"), choice.share_percent
-    assert_equal BigDecimal("10.5"), choice.restricted_amount
+    assert_equal BigDecimal("10.5"), choice.interest_amount
   end
 
   test "answers that no longer apply are cleared, so a later change cannot revive them" do
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
-    choice = assessment.account_choices.create!(account: @cash, ownership: "partly_mine", share_percent: 40, restricted_status: "present", restricted_amount: 50)
-    choice.update!(ownership: "all_mine", restricted_status: "none")
+    choice = assessment.account_choices.create!(account: @cash, share_percent: 40, interest_status: "present", interest_amount: 50)
+    choice.update!(share_percent: 100, interest_status: "none")
 
-    assert_nil choice.reload.share_percent
-    assert_nil choice.restricted_amount
+    assert_equal "all_mine", choice.reload.ownership
+    assert_nil choice.interest_amount
   end
 
   test "a report date in the future is rejected" do
@@ -123,7 +140,6 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     debt = assessment.debt_items.sole
     assert_equal [ "manual", BigDecimal("120"), "JOD", AS_OF ], [ debt.kind, debt.amount, debt.currency, debt.due_on ]
     assert_equal "legacy", assessment.hawl_start_source
-    assert assessment.hawl_start_evidence.present?
     assert_equal AS_OF, assessment.hawl_due_date
     # The legacy columns stay as they were.
     assert_equal BigDecimal("7000"), assessment[:nisab_amount]
@@ -152,7 +168,8 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assert_nil assessment.nisab_override_basis
   end
 
-  test "a Hawl start the earlier version had not confirmed is kept but not trusted" do
+  test "a Hawl the earlier version had not confirmed is not carried over; the records decide it" do
+    with_test_publication(7_000)
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
     assessment.update_columns(
       inputs_version: 1, currency: "JOD", account_ids: [ @cash.id ],
@@ -162,10 +179,12 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assessment.reload.upgrade_legacy_inputs!
     assessment.reload
 
-    assert_equal HAWL_START, assessment.hawl_start_date
-    assert_nil assessment.hawl_start_evidence
+    assert_nil assessment.hawl_due_date
     assert_nil assessment.hawl_depletion_status
-    assert_equal :needs_confirmation, assessment.evaluation(today: TODAY).hawl.status
+    assessment.account_choices.find_by!(account: @cash).update!(share_percent: 100)
+    info = assessment.reload.evaluation(today: TODAY).hawl_info
+    assert_equal HAWL_START, info.start
+    assert_equal AS_OF, info.due
   end
 
   test "dates outside the years both calendars can show are refused" do

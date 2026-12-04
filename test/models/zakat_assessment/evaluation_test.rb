@@ -12,9 +12,10 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     @jod = zakat_account("Cash JOD", opening: 6_000)
     @usd = zakat_account("Savings USD", opening: 4_000, currency: "USD", subtype: "savings")
     seed_quote("USD", on: AS_OF, rate: "0.709")
+    seed_series("USD", rate: "0.709")
   end
 
-  def fixture_report(usd_answers = { ownership: "partly_mine", share_percent: 40 }, **options)
+  def fixture_report(usd_answers = { share_percent: 40 }, **options)
     assessment = zakat_report({ @jod => "all_mine", @usd => usd_answers }, debts: false, **options)
     assessment.debt_items.create!(kind: "manual", name: "Rent owed", amount: 100, currency: "JOD", due_on: AS_OF - 3)
     confirm_debts(assessment)
@@ -48,7 +49,7 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     with_test_publication(7_000)
 
     jod = zakat_account("Exact JOD", opening: BigDecimal("5965.6"))
-    assessment = zakat_report({ jod => "all_mine", @usd => { ownership: "partly_mine", share_percent: 40 }, @jod => { included: false } }, debts: false)
+    assessment = zakat_report({ jod => "all_mine", @usd => { share_percent: 40 }, @jod => { included: false } }, debts: false)
     assessment.debt_items.create!(kind: "manual", name: "Rent owed", amount: 100, currency: "JOD", due_on: AS_OF)
     confirm_debts(assessment)
     result = evaluate(assessment).result
@@ -58,27 +59,29 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     assert_equal BigDecimal("175"), result.amount
   end
 
-  test "unknown ownership stops the result and never becomes 0% or 100%" do
+  test "an unanswered share stops the result and never becomes 0% or 100%" do
     with_test_publication(7_000)
-    evaluation = evaluate(fixture_report({ ownership: "not_sure" }))
+    evaluation = evaluate(fixture_report({ share_percent: nil }))
 
     assert_equal :review_needed, evaluation.result.verdict
-    assert_includes evaluation.reasons.map(&:key), :ownership_unknown
+    assert_includes evaluation.reasons.map(&:key), :ownership_unanswered
     line = evaluation.account_lines.find { |l| l.account == @usd }
     assert_nil line.share
     assert_nil line.eligible_jod
     assert_equal BigDecimal("6000"), evaluation.known_cash_total
   end
 
-  test "None is mine and 0% leave the account out without a reason; 100% partly counts in full" do
+  test "0% leaves the account out without asking about interest; 100% counts in full; an old Not sure counts as unanswered" do
     with_test_publication(1_000)
-    none = evaluate(fixture_report({ ownership: "none_mine", restricted_status: nil, interest_status: nil }))
-    zero = evaluate(fixture_report({ ownership: "partly_mine", share_percent: 0 }))
-    full = evaluate(fixture_report({ ownership: "partly_mine", share_percent: 100 }))
+    zero = evaluate(fixture_report({ share_percent: 0, interest_status: nil }))
+    full = evaluate(fixture_report({ share_percent: 100 }))
 
-    assert_equal BigDecimal("6000"), none.result.cash_total
     assert_equal BigDecimal("6000"), zero.result.cash_total
     assert_equal BigDecimal("8836"), full.result.cash_total
+
+    legacy = fixture_report({ share_percent: 100 })
+    legacy.account_choices.find_by!(account: @usd).update_columns(ownership: "not_sure", share_percent: nil)
+    assert_includes evaluate(legacy).reasons.map(&:key), :ownership_unanswered
   end
 
   test "the first report includes every eligible account and declares nothing" do
@@ -89,7 +92,7 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     evaluation = evaluate(assessment)
 
     assert_equal [ @jod.id, @usd.id ].sort, assessment.included_account_ids.sort
-    assert assessment.account_choices.all? { |choice| choice.ownership.nil? && choice.restricted_status.nil? }
+    assert assessment.account_choices.all? { |choice| choice.share_fraction.nil? && choice.interest_status.nil? }
     assert_equal :review_needed, evaluation.result.verdict
     assert_equal 2, evaluation.reasons.count { |reason| reason.key == :ownership_unanswered }
   end
@@ -106,34 +109,33 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     assert_equal :review_needed, evaluation.result.verdict
   end
 
-  test "restricted funds and interest in the user's share are left out once, in the account currency" do
+  test "unseparated interest in the user's share is left out, in the account currency" do
     with_test_publication(1_000)
-    assessment = fixture_report({ ownership: "partly_mine", share_percent: 40, restricted_status: "present", restricted_amount: 300, interest_status: "present", interest_amount: 100 })
+    assessment = fixture_report({ share_percent: 40, interest_status: "present", interest_amount: 100 })
     line = evaluate(assessment).account_lines.find { |l| l.account == @usd }
 
-    assert_equal BigDecimal("1200"), line.eligible # 1,600 owned − 300 − 100
-    assert_equal BigDecimal("850.8"), line.eligible_jod
+    assert_equal BigDecimal("1500"), line.eligible # 1,600 owned − 100
+    assert_equal BigDecimal("1063.5"), line.eligible_jod
   end
 
-  test "amounts set aside that exceed the user's share need review instead of going negative" do
+  test "interest that exceeds the user's share needs review instead of going negative" do
     with_test_publication(1_000)
-    assessment = fixture_report({ ownership: "partly_mine", share_percent: 40, restricted_status: "present", restricted_amount: 1_500, interest_status: "present", interest_amount: 200 })
-    evaluation = evaluate(assessment)
+    evaluation = evaluate(fixture_report({ share_percent: 40, interest_status: "present", interest_amount: 1_700 }))
 
-    assert_includes evaluation.reasons.map(&:key), :adjustments_exceed_share
+    assert_includes evaluation.reasons.map(&:key), :interest_exceeds_share
     assert_equal :review_needed, evaluation.result.verdict
   end
 
-  test "an unanswered restricted funds or interest question stops the result" do
+  test "an unanswered interest question stops the result" do
     with_test_publication(1_000)
-    evaluation = evaluate(fixture_report({ ownership: "all_mine", restricted_status: "unknown", interest_status: "none" }))
+    evaluation = evaluate(fixture_report({ share_percent: 100, interest_status: nil }))
 
-    assert_includes evaluation.reasons.map(&:key), :restricted_unknown
+    assert_includes evaluation.reasons.map(&:key), :details_unanswered
   end
 
   test "a share recorded from a later date does not apply to an earlier report date" do
     with_test_publication(1_000)
-    evaluation = evaluate(fixture_report({ ownership: "partly_mine", share_percent: 40, ownership_effective_on: AS_OF + 1 }))
+    evaluation = evaluate(fixture_report({ share_percent: 40, ownership_effective_on: AS_OF + 1 }))
 
     assert_includes evaluation.reasons.map(&:key), :ownership_not_for_date
   end
@@ -196,8 +198,9 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
                        nisab_override_source_title: "Local jeweller board, Ramallah")
     evaluation = evaluate(assessment)
     assert_equal :override_gold_price, evaluation.nisab.kind
+    assert evaluation.nisab.estimated?
+    refute_equal :zakat_due, evaluation.result.verdict
     assert_equal BigDecimal("7012.5"), evaluation.nisab.amount
-    assert_equal :estimated, evaluation.result.verdict
   end
 
   test "a backdated entry shows updating until the real sync covers it, then recalculates" do
@@ -230,21 +233,97 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     assert_equal BigDecimal("6000"), evaluation.known_cash_total
   end
 
-  test "amounts once set aside do not block an account that is no longer the user's" do
+  test "interest once entered does not block an account that is no longer the user's" do
     with_test_publication(1_000)
-    assessment = fixture_report({ ownership: "partly_mine", share_percent: 40, restricted_status: "present", restricted_amount: 200, interest_status: "none" })
-    assessment.account_choices.find_by!(account: @usd).update_columns(ownership: "none_mine", share_percent: nil)
+    assessment = fixture_report({ share_percent: 40, interest_status: "present", interest_amount: 200 })
+    assessment.account_choices.find_by!(account: @usd).update_columns(ownership: "none_mine", share_percent: 0)
 
     evaluation = evaluate(assessment)
-    refute_includes evaluation.reasons.map(&:key), :adjustments_exceed_share
+    refute_includes evaluation.reasons.map(&:key), :interest_exceeds_share
     assert_equal BigDecimal("6000"), evaluation.result.cash_total
+  end
+
+  # --- Properties and vehicles ---------------------------------------------
+
+  test "a property or vehicle needs a purpose before an amount is shown" do
+    with_test_publication(1_000)
+    land = zakat_asset("Land", value: 10_000)
+    evaluation = evaluate(fixture_report)
+
+    line = evaluation.asset_lines.find { |l| l.account == land }
+    assert_equal :purpose_unanswered, line.reason
+    assert_includes evaluation.reasons.map(&:key), :purpose_unanswered
+    assert_equal :review_needed, evaluation.result.verdict
+  end
+
+  test "personal, rental and operating assets are listed but not counted" do
+    with_test_publication(1_000)
+    assessment = fixture_report
+    { "Home" => "personal", "Rented flat" => "rental", "Work van" => "operating" }.each do |name, purpose|
+      account = zakat_asset(name, value: 50_000, type: (name == "Work van" ? "Vehicle" : "Property"))
+      assessment.account_choices.create!(account: account, included: false, purpose: purpose)
+    end
+    evaluation = evaluate(assessment)
+
+    assert evaluation.asset_lines.all?(&:excluded?)
+    assert_equal BigDecimal("7134.4"), evaluation.result.cash_total
+  end
+
+  test "stock held for sale adds the user's share of its dated valuation, converted to JOD" do
+    with_test_publication(7_000)
+    land = zakat_asset("Land in USD", value: 10_000, currency: "USD")
+    Account::ReconciliationManager.new(land).reconcile_balance(balance: 12_000, date: Date.new(2026, 10, 1))
+    run_syncs(land)
+    assessment = fixture_report
+    assessment.account_choices.create!(account: land, included: false, purpose: "trade", share_percent: 25)
+    evaluation = evaluate(assessment)
+    line = evaluation.asset_lines.find { |l| l.account == land }
+
+    assert line.counted?
+    assert_equal BigDecimal("12000"), line.reading.balance
+    assert_equal Date.new(2026, 10, 1), line.reading.balance_date
+    assert_equal BigDecimal("2127"), line.contribution_jod # 25% × 12,000 USD × 0.709
+    assert_equal BigDecimal("9261.4"), evaluation.result.cash_total
+    assert_equal BigDecimal("9161.4"), evaluation.result.base
+    assert_equal BigDecimal("229.035"), evaluation.result.amount
+  end
+
+  test "stock held for sale without a valuation on the date is flagged, never valued at zero" do
+    with_test_publication(1_000)
+    land = zakat_asset("New land", value: 5_000, opened_on: AS_OF + 1)
+    assessment = fixture_report
+    assessment.account_choices.create!(account: land, included: false, purpose: "trade", share_percent: 100)
+    evaluation = evaluate(assessment)
+
+    assert_includes evaluation.reasons.map(&:key), :missing_valuation
+    assert_equal :review_needed, evaluation.result.verdict
+  end
+
+  test "stock that became held for sale during the Hawl year keeps the result an estimate" do
+    with_test_publication(1_000)
+    land = zakat_asset("Land", value: 5_000)
+    assessment = fixture_report
+    assessment.account_choices.create!(account: land, included: false, purpose: "trade", share_percent: 100,
+                                       ownership_effective_on: Date.new(2026, 6, 1))
+    result = evaluate(assessment).result
+
+    assert_includes result.conditions, :asset_hawl_unconfirmed
+    assert_equal :estimated, result.verdict
+  end
+
+  test "another member's property is never part of the user's report" do
+    sibling = zakat_user.family.users.create!(email: "sibling@example.com", first_name: "Sib", last_name: "Ling", role: "member",
+                                              password: "Password1!", onboarded_at: Time.current)
+    theirs = zakat_asset("Their land", value: 9_000, owner: sibling)
+
+    refute_includes ZakatAssessment.eligible_assets_for(zakat_user).pluck(:id), theirs.id
   end
 
   test "money in transit between two included accounts on the date stops the result" do
     with_test_publication(1_000)
     assessment = fixture_report
     confirmed_transfer(from: @jod, to: zakat_account("Other JOD", opening: 0), amount: 500, out_on: AS_OF - 1, in_on: AS_OF + 1)
-    assessment.account_choices.create!(account: Account.find_by(name: "Other JOD"), included: true, ownership: "all_mine", restricted_status: "none", interest_status: "none")
+    assessment.account_choices.create!(account: Account.find_by(name: "Other JOD"), included: true, share_percent: 100, interest_status: "none")
     run_syncs(@jod, Account.find_by(name: "Other JOD"))
 
     assert_includes evaluate(assessment).reasons.map(&:key), :transfer_gap

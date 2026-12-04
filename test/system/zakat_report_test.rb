@@ -1,52 +1,73 @@
 require "application_system_test_case"
 require Rails.root.join("test/support/zakat_test_helper").to_s
 
-# The report in a real browser: Reports → Zakat with accounts preselected,
-# Account details for a partly owned USD account, scoped confirmations, the
-# estimate with ISO codes, and the phone layout. Balances come from the real
-# sync and rates from the cache, dated today (the browser shares the clock).
+# The report in a real browser: Reports → Zakat with cash accounts
+# preselected, Account details with the share typed as a percentage and the
+# JOD amount filled in by the server, the review list emptying as answers are
+# saved, a property marked as held for sale, the estimate with ISO codes, and
+# the phone layout. Balances come from the real sync and rates from the cache,
+# dated today (the browser shares the clock).
 class ZakatReportTest < ApplicationSystemTestCase
   include ZakatTestHelper
 
   setup do
     ensure_tailwind_build
     Account::MarketDataImporter.any_instance.stubs(:import_all)
+    ZakatAssessment::Rates.stubs(:series_fetched?).returns(true)
     today = Date.current
     @cash = zakat_account("Cash JOD", opening: 6_000, opened_on: today - 400)
     @usd = zakat_account("Savings USD", opening: 4_000, currency: "USD", subtype: "savings", opened_on: today - 400)
+    @land = zakat_asset("Land for sale", value: 2_000, opened_on: today - 400)
     seed_quote("USD", on: today, rate: "0.709")
-    seed_gold_for_nisab(7_000, on: today)
+    seed_series("USD", rate: "0.709", from: today - 410, to: today)
+    seed_series("XAU", rate: gold_per_ounce_for(7_000), from: today - 410, to: today)
+    seed_quote("XAU", on: today, rate: gold_per_ounce_for(7_000))
     sign_in zakat_user
   end
 
-  test "answers account details on the report and reaches an estimate in JOD" do
+  test "answers account and property details on the report and reaches an estimate in JOD" do
     visit reports_path
     click_on "Zakat"
 
     within "[data-testid=zakat-result]" do
       assert_text "Review needed"
+      assert_text "Set how much of Savings USD is yours."
     end
     assert_selector "[data-testid=zakat-account-row]", count: 2
 
     click_on "Savings USD"
     within "[data-testid=zakat-account-form]" do
-      assert_no_field "My share (%)"
-      choose "zakat_account_choice_ownership_partly_mine"
       fill_in "My share (%)", with: "40"
-      assert_text "1,600.00 USD"
       assert_text "1,134.400 JOD"
-      choose "zakat_account_choice_restricted_status_none"
+      assert_field "Your share (JOD)", with: "1134.4"
       choose "zakat_account_choice_interest_status_none"
       click_on "Save"
     end
     assert_text "Savings USD updated."
+    within "[data-testid=zakat-result]" do
+      assert_no_text "Savings USD"
+    end
 
     click_on "Cash JOD"
     within "[data-testid=zakat-account-form]" do
-      choose "zakat_account_choice_ownership_all_mine"
-      choose "zakat_account_choice_restricted_status_none"
+      fill_in "Your share (JOD)", with: "6000"
+      assert_text "100%"
+      assert_field "My share (%)", with: "100"
       choose "zakat_account_choice_interest_status_none"
       click_on "Save"
+    end
+    assert_text "Cash JOD updated."
+
+    within "[data-testid=zakat-assets]" do
+      click_on "Set purpose"
+    end
+    within "[data-testid=zakat-asset-form]" do
+      choose "zakat_account_choice_purpose_trade"
+      fill_in "My share (%)", with: "50"
+      click_on "Save"
+    end
+    within "[data-testid=zakat-assets]" do
+      assert_text "1,000.000 JOD"
     end
 
     click_on "Yes, it's all here"
@@ -54,7 +75,7 @@ class ZakatReportTest < ApplicationSystemTestCase
 
     within "[data-testid=zakat-result]" do
       assert_text "Estimated Zakat"
-      assert_text "178.360 JOD"
+      assert_text "203.360 JOD" # (6,000 + 1,134.4 + 1,000) × 2.5%
     end
     within "[data-testid=zakat-nisab]" do
       assert_text "Above Nisab"
