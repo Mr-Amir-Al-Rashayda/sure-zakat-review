@@ -269,6 +269,55 @@ taken from the records, from the day it is held for sale.
 
 ---
 
+## 6b. How the Nisab and the Hawl are shown
+
+Three visuals sit under the result. Every figure in them is also written
+out (or in a table), so none is only readable from a chart.
+
+**Nisab card.** The eligible base as a percentage of the Nisab, cut (not
+rounded) to one decimal so a base just under Nisab never reads 100%, with an
+Above / At / Below Nisab badge. Under it, one bar on one scale: cash (blue)
+and goods held for sale (pink) side by side, debts due hatched off the end
+of the bar (they are deducted), and the Nisab marked. Then the figures
+(Zakatable wealth, Nisab, above or short of Nisab by) and how the Nisab was
+set: `85 g × <price per gram> = <Nisab>` for a gold-based figure, otherwise
+the published figure or the user's own.
+
+**Hawl card.** How far the report date is through the Hijri year (Day N of
+354 or 355), a progress bar, a status badge (In progress, Completes today,
+Complete), and the start, report and completion dates in both calendars with
+where each came from.
+
+**Your wealth against Nisab, day by day.** A line chart drawn from the same
+day-by-day series the Hawl is read from (`Evaluation#hawl_series`): the
+user's share of cash and goods for sale in JOD at each day's rates (blue)
+against that day's Nisab (dashed), on one JOD axis.
+
+- On days with money below Nisab the shortfall between the two lines is
+  shaded; a note says that a dip does not restart the Hawl, only reaching
+  zero does.
+- The Hawl's start (*Reached Nisab*, or *Hawl year starts* at an
+  anniversary), the report date and the completion are marked; a completion
+  still ahead is dashed.
+- The Hijri months run under the Gregorian axis; the months of the Hawl year
+  are filled. Their short names show when they fit, full names on hover.
+- It covers a month before the Hawl year up to the later of its end and the
+  report date (the last year read when the Hawl is unknown).
+- Pointer, touch or keyboard (focus the chart; arrows move a day, Shift a
+  week, Page Up/Down 30 days, Home/End) show a readout: the date in both
+  calendars, both figures, the gap and the day of the Hawl.
+- **Show the figures as a table** lists the month ends, the Hawl start and
+  the report date with both figures.
+
+Blue and pink were checked to stay distinct for the common colour-vision
+deficiencies and against both light and dark surfaces; the warning yellow is
+kept for the shortfall only. Amounts in the axis, readout and table follow
+Sure's privacy mode. The cards sit side by side only when the report column
+is wide enough (container queries), so they also read well beside Sure's
+chat panel and on a phone.
+
+---
+
 ## 7. Debts due on the date (R03)
 
 `ZakatAssessment::DebtReader` reads only liability accounts the user owns in
@@ -415,7 +464,7 @@ existing reports `inputs_version = 1`. On their next read,
 | Readers | `cash_reader.rb`, `debt_reader.rb`, `rates.rb`, `rate_source.rb`, `nisab.rb`, `hijri.rb`, `date_input.rb`, `legacy_upgrade.rb` |
 | Rates job | `app/jobs/zakat_rates_job.rb`; `app/models/provider/frankfurter.rb` (`dataset:`) |
 | Freshness | `app/models/account/balance_revisions.rb`, `entry.rb`, `balance/materializer.rb`, `account/syncer.rb`, `transaction_import.rb` |
-| UI | `app/controllers/zakat_reports_controller.rb`, `app/controllers/zakat_reports/*` (accounts, assets, debts, debt decisions, threshold, rates, Hawl, date, date preview), `app/controllers/concerns/zakat_share_input.rb`, `app/views/zakat_reports/**`, `app/helpers/zakat_reports_helper.rb`, `app/javascript/controllers/zakat_{form,date,preview,share}_controller.js` |
+| UI | `app/controllers/zakat_reports_controller.rb`, `app/controllers/zakat_reports/*` (accounts, assets, debts, debt decisions, threshold, rates, Hawl, date, date preview), `app/controllers/concerns/zakat_share_input.rb`, `app/views/zakat_reports/**`, `app/helpers/zakat_reports_helper.rb`, `app/javascript/controllers/zakat_{form,date,preview,share,hawl_chart}_controller.js` |
 | Copy (English only) | `config/locales/views/zakat_reports/en.yml`, `config/locales/models/zakat_assessment/en.yml` |
 | Demo data | `app/models/demo/zakat_generator.rb`, `lib/tasks/zakat_demo.rake` |
 
