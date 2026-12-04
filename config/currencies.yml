@@ -2510,7 +2510,7 @@ jod:
   iso_code: JOD
   iso_numeric: "400"
   html_code: ""
-  symbol: د.ا
+  symbol: JD
   minor_unit: Fils
   minor_unit_conversion: 1000
   smallest_denomination: 5

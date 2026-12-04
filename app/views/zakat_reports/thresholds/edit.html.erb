@@ -4,7 +4,7 @@
 <%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
   <% dialog.with_header(title: t(".title")) %>
   <% dialog.with_body do %>
-    <%= tag.div(class: "space-y-4", **zakat_page_direction_attributes) do %>
+    <%= tag.div(class: "space-y-4") do %>
       <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
         <% if nisab.kind == :gold_estimate && nisab.ready? %>
           <p class="text-primary"><%= t(".current_gold", amount: zakat_amount_text(nisab.amount, ZakatAssessment::REPORT_CURRENCY), date: zakat_gregorian(nisab.gold_quote.quoted_on)) %></p>

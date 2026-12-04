@@ -6,10 +6,16 @@ module ZakatReportScoped
   extend ActiveSupport::Concern
 
   included do
+    # The Zakat pages are English only, whatever locale is asked for.
+    around_action :use_english
     before_action :set_zakat_assessment
   end
 
   private
+    def use_english(&action)
+      I18n.with_locale(:en, &action)
+    end
+
     def set_zakat_assessment
       @assessment = Current.user.zakat_assessment || ZakatAssessment.start_for!(Current.user)
       @assessment.upgrade_legacy_inputs!

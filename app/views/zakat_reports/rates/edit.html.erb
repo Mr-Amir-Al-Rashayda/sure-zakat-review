@@ -3,7 +3,7 @@
 <%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
   <% dialog.with_header(title: t(".title", currency: @currency)) %>
   <% dialog.with_body do %>
-    <%= tag.div(class: "space-y-4", **zakat_page_direction_attributes) do %>
+    <%= tag.div(class: "space-y-4") do %>
       <p class="text-sm text-secondary"><%= t(".intro", currency: @currency, date: zakat_date(@assessment.as_of_date)) %></p>
 
       <% if @errors.present? %>
