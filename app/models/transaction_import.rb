@@ -94,6 +94,10 @@ class TransactionImport < Import
 
       # Bulk import new transactions
       Transaction.import!(new_transactions, recursive: true) if new_transactions.any?
+
+      # The bulk insert skips Entry callbacks, so the accounts it wrote to are
+      # marked here, in the same transaction (see Account::BalanceRevisions).
+      Account.bump_balance_inputs_revision!(new_transactions.map { |txn| txn.entry.account_id })
     end
   end
 

@@ -20,6 +20,9 @@ class Balance::Materializer
       # them serialise in one lock order rather than deadlocking on each other's
       # holding rows.
       account.lock!
+      # Read under the lock: a write that bumps the counter after this point
+      # waits for this transaction, so it is never counted as covered.
+      covered_revision = account.balance_inputs_revision
       materialize_holdings
       calculate_balances
 
@@ -31,6 +34,8 @@ class Balance::Materializer
       if strategy == :forward
         update_account_info
       end
+
+      account.update_columns(balances_materialized_revision: covered_revision)
     end
   end
 

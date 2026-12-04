@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -118,6 +118,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.string "status", default: "active"
     t.string "subtype"
     t.datetime "updated_at", null: false
+    t.bigint "balance_inputs_revision", default: 0, null: false
+    t.bigint "balances_materialized_revision", default: 0, null: false
     t.index ["accountable_id", "accountable_type"], name: "index_accounts_on_accountable_id_and_accountable_type"
     t.index ["accountable_type"], name: "index_accounts_on_accountable_type"
     t.index ["currency"], name: "index_accounts_on_currency"
@@ -3172,6 +3174,40 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.index ["status"], name: "index_wise_items_on_status"
   end
 
+  create_table "zakat_assessments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "methodology_version", default: "PS-CASH-V1", null: false
+    t.date "as_of_date", null: false
+    t.string "currency", null: false
+    t.uuid "account_ids", default: [], null: false, array: true
+    t.string "ownership_status"
+    t.string "coverage_status"
+    t.string "restricted_funds_status"
+    t.string "interest_status"
+    t.decimal "nisab_amount", precision: 19, scale: 4
+    t.string "nisab_kind"
+    t.string "nisab_source_title"
+    t.string "nisab_source_url"
+    t.date "nisab_source_date"
+    t.boolean "nisab_applicability_confirmed", default: false, null: false
+    t.string "debt_status"
+    t.decimal "debt_amount", precision: 19, scale: 4
+    t.date "hawl_start_date"
+    t.date "hawl_due_date"
+    t.string "hawl_start_status"
+    t.string "hawl_depletion_status"
+    t.date "hawl_restart_date"
+    t.date "hawl_restart_due_date"
+    t.jsonb "attested_scope", default: {}, null: false
+    t.decimal "attested_hawl_start_balance", precision: 19, scale: 4
+    t.datetime "attested_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_zakat_assessments_on_user_id", unique: true
+    t.check_constraint "debt_amount IS NULL OR debt_amount > 0::numeric", name: "zakat_debt_amount_positive"
+    t.check_constraint "nisab_amount IS NULL OR nisab_amount > 0::numeric", name: "zakat_nisab_amount_positive"
+  end
+
   add_foreign_key "account_providers", "accounts", on_delete: :cascade
   add_foreign_key "account_shares", "accounts"
   add_foreign_key "account_shares", "users"
@@ -3385,4 +3421,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   add_foreign_key "weekly_cleanup_runs", "users", on_delete: :cascade
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
+  add_foreign_key "zakat_assessments", "users", on_delete: :cascade
 end

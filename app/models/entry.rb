@@ -98,6 +98,12 @@ class Entry < ApplicationRecord
   before_destroy :prevent_individual_child_deletion, if: :split_child?
   after_save :track_earliest_saved_date, if: :saved_change_to_date?
 
+  # Inside the write's transaction, so Account::BalanceRevisions can tell
+  # whether stored balances already include this write (see that concern).
+  after_create :bump_balance_inputs_revision
+  after_update :bump_balance_inputs_revision, if: :balance_inputs_changed?
+  after_destroy :bump_balance_inputs_revision
+
   # Any other write of `excluded` (a user toggling it, a reconciliation) ends the
   # "excluded automatically" state, so a later booking cannot override it. This
   # also covers a write of the same value, e.g. a user excluding the entry from a
@@ -1122,6 +1128,20 @@ class Entry < ApplicationRecord
     # @return [Date]
     def track_earliest_saved_date
       @earliest_saved_date = [ @earliest_saved_date, date_before_last_save ].compact.min
+    end
+
+    BALANCE_INPUT_ATTRIBUTES = %w[amount currency date account_id parent_entry_id].freeze
+    private_constant :BALANCE_INPUT_ATTRIBUTES
+
+    def balance_inputs_changed?
+      saved_changes.keys.intersect?(BALANCE_INPUT_ATTRIBUTES)
+    end
+
+    # A move between accounts changes both, so both counters move.
+    def bump_balance_inputs_revision
+      account_ids = [ account_id ]
+      account_ids << account_id_before_last_save if saved_change_to_account_id?
+      Account.bump_balance_inputs_revision!(account_ids)
     end
 
     def cannot_unexclude_split_parent
