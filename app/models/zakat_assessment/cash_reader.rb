@@ -162,15 +162,18 @@ class ZakatAssessment::CashReader
     def freshness(stale_accounts)
       return :ready if stale_accounts.empty?
 
+      # Any sync under way for the account (or a family sync that will
+      # schedule one, as after a CSV publish) means the write is on its way.
       family_syncing = Sync.where(syncable: assessment.user.family).visible.exists?
+      syncing_ids = Sync.for_syncables(stale_accounts).visible.pluck(:syncable_id).to_set
       latest = Sync.latest_by_syncable(stale_accounts)
 
       statuses = stale_accounts.map do |account|
         sync = latest[[ "Account", account.id ]]
-        if sync&.failed? || sync&.stale?
-          :failed
-        elsif sync&.visible? || family_syncing
+        if family_syncing || syncing_ids.include?(account.id)
           :updating
+        elsif sync&.failed? || sync&.stale?
+          :failed
         else
           :stale
         end

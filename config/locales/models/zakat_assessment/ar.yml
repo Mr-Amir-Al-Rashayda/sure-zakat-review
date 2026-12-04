@@ -1,0 +1,48 @@
+---
+ar:
+  activerecord:
+    attributes:
+      zakat_assessment:
+        as_of_date: تاريخ التقييم
+        account_ids: الحسابات
+        currency: العملة
+        ownership_status: الملكية والتصرف
+        coverage_status: التغطية
+        restricted_funds_status: المال المقيّد
+        interest_status: الفوائد البنكية
+        nisab_amount: مقدار النصاب
+        nisab_kind: نوع النصاب
+        nisab_source_title: مصدر النصاب
+        nisab_source_url: رابط مصدر النصاب
+        nisab_source_date: تاريخ نشر النصاب أو تسعيره
+        debt_status: الدين الحالّ
+        debt_amount: مبلغ الدين
+        hawl_start_date: تاريخ بلوغ النصاب أول مرة
+        hawl_due_date: تاريخ تمام السنة القمرية
+        hawl_start_status: النصاب عند البداية
+        hawl_depletion_status: انعدام النقد
+        hawl_restart_date: تاريخ بلوغ النصاب مجددًا
+        hawl_restart_due_date: تاريخ تمام السنة القمرية الجديدة
+    errors:
+      models:
+        zakat_assessment:
+          attributes:
+            as_of_date:
+              in_future: لا يمكن أن يكون في المستقبل
+            account_ids:
+              blank: يجب أن تتضمن حسابًا مؤهلًا واحدًا على الأقل
+              not_selectable: تتضمن حسابًا لا يمكن استخدامه في هذا التقرير. اختر من القائمة المعروضة
+              mixed_currencies: يجب أن تكون كلها بعملة واحدة
+            nisab_source_url:
+              invalid: يجب أن يكون رابطًا يبدأ بـ http:// أو https://
+            nisab_source_date:
+              in_future: لا يمكن أن يكون في المستقبل
+            hawl_start_date:
+              after_as_of: يجب أن يكون في تاريخ التقييم أو قبله
+            hawl_due_date:
+              not_after_start: يجب أن يكون بعد تاريخ بلوغ النصاب أول مرة
+            hawl_restart_date:
+              not_after_start: يجب أن يكون بعد تاريخ بلوغ النصاب أول مرة
+              after_as_of: يجب أن يكون في تاريخ التقييم أو قبله
+            hawl_restart_due_date:
+              not_after_start: يجب أن يكون بعد تاريخ بلوغ النصاب مجددًا
