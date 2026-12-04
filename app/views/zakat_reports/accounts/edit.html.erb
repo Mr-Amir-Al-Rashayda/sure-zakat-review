@@ -1,106 +1,69 @@
-<%# Account details: whether the account is in the report, how much of it is
-    the user's, and any part of that share held for others or still mixed
-    with bank interest. Each question shows only its relevant follow-up. %>
+<%# Account details: how much of the account is the user's (as a percentage
+    or a JOD amount) and any bank interest still mixed into that share. Both
+    are answered before saving, so a saved account is complete. %>
 <% as_of = @assessment.as_of_date %>
 <%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
   <% dialog.with_header(title: t(".title"), subtitle: "#{@account.name} · #{@account.currency}") %>
   <% dialog.with_body do %>
-    <%= tag.div(**zakat_page_direction_attributes) do %>
-      <%= styled_form_with model: @choice, url: zakat_report_account_path(@account), method: :patch,
-                           class: "space-y-5", data: { controller: "zakat-form", testid: "zakat-account-form" } do |f| %>
-        <% if @choice.errors.any? %>
-          <%= render DS::Alert.new(title: t(".errors_title"), variant: :error, live: :assertive) do %>
-            <ul class="list-disc ps-5 space-y-1">
-              <% @choice.errors.full_messages.each do |message| %>
-                <li><%= message %></li>
-              <% end %>
-            </ul>
-          <% end %>
+    <%= styled_form_with model: @choice, url: zakat_report_account_path(@account), method: :patch,
+                         class: "space-y-5", data: { controller: "zakat-form", testid: "zakat-account-form" } do |f| %>
+      <% if @choice.errors.any? %>
+        <%= render DS::Alert.new(title: t(".errors_title"), variant: :error, live: :assertive) do %>
+          <ul class="list-disc ps-5 space-y-1">
+            <% @choice.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
         <% end %>
-
-        <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
-          <p class="text-secondary"><%= t(".balance_on", date: zakat_date(as_of)) %></p>
-          <p class="font-medium text-primary privacy-sensitive"><%= @balance ? zakat_amount(@balance, @account.currency) : t(".balance_unknown") %></p>
-        </div>
-
-        <label class="flex items-start gap-3 text-sm text-primary">
-          <%= f.hidden_field :included, value: "0", id: nil %>
-          <%= f.check_box :included, { class: "checkbox checkbox--light mt-0.5 shrink-0", include_hidden: false }, "1", "0" %>
-          <span><%= t(".included", date: zakat_gregorian(as_of)) %></span>
-        </label>
-
-        <fieldset class="space-y-2">
-          <legend class="text-sm font-medium text-primary"><%= t(".ownership.legend") %></legend>
-          <p class="text-xs text-secondary"><%= t(".ownership.hint") %></p>
-          <div class="space-y-1">
-            <% ZakatAccountChoice.ownerships.each_key do |value| %>
-              <label class="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-primary hover:bg-surface-hover">
-                <%= f.radio_button :ownership, value, data: { action: "change->zakat-form#refresh" } %>
-                <span><%= t(".ownership.options.#{value}") %></span>
-              </label>
-            <% end %>
-          </div>
-
-          <div class="<%= "hidden" unless @choice.partly_mine? %> space-y-2" data-zakat-form-target="conditional"
-               data-show-for="zakat_account_choice[ownership]" data-show-value="partly_mine"
-               data-controller="zakat-preview" data-zakat-preview-url-value="<%= preview_zakat_report_account_path(@account) %>" data-zakat-preview-param-value="share_percent">
-            <%= f.number_field :share_percent, label: t(".ownership.share_percent"), min: 0, max: 100, step: "any", inputmode: "decimal",
-                               data: { zakat_preview_target: "input", action: "input->zakat-preview#refresh" } %>
-            <%= turbo_frame_tag "zakat_share_preview", data: { zakat_preview_target: "frame" } do %>
-              <%= render "zakat_reports/accounts/share_preview_body", choice: @choice, balance: @balance, quote: @quote, account: @account %>
-            <% end %>
-          </div>
-
-          <details class="text-sm" <%= "open" if @choice.ownership_effective_on.present? %>>
-            <summary class="cursor-pointer text-secondary"><%= t(".ownership.dated_change") %></summary>
-            <div class="mt-2">
-              <%= f.date_field :ownership_effective_on, label: t(".ownership.effective_on"), max: as_of.iso8601 %>
-              <p class="mt-1 px-1 text-xs text-secondary"><%= t(".ownership.effective_on_hint") %></p>
-            </div>
-          </details>
-        </fieldset>
-
-        <fieldset class="space-y-2">
-          <legend class="text-sm font-medium text-primary"><%= t(".restricted.legend") %></legend>
-          <p class="text-xs text-secondary"><%= t(".restricted.hint") %></p>
-          <div class="flex flex-wrap gap-x-4 gap-y-1">
-            <% ZakatAccountChoice.restricted_statuses.each_key do |value| %>
-              <label class="flex items-center gap-2 text-sm text-primary">
-                <%= f.radio_button :restricted_status, value, data: { action: "change->zakat-form#refresh" } %>
-                <span><%= t(".answers.#{value}") %></span>
-              </label>
-            <% end %>
-          </div>
-          <div class="<%= "hidden" unless @choice.restricted_present? %>" data-zakat-form-target="conditional"
-               data-show-for="zakat_account_choice[restricted_status]" data-show-value="present">
-            <%= f.number_field :restricted_amount, label: t(".restricted.amount", currency: @account.currency), min: 0, step: "any", inputmode: "decimal" %>
-            <p class="mt-1 px-1 text-xs text-secondary"><%= t(".restricted.amount_hint") %></p>
-          </div>
-        </fieldset>
-
-        <fieldset class="space-y-2">
-          <legend class="text-sm font-medium text-primary"><%= t(".interest.legend") %></legend>
-          <p class="text-xs text-secondary"><%= t(".interest.hint") %></p>
-          <div class="flex flex-wrap gap-x-4 gap-y-1">
-            <% ZakatAccountChoice.interest_statuses.each_key do |value| %>
-              <label class="flex items-center gap-2 text-sm text-primary">
-                <%= f.radio_button :interest_status, value, data: { action: "change->zakat-form#refresh" } %>
-                <span><%= t(".answers.#{value}") %></span>
-              </label>
-            <% end %>
-          </div>
-          <div class="<%= "hidden" unless @choice.interest_present? %>" data-zakat-form-target="conditional"
-               data-show-for="zakat_account_choice[interest_status]" data-show-value="present">
-            <%= f.number_field :interest_amount, label: t(".interest.amount", currency: @account.currency), min: 0, step: "any", inputmode: "decimal" %>
-            <p class="mt-1 px-1 text-xs text-secondary"><%= t(".interest.amount_hint") %></p>
-          </div>
-        </fieldset>
-
-        <div class="flex flex-wrap justify-between gap-2">
-          <%= link_to t(".open_account"), account_path(@account), class: "text-sm text-link underline self-center", data: { turbo_frame: "_top" } %>
-          <%= render DS::Button.new(text: t(".save"), type: :submit) %>
-        </div>
       <% end %>
+
+      <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
+        <p class="text-secondary"><%= t(".balance_on", date: zakat_date(as_of)) %></p>
+        <p class="font-medium text-primary privacy-sensitive"><%= @balance ? zakat_amount(@balance, @account.currency) : t(".balance_unknown") %></p>
+      </div>
+
+      <label class="flex items-start gap-3 text-sm text-primary">
+        <%= f.hidden_field :included, value: "0", id: nil %>
+        <%= f.check_box :included, { class: "checkbox checkbox--light mt-0.5 shrink-0", include_hidden: false }, "1", "0" %>
+        <span><%= t(".included", date: zakat_gregorian(as_of)) %></span>
+      </label>
+
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-medium text-primary"><%= t(".share_legend") %></legend>
+        <p class="text-xs text-secondary"><%= t(".share_hint") %></p>
+        <%= render "zakat_reports/shares/fields", form: f, choice: @choice, account: @account, balance: @balance, quote: @quote,
+                   preview_url: preview_zakat_report_account_path(@account) %>
+        <details class="text-sm" <%= "open" if @choice.ownership_effective_on.present? %>>
+          <summary class="cursor-pointer text-secondary"><%= t(".dated_change") %></summary>
+          <div class="mt-2">
+            <%= f.date_field :ownership_effective_on, label: t(".effective_on"), max: as_of.iso8601 %>
+            <p class="mt-1 px-1 text-xs text-secondary"><%= t(".effective_on_hint") %></p>
+          </div>
+        </details>
+      </fieldset>
+
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-medium text-primary"><%= t(".interest.legend") %></legend>
+        <p class="text-xs text-secondary"><%= t(".interest.hint") %></p>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <% %w[none present].each do |value| %>
+            <label class="flex items-center gap-2 text-sm text-primary">
+              <%= f.radio_button :interest_status, value, data: { action: "change->zakat-form#refresh" } %>
+              <span><%= t(".answers.#{value}") %></span>
+            </label>
+          <% end %>
+        </div>
+        <div class="<%= "hidden" unless @choice.interest_present? %>" data-zakat-form-target="conditional"
+             data-show-for="zakat_account_choice[interest_status]" data-show-value="present">
+          <%= f.number_field :interest_amount, label: t(".interest.amount", currency: @account.currency), min: 0, step: "any", inputmode: "decimal" %>
+          <p class="mt-1 px-1 text-xs text-secondary"><%= t(".interest.amount_hint") %></p>
+        </div>
+      </fieldset>
+
+      <div class="flex flex-wrap justify-between gap-2">
+        <%= link_to t(".open_account"), account_path(@account), class: "text-sm text-link underline self-center", data: { turbo_frame: "_top" } %>
+        <%= render DS::Button.new(text: t(".save"), type: :submit) %>
+      </div>
     <% end %>
   <% end %>
 <% end %>

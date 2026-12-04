@@ -4,6 +4,8 @@ module ZakatReportsHelper
     "R01" => %w[S03 S05],
     "R02" => %w[S04 S06],
     "R03" => %w[S04],
+    "R05" => %w[S07 S08],
+    "R06" => %w[S07],
     "R15" => %w[S15 S20]
   }.freeze
 
@@ -12,6 +14,8 @@ module ZakatReportsHelper
     "S04" => "https://www.darifta.ps/fatawa/showfatwa.php?subfatwa=حكم+زكاة+المال+المختلط",
     "S05" => "https://www.darifta.ps/fatawa/showfatwa.php?subfatwa=تقدير+نصاب+زكاة+النقود",
     "S06" => "https://darifta.ps/fatawa/showfatwa.php?subfatwa=حكم+زكاة+مال+تم+العثور+عليه+لاحقًا",
+    "S07" => "https://darifta.ps/press/fatawa6/fatawa6.pdf#page=65",
+    "S08" => "https://www.darifta.ps/fatawa/showfatwa.php?subfatwa=زكاة+الأرض+المعدة+للتجارة",
     "S15" => "https://www.fatawah.net/topic-details/fatwah/189/__",
     "S20" => "https://journals.iugaza.edu.ps/index.php/IUGJSLS/article/download/8649/3652/0#page=17",
     "S21" => "https://www.darifta.ps/majles/show.php?id=473#page=1"
@@ -31,34 +35,22 @@ module ZakatReportsHelper
     review_needed: :amber
   }.freeze
 
-  ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩".freeze
-
-  def zakat_rtl?
-    I18n.locale.to_s.start_with?("ar")
-  end
-
-  # Arabic copy reads right to left; the rest of Sure has no RTL layout yet,
-  # so only the Zakat pages turn their direction.
-  def zakat_page_direction_attributes
-    zakat_rtl? ? { dir: "rtl", lang: I18n.locale } : {}
-  end
+  ASSET_TYPES = %w[Property Vehicle].freeze
 
   # "8,000.000 JOD": the currency's own minor units and its ISO code, never a
-  # symbol. Kept left-to-right as one unit inside Arabic text.
+  # symbol.
   def zakat_amount(amount, currency, negative: false, css: nil)
     return tag.span(t("zakat_reports.common.unavailable"), class: "text-secondary") if amount.nil?
 
+    tag.span(zakat_amount_text(amount, currency, negative: negative), class: class_names("whitespace-nowrap tabular-nums", css))
+  end
+
+  def zakat_amount_text(amount, currency, negative: false)
     precision = zakat_precision(currency)
     rounded = BigDecimal(amount.to_s).round(precision, BigDecimal::ROUND_HALF_UP)
     number = number_with_precision(rounded.abs, precision: precision, delimiter: ",", separator: ".")
-    sign = negative && rounded.nonzero? ? "−" : (rounded.negative? ? "−" : "")
-    tag.bdi("#{sign}#{number} #{currency}", dir: "ltr", class: class_names("whitespace-nowrap tabular-nums", css))
-  end
-
-  def zakat_amount_text(amount, currency)
-    precision = zakat_precision(currency)
-    rounded = BigDecimal(amount.to_s).round(precision, BigDecimal::ROUND_HALF_UP)
-    "#{number_with_precision(rounded, precision: precision, delimiter: ",", separator: ".")} #{currency}"
+    sign = (negative && rounded.nonzero?) || rounded.negative? ? "−" : ""
+    "#{sign}#{number} #{currency}"
   end
 
   def zakat_precision(currency)
@@ -71,24 +63,16 @@ module ZakatReportsHelper
   def zakat_rate_text(quote)
     rate = number_with_precision(quote.rate, precision: 6, strip_insignificant_zeros: true, delimiter: ",")
     unit = quote.base == ZakatAssessment::Rates::GOLD ? t("zakat_reports.details.gold_unit") : "1 #{quote.base}"
-    tag.bdi("#{unit} = #{rate} #{ZakatAssessment::Rates::TARGET}", dir: "ltr", class: "whitespace-nowrap tabular-nums")
+    tag.span("#{unit} = #{rate} #{ZakatAssessment::Rates::TARGET}", class: "whitespace-nowrap tabular-nums")
   end
 
-  # "40%", kept in one direction inside Arabic text by Unicode isolates.
   def zakat_percent(fraction)
-    text = number_with_precision(fraction * 100, precision: 4, strip_insignificant_zeros: true) + "%"
-    zakat_rtl? ? "⁦#{text}⁩" : text
-  end
-
-  def zakat_digits(text)
-    return text unless zakat_rtl?
-
-    text.to_s.tr("0123456789", ARABIC_DIGITS)
+    number_with_precision(fraction * 100, precision: 4, strip_insignificant_zeros: true) + "%"
   end
 
   def zakat_gregorian(date)
     month = t("zakat_reports.calendar.gregorian_months")[date.month - 1]
-    zakat_digits("#{date.day} #{month} #{date.year}")
+    "#{date.day} #{month} #{date.year}"
   end
 
   def zakat_hijri(date, offset: @assessment&.hijri_offset_days || 0)
@@ -96,7 +80,7 @@ module ZakatReportsHelper
 
     hijri = ZakatAssessment::Hijri.from_date(date, offset: offset)
     month = t("zakat_reports.calendar.hijri_months.#{hijri.month_key}")
-    zakat_digits(t("zakat_reports.calendar.hijri_format", day: hijri.day, month: month, year: hijri.year))
+    t("zakat_reports.calendar.hijri_format", day: hijri.day, month: month, year: hijri.year)
   end
 
   # Gregorian first, Hijri in parentheses, everywhere a report date is shown.
@@ -111,6 +95,10 @@ module ZakatReportsHelper
     VERDICT_TONES.fetch(result.verdict, :gray)
   end
 
+  def zakat_asset?(account)
+    account.respond_to?(:accountable_type) && ASSET_TYPES.include?(account.accountable_type)
+  end
+
   def zakat_reason_text(reason)
     subject = reason.subject
     name = subject.respond_to?(:name) ? subject.name : nil
@@ -118,15 +106,20 @@ module ZakatReportsHelper
       date: zakat_gregorian(@assessment.as_of_date), default: t("zakat_reports.reasons.fallback"))
   end
 
-  # The link that fixes a reason, next to it: [label, path, link options].
+  # The button that fixes a reason, next to it: [label, path, link options].
   def zakat_reason_fix(reason)
     subject = reason.subject
     drawer = { data: { turbo_frame: "drawer", turbo_prefetch: false } }
 
     case reason.key
-    when :ownership_unanswered, :ownership_unknown, :ownership_not_for_date, :details_unanswered,
-         :restricted_unknown, :restricted_amount_missing, :interest_unknown, :interest_amount_missing, :adjustments_exceed_share
-      [ t("zakat_reports.fixes.account_details"), edit_zakat_report_account_path(subject), drawer ]
+    when :ownership_unanswered, :ownership_not_for_date, :share_unanswered
+      [ t("zakat_reports.fixes.set_share"), zakat_details_path(subject), drawer ]
+    when :details_unanswered, :interest_amount_missing, :interest_exceeds_share
+      [ t("zakat_reports.fixes.answer"), zakat_details_path(subject), drawer ]
+    when :purpose_unanswered, :purpose_not_for_date
+      [ t("zakat_reports.fixes.set_purpose"), zakat_details_path(subject), drawer ]
+    when :missing_valuation
+      [ t("zakat_reports.fixes.add_valuation"), new_valuation_path(account_id: subject.id), { data: { turbo_frame: "modal" } } ]
     when :no_balance_basis, :missing_balance, :unproven_basis
       [ t("zakat_reports.fixes.add_balance"), new_valuation_path(account_id: subject.id), { data: { turbo_frame: "modal" } } ]
     when :unreflected_activity, :foreign_currency_activity, :negative_balance
@@ -149,12 +142,16 @@ module ZakatReportsHelper
     end
   end
 
-  def zakat_reason_with_fix(reason)
+  def zakat_details_path(account)
+    zakat_asset?(account) ? edit_zakat_report_asset_path(account) : edit_zakat_report_account_path(account)
+  end
+
+  # A small button for a fix, the same everywhere it appears.
+  def zakat_fix_button(reason, css: nil)
     label, path, options = zakat_reason_fix(reason)
-    safe_join([
-      tag.span(zakat_reason_text(reason)),
-      (link_to(label, path, class: "text-link underline font-medium whitespace-nowrap", **(options || {})) if label)
-    ].compact, " ")
+    return nil unless label
+
+    render DS::Link.new(text: label, href: path, variant: "outline", size: :sm, class: css, **(options || {}))
   end
 
   def zakat_condition_text(condition, evaluation)
@@ -165,23 +162,23 @@ module ZakatReportsHelper
       nisab: t("zakat_reports.nisab.kinds.#{evaluation.nisab.kind || :gold_estimate}"))
   end
 
-  # The account line's last column: its JOD contribution, or one reason.
-  def zakat_line_status(line)
+  # A line's last column: its JOD contribution, or one short reason.
+  def zakat_line_status(line, amount)
     if line.ok?
-      zakat_amount(line.eligible_jod, ZakatAssessment::REPORT_CURRENCY)
+      zakat_amount(amount, ZakatAssessment::REPORT_CURRENCY)
     else
       tag.span(t("zakat_reports.line_reasons.#{line.reason}", default: t("zakat_reports.line_reasons.fallback")), class: "text-warning")
     end
   end
 
-  def zakat_share_label(choice, line)
-    return t("zakat_reports.accounts.share.unanswered") if choice.ownership.nil?
+  def zakat_share_label(choice)
+    fraction = choice&.share_fraction
+    return t("zakat_reports.accounts.share.unanswered") if fraction.nil?
     return t("zakat_reports.accounts.share.not_for_date") unless choice.ownership_applies_on?(@assessment.as_of_date)
+    return t("zakat_reports.accounts.share.all_mine") if fraction >= 1
+    return t("zakat_reports.accounts.share.none_mine") if fraction.zero?
 
-    case choice.ownership
-    when "partly_mine" then t("zakat_reports.accounts.share.partly", percent: zakat_percent(choice.share_fraction))
-    else t("zakat_reports.accounts.share.#{choice.ownership}")
-    end
+    t("zakat_reports.accounts.share.partly", percent: zakat_percent(fraction))
   end
 
   def zakat_source_link(source_id)

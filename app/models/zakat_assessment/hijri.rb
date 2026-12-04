@@ -82,8 +82,8 @@ class ZakatAssessment::Hijri
   # The same month and day one Hijri year later: one lunar year, never a
   # fixed count of days. When that month is a day shorter (the 30th of a
   # month that has 29 days next year), the anniversary is its last day.
-  def anniversary
-    next_year = year + 1
+  def anniversary(years = 1)
+    next_year = year + years
     self.class.new(next_year, month, [ day, self.class.month_length(next_year, month) ].min)
   end
 

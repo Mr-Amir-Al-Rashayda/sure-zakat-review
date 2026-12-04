@@ -28,7 +28,7 @@
                 <%= link_to account.name, edit_zakat_report_account_path(account),
                             class: "min-w-0 truncate font-medium text-primary hover:underline",
                             data: { turbo_frame: "drawer", turbo_prefetch: false }, aria: { label: t(".details_label", name: account.name) } %>
-                <span class="text-sm font-medium text-primary privacy-sensitive" data-testid="zakat-account-contribution"><%= zakat_line_status(line) %></span>
+                <span class="text-sm font-medium text-primary privacy-sensitive" data-testid="zakat-account-contribution"><%= zakat_line_status(line, line.eligible_jod) %></span>
               </div>
               <p class="flex flex-wrap gap-x-2 text-xs text-secondary">
                 <span><%= account.currency %></span>
@@ -39,23 +39,23 @@
                     <%= zakat_amount(line.reading.balance, account.currency) %>
                   </span>
                 <% end %>
-                <span aria-hidden="true">·</span>
-                <span><%= zakat_share_label(line.choice, line) %></span>
+                <% unless line.choice.share_fraction.nil? %>
+                  <span aria-hidden="true">·</span>
+                  <span><%= zakat_share_label(line.choice) %></span>
+                <% end %>
                 <% if line.ok? && line.share&.positive? && line.share < 1 %>
                   <span class="privacy-sensitive">(<%= zakat_amount(line.owned, account.currency) %>)</span>
                 <% end %>
               </p>
-              <% if line.ok? && (line.restricted.to_d + line.interest.to_d).positive? %>
+              <% if line.ok? && line.interest.to_d.positive? %>
                 <p class="text-xs text-secondary privacy-sensitive">
-                  <%= t(".adjusted", amount: zakat_amount_text(line.restricted.to_d + line.interest.to_d, account.currency)) %>
+                  <%= t(".adjusted", amount: zakat_amount_text(line.interest.to_d, account.currency)) %>
                 </p>
               <% end %>
-              <% unless line.ok? %>
-                <% reason = ZakatAssessment::Evaluation::Reason.new(key: line.reason, subject: account) %>
-                <% label, path, options = zakat_reason_fix(reason) %>
-                <% if label %>
-                  <%= link_to label, path, class: "inline-block text-xs text-link underline", **(options || {}) %>
-                <% end %>
+              <% unless line.ok? || %i[rate_pending balance_not_current].include?(line.reason) %>
+                <div class="pt-1">
+                  <%= zakat_fix_button(ZakatAssessment::Evaluation::Reason.new(key: line.reason, subject: account)) %>
+                </div>
               <% end %>
             </div>
           </li>

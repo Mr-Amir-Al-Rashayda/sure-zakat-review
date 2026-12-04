@@ -1,17 +1,20 @@
 <%# locals: (evaluation:, result:) %>
-<%# The calculation as four steps a reader can follow. Totals come straight
-    from the unrounded sums; each figure is rounded only for display. %>
+<%# The calculation as steps a reader can follow: cash, stock held for sale
+    (when there is any), debt, the eligible base and Zakat. Totals come
+    straight from the unrounded sums; each is rounded only for display. %>
 <% currency = ZakatAssessment::REPORT_CURRENCY %>
 <% ready = !result.verdict.in?(%i[updating review_needed]) %>
+<% trade = evaluation.asset_lines.any?(&:counted?) %>
 <% steps = [
-     [ :cash, (ready ? result.cash_total : nil), false ],
+     [ :cash, (ready ? evaluation.known_cash_total : nil), false ],
+     ([ :trade, (ready ? evaluation.known_trade_total : nil), false ] if trade),
      [ :debt, (ready ? result.debt_total : nil), true ],
      [ :base, result.base, false ],
      [ :zakat, result.amount, false ]
-   ] %>
+   ].compact %>
 <section aria-labelledby="zakat-breakdown-heading" class="space-y-2" data-testid="zakat-breakdown">
   <h2 id="zakat-breakdown-heading" class="sr-only"><%= t(".heading") %></h2>
-  <ol class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+  <ol class="grid gap-2 sm:grid-cols-2 <%= trade ? "lg:grid-cols-5" : "lg:grid-cols-4" %>">
     <% steps.each_with_index do |(key, amount, negative), index| %>
       <li class="relative rounded-xl bg-container shadow-border-xs p-4 space-y-1">
         <p class="text-xs text-secondary"><%= t(".steps.#{key}") %></p>
@@ -25,7 +28,7 @@
           <% end %>
         </p>
         <% if index < steps.size - 1 %>
-          <%= icon("arrow-right", size: "sm", color: "current", class: "hidden lg:block absolute top-1/2 -end-3 -translate-y-1/2 text-subdued rtl:rotate-180") %>
+          <%= icon("arrow-right", size: "sm", color: "current", class: "hidden lg:block absolute top-1/2 -end-3 -translate-y-1/2 text-subdued") %>
         <% end %>
       </li>
     <% end %>

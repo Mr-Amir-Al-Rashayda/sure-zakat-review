@@ -67,6 +67,49 @@ class ZakatAssessment::CashReader
     end
   end
 
+  # One cash account's trusted reading on a date, included or not (for the
+  # drawer's share calculator).
+  def read_on(account, as_of)
+    with_consistent_read { read(account, as_of) }
+  end
+
+  # For the Hawl: each account's value per day, where the money is taken to
+  # have entered the account on the date Sure records for it (its first
+  # balance, and every entry on its own date). Before its first recorded
+  # balance an account held nothing. Cash accounts use cash balances,
+  # properties and vehicles their full (valued) balance.
+  def daily_values(accounts, from, to)
+    return {} if from.nil? || to.nil? || to < from
+
+    with_consistent_read do
+      accounts.to_h do |account|
+        column = asset?(account) ? :end_balance : :end_cash_balance
+        [ account.id, daily_series(account, from, to, column) ]
+      end
+    end
+  end
+
+  # The first day each account has a recorded balance.
+  def first_recorded_dates(accounts)
+    accounts.to_h { |account| [ account.id, basis_scope(account).minimum(:date) || account.entries.where(entryable_type: "Valuation").minimum(:date) ] }
+  end
+
+  # A property's or vehicle's value on the date from Sure's own valuations:
+  # the latest valuation on or before it, and the stored balance built from
+  # it. Without one the value is missing, never zero.
+  def read_asset(account, as_of)
+    valuation = account.entries.where(entryable_type: "Valuation", date: ..as_of).includes(:entryable).order(date: :desc, created_at: :desc).first
+    return incomplete(account, :missing_valuation) if valuation.nil?
+    return incomplete(account, :foreign_currency_activity) if valuation.currency != account.currency
+
+    row = account.balances.where(currency: account.currency, date: valuation.date..as_of).order(date: :desc).first
+    return incomplete(account, :missing_valuation) if row.nil?
+    return incomplete(account, :negative_balance) if row.end_balance.negative?
+
+    Reading.new(account: account, reason: nil, balance: row.end_balance, balance_date: valuation.date,
+                basis_date: valuation.date, basis_kind: valuation.entryable.kind)
+  end
+
   # Balances behind their latest write, among the included accounts and the
   # liability accounts the debts are read from; and whether that is because
   # a sync is under way, failed, or nothing is coming.
@@ -164,6 +207,30 @@ class ZakatAssessment::CashReader
         .where(inflow_entries: { account_id: ids }, outflow_entries: { account_id: ids })
         .where("LEAST(inflow_entries.date, outflow_entries.date) <= :as_of AND GREATEST(inflow_entries.date, outflow_entries.date) > :as_of", as_of: as_of)
         .exists?
+    end
+
+    def asset?(account)
+      %w[Property Vehicle].include?(account.accountable_type)
+    end
+
+    # Values per day from the stored rows, zero before the account's first
+    # recorded balance, carried forward between rows.
+    def daily_series(account, from, to, column)
+      first = asset?(account) ? account.entries.where(entryable_type: "Valuation").minimum(:date) : basis_scope(account).minimum(:date)
+      return (from..to).index_with { BigDecimal("0") } if first.nil? || first > to
+
+      rows = account.balances.where(currency: account.currency, date: first..to).order(:date).pluck(:date, column)
+      index = 0
+      last = nil
+      (from..to).index_with do |day|
+        next BigDecimal("0") if day < first
+
+        while index < rows.size && rows[index].first <= day
+          last = rows[index].last
+          index += 1
+        end
+        last
+      end
     end
 
     def daily_cash(account, from, to)

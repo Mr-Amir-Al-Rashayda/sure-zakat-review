@@ -26,6 +26,7 @@ en:
         restricted_amount: Restricted amount
         interest_status: Unseparated bank interest
         interest_amount: Interest amount
+        purpose: Why you hold it
       zakat_debt_item:
         name: Creditor or description
         amount: Amount
@@ -59,6 +60,14 @@ en:
           attributes:
             share_percent:
               too_precise: can have at most 4 decimal places
+              blank: needs a percentage or an amount
+              needs_balance: "can only be worked out from an amount when the account has a value on the report date; type a percentage"
+              amount_out_of_range: "comes from an amount that must be between 0 and the value on the report date"
+              percent_out_of_range: must be between 0 and 100
+            interest_status:
+              inclusion: needs an answer
+            purpose:
+              blank: needs an answer
         zakat_debt_item:
           out_of_range: must be between 1900 and 2100
           attributes:

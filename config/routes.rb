@@ -500,6 +500,9 @@ Rails.application.routes.draw do
     resources :accounts, only: %i[edit update], param: :account_id do
       get :preview, on: :member
     end
+    resources :assets, only: %i[edit update], param: :account_id do
+      get :preview, on: :member
+    end
     resources :debts, only: %i[new create edit update destroy]
     resource :debt_decision, only: %i[edit update]
     resource :threshold, only: %i[edit update destroy]

@@ -1,34 +1,43 @@
-# One account's row in the user's Zakat report: include it or not, how much
-# of it is the user's, and any restricted funds or interest in that share.
-# Only accounts the method can read for the user are reachable; any other id
-# is a plain 404.
+# One cash account's row in the user's Zakat report: included or not, the
+# user's share (typed as a percentage or a JOD amount) and any unseparated
+# bank interest in it. Saving the drawer answers both, so the account is
+# complete once saved. Only accounts the method can read for the user are
+# reachable; any other id is a plain 404.
 class ZakatReports::AccountsController < ApplicationController
   include ZakatReportScoped
+  include ZakatShareInput
 
   before_action :set_account
-  before_action :load_line, only: %i[edit preview update]
+  before_action :load_value, only: %i[edit preview update]
 
   def edit
     @choice = existing_choice || new_choice(included: true)
   end
 
-  # A server-rendered preview of the share in the drawer, using the same
-  # formatter and rate as the report. Nothing is saved.
+  # The other half of the share, worked out on the server: the JOD amount
+  # for a percentage, or the percentage for an amount. Nothing is saved.
   def preview
-    choice = new_choice(ownership: "partly_mine", share_percent: params[:share_percent])
-    choice.valid?
-    render partial: "zakat_reports/accounts/share_preview",
-           locals: { choice: choice, balance: @balance, quote: @quote, account: @account }
+    share = zakat_share_from_params(params, @base_jod)
+    render partial: "zakat_reports/shares/preview", locals: { share: share, account: @account, balance: @balance, quote: @quote }
   end
 
   def update
     @choice = existing_choice || new_choice(included: true)
-    @choice.assign_attributes(choice_params)
+    values = params.require(:zakat_account_choice)
 
-    if @choice.save
-      back_to_report(anchor: "zakat-accounts", notice: t(".saved", name: @account.name))
+    if values.key?(:share_basis)
+      # The drawer: share and interest, both required.
+      @choice.assign_attributes(values.permit(:included, :ownership_effective_on, :interest_status, :interest_amount))
+      if apply_zakat_share(@choice, values, @base_jod) && @choice.save(context: :cash_details)
+        back_to_report(anchor: "zakat-accounts", notice: t(".saved", name: @account.name))
+      else
+        render :edit, status: :unprocessable_entity
+      end
     else
-      render :edit, status: :unprocessable_entity
+      # The row's checkbox, or Add / Leave out.
+      @choice.assign_attributes(values.permit(:included))
+      @choice.save!
+      back_to_report(anchor: "zakat-accounts")
     end
   end
 
@@ -46,17 +55,12 @@ class ZakatReports::AccountsController < ApplicationController
       ZakatAccountChoice.new(zakat_assessment_id: @assessment.id, account_id: @account.id, **attributes)
     end
 
-    # The account's line in the report as saved, for its balance and rate.
-    def load_line
-      @line = zakat_evaluation.account_lines.find { |line| line.account.id == @account.id }
-      @quote = @line&.quote || @evaluation.rates.quote(@account.currency, on: @assessment.as_of_date)
-      @balance = @line&.reading&.balance
-    end
-
-    def choice_params
-      params.require(:zakat_account_choice).permit(
-        :included, :ownership, :share_percent, :ownership_effective_on,
-        :restricted_status, :restricted_amount, :interest_status, :interest_amount
-      )
+    # The account's trusted balance on the report date and that date's rate.
+    def load_value
+      evaluation = zakat_evaluation
+      reading = evaluation.cash_reader.read_on(@account, @assessment.as_of_date)
+      @balance = reading.balance
+      @quote = evaluation.rates.quote(@account.currency, on: @assessment.as_of_date)
+      @base_jod = zakat_share_base_jod(@balance, @quote)
     end
 end

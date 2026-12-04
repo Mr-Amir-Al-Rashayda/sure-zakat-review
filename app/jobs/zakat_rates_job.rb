@@ -26,8 +26,8 @@ class ZakatRatesJob < ApplicationJob
       end
 
       if evaluation.needs_rate_series?
-        from, to = evaluation.suggestion_window
-        evaluation.suggestion_currencies.each do |base|
+        from, to = evaluation.hawl_window
+        evaluation.hawl_series_bases.each do |base|
           stored = source.fetch_series(base: base, quote: ZakatAssessment::Rates::TARGET, from: from, to: to)
           # A series every source failed to answer is asked again on a later
           # visit; one answered (even with nothing) is not.

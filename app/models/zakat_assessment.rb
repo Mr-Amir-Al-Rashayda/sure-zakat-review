@@ -57,14 +57,26 @@ class ZakatAssessment < ApplicationRecord
         .where(accountable_id: Depository.where(subtype: SUPPORTED_SUBTYPES).select(:id))
     end
 
+    # The user's own properties and vehicles, in any currency. Each is read
+    # only for what the user says it is held for; only stock held for sale
+    # (trade) counts.
+    def eligible_assets_for(user)
+      user.finance_accounts
+        .included_in_reports
+        .historical
+        .where(owner_id: user.id, accountable_type: %w[Property Vehicle])
+    end
+
     # The user's own accounts that hold wealth this method cannot read (other
-    # Depository subtypes, linked accounts). Shown as a coverage hint only.
+    # Depository subtypes, linked accounts, investments). Shown as a coverage
+    # hint only.
     def unsupported_owned_accounts_for(user)
       user.finance_accounts
         .included_in_reports
         .visible
         .where(owner_id: user.id, classification: "asset")
         .where.not(id: eligible_accounts_for(user).select(:id))
+        .where.not(id: eligible_assets_for(user).select(:id))
     end
 
     # The first report: today, every eligible account included and nothing
@@ -89,6 +101,10 @@ class ZakatAssessment < ApplicationRecord
 
   def eligible_accounts
     self.class.eligible_accounts_for(user)
+  end
+
+  def eligible_assets
+    self.class.eligible_assets_for(user)
   end
 
   def local_today
@@ -159,26 +175,18 @@ class ZakatAssessment < ApplicationRecord
     ZakatAssessment::Hijri.from_date(date, offset: hijri_offset_days)
   end
 
-  # The start of the lunar year being counted: the Hawl start, or the day
-  # Nisab was reached again after all cash ran out (rule R15, S20).
-  def hawl_cycle_start
-    hawl_depleted? ? hawl_restart_date : hawl_start_date
+  # The Hijri anniversary `years` after `start`, in the report's calendar.
+  def hijri_anniversary(start, years = 1)
+    return nil unless SUPPORTED_DATES.cover?(start)
+
+    hijri(start).anniversary(years).to_date(offset: hijri_offset_days)
   end
 
-  # One Hijri year after the cycle start, in the report's Hijri calendar.
-  def calculated_hawl_due_date
-    start = hawl_cycle_start
-    start && SUPPORTED_DATES.cover?(start) ? hijri(start).anniversary.to_date(offset: hijri_offset_days) : nil
-  end
-
-  # A due date the user entered (an earlier setup, or a local correction)
-  # wins over the calculated one, which the report shows beside it.
-  def manual_hawl_due_date
-    hawl_depleted? ? hawl_restart_due_date : hawl_due_date
-  end
-
-  def hawl_due_date_in_use
-    manual_hawl_due_date || calculated_hawl_due_date
+  # The completion date the user corrected for local moon sighting. It is
+  # kept with the Hawl year it was given for (hawl_start_date) and applies
+  # only while the records still put that year's start on the same day.
+  def corrected_hawl_due_date(cycle_start)
+    hawl_due_date if hawl_due_date.present? && hawl_start_date == cycle_start
   end
 
   def evaluation(today: local_today)

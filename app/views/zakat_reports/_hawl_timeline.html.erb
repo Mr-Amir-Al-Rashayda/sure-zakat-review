@@ -1,69 +1,56 @@
 <%# locals: (evaluation:, result:) %>
-<%# The lunar year as a line from its start to the day it completes, with the
-    report date on it. Marks that are not known are left out; each date is
-    shown in both calendars with where it came from. %>
+<%# The Hawl year the report date belongs to, taken from Sure's dated records:
+    it starts when the recorded money first reached Nisab (or at the last
+    anniversary) and completes one Hijri year later. Each date is shown in
+    both calendars with where it came from. %>
 <% hawl = result.hawl %>
+<% info = evaluation.hawl_info %>
 <% as_of = @assessment.as_of_date %>
 <% start = hawl.start_date %>
 <% due = hawl.due_date %>
-<% calculated = @assessment.calculated_hawl_due_date %>
-<% manual_due = @assessment.manual_hawl_due_date %>
 <% first_day = [ start, as_of ].compact.min %>
 <% last_day = [ due, as_of ].compact.max %>
 <% span = (last_day - first_day).to_i %>
 <% position = ->(date) { span.zero? ? 0 : ((date - first_day).to_f / span * 100).round(2) } %>
-<% start_tag = { "manual" => :set_by_you, "suggested" => :suggested, "legacy" => :earlier_setup }[@assessment.hawl_start_source] || :set_by_you %>
 <%= render DS::Card.new(class: "gap-4", id: "zakat-hawl", data: { testid: "zakat-hawl" }) do %>
   <div class="flex flex-wrap items-start justify-between gap-2">
     <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-    <%= link_to (start ? t(".review") : t(".set_start")), edit_zakat_report_hawl_path,
-                class: "text-xs text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+    <% if info %>
+      <%= render DS::Link.new(text: t(".correct"), href: edit_zakat_report_hawl_path, variant: "ghost", size: :sm,
+                              data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
+    <% end %>
   </div>
 
-  <% if start %>
+  <% if start && due %>
     <div class="relative h-6" aria-hidden="true">
       <div class="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-surface-inset"></div>
-      <% if due %>
-        <div class="absolute top-1/2 h-0.5 -translate-y-1/2 bg-success start-0" style="width: <%= [ position.(as_of), 100 ].min %>%"></div>
-      <% end %>
+      <div class="absolute top-1/2 h-0.5 -translate-y-1/2 bg-success start-0" style="width: <%= [ position.(as_of), 100 ].min %>%"></div>
       <% [ [ start, "bg-primary" ], [ as_of, "bg-success" ], [ due, "bg-gray-400" ] ].each do |date, color| %>
-        <% next if date.nil? %>
-        <span class="absolute top-1/2 size-3 -translate-y-1/2 rtl:translate-x-1.5 ltr:-translate-x-1.5 rounded-full ring-2 ring-container <%= color %>" style="inset-inline-start: <%= position.(date) %>%"></span>
+        <span class="absolute top-1/2 size-3 -translate-y-1/2 -translate-x-1.5 rounded-full ring-2 ring-container <%= color %>" style="left: <%= position.(date) %>%"></span>
       <% end %>
     </div>
-  <% end %>
 
-  <ol class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] text-sm">
-    <% if start %>
+    <ol class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] text-sm">
       <li data-testid="zakat-hawl-start">
         <p class="text-xs text-secondary"><%= t(".start") %></p>
         <p class="font-medium text-primary"><%= zakat_gregorian(start) %></p>
         <p class="text-xs text-secondary"><%= zakat_hijri(start) %></p>
-        <p class="text-xs text-secondary"><%= t(".tags.#{@assessment.hawl_depleted? ? :restart : start_tag}") %></p>
+        <p class="text-xs text-secondary">
+          <%= start == info&.start ? t(".tags.#{info.start_kind}") : t(".tags.anniversary") %>
+        </p>
       </li>
-    <% end %>
-    <li data-testid="zakat-hawl-assessment">
-      <p class="text-xs text-secondary"><%= t(".assessment") %></p>
-      <p class="font-medium text-primary"><%= zakat_gregorian(as_of) %></p>
-      <p class="text-xs text-secondary"><%= zakat_hijri(as_of) %></p>
-    </li>
-    <% if due %>
+      <li data-testid="zakat-hawl-assessment">
+        <p class="text-xs text-secondary"><%= t(".assessment") %></p>
+        <p class="font-medium text-primary"><%= zakat_gregorian(as_of) %></p>
+        <p class="text-xs text-secondary"><%= zakat_hijri(as_of) %></p>
+      </li>
       <li data-testid="zakat-hawl-due">
         <p class="text-xs text-secondary"><%= t(".completes") %></p>
         <p class="font-medium text-primary"><%= zakat_gregorian(due) %></p>
         <p class="text-xs text-secondary"><%= zakat_hijri(due) %></p>
-        <p class="text-xs text-secondary"><%= t(".tags.#{manual_due ? (@assessment.hawl_start_source == "legacy" ? :earlier_setup : :corrected) : :calculated}") %></p>
+        <p class="text-xs text-secondary"><%= t(".tags.#{info&.corrected ? :corrected : :calculated}") %></p>
       </li>
-    <% end %>
-  </ol>
-
-  <% if manual_due && calculated && manual_due != calculated %>
-    <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
-      <span><%= t(".calculated_differs", date: zakat_date(calculated)) %></span>
-      <%= button_to t(".use_calculated"), zakat_report_hawl_path, method: :patch,
-                    params: { "zakat_assessment[use_calculated_due_date]" => "1" },
-                    form: { class: "inline" }, class: "text-link underline font-medium" %>
-    </div>
+    </ol>
   <% end %>
 
   <p class="text-sm text-primary" data-testid="zakat-hawl-status">
@@ -74,33 +61,9 @@
       <%= t(".status.complete") %>
     <% when :past_due %>
       <%= t(".status.past_due", date: zakat_date(due)) %>
-    <% when :needs_confirmation %>
-      <% if evaluation.continuity == :zero_recorded %>
-        <%= t(".status.zero_recorded", date: zakat_date(evaluation.zero_day)) %>
-      <% elsif evaluation.continuity == :user %>
-        <%= t(".status.ask_depletion", start: zakat_gregorian(start), end: zakat_gregorian([ due, as_of ].min)) %>
-      <% else %>
-        <%= t(".status.confirm_start", date: zakat_date(start)) %>
-      <% end %>
     <% else %>
-      <%= t(".status.unknown") %>
+      <%= t(evaluation.needs_rate_series? ? ".status.pending" : ".status.unknown") %>
     <% end %>
   </p>
-
-  <% if start.nil? %>
-    <% suggestion = evaluation.hawl_suggestion %>
-    <div class="rounded-lg bg-surface-inset p-3 space-y-2 text-sm" data-testid="zakat-hawl-suggestion">
-      <% if suggestion %>
-        <p class="text-primary">
-          <%= t(suggestion.earliest_in_records ? ".suggestion.earliest_record" : ".suggestion.qualifying", date: zakat_date(suggestion.date)) %>
-        </p>
-        <p class="text-xs text-secondary"><%= t(".suggestion.basis") %></p>
-        <%= button_to t(".suggestion.use"), zakat_report_hawl_path, method: :patch,
-                      params: { "zakat_assessment[hawl_start_date]" => suggestion.date.iso8601, "zakat_assessment[start_source]" => "suggested" },
-                      class: "text-link underline font-medium" %>
-      <% else %>
-        <p class="text-secondary"><%= t(".suggestion.#{evaluation.suggestion_status || :unavailable}") %></p>
-      <% end %>
-    </div>
-  <% end %>
+  <p class="text-xs text-secondary"><%= t(".from_records") %></p>
 <% end %>

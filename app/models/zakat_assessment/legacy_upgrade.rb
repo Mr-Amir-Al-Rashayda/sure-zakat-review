@@ -96,25 +96,18 @@ class ZakatAssessment::LegacyUpgrade
       assessment.debts_confirmed_fingerprint = ZakatAssessment::Evaluation.debts_fingerprint(lines)
     end
 
-    # V1 used the Hawl only when its start was confirmed for the saved scope.
-    # Otherwise the dates stay on screen but count as unconfirmed (no
-    # evidence), and the depletion answer is not carried over.
+    # The Hawl now comes from Sure's dated records. A V1 start and due date
+    # confirmed for the saved scope stay as a completion-date correction,
+    # which applies only while the records put the Hawl start on that same
+    # day. Unconfirmed V1 dates and the depletion answer are not carried.
     def upgrade_hawl(scope_current)
       return if assessment.hawl_start_date.blank?
 
       assessment.hawl_start_source = "legacy"
-      confirmed = scope_current && assessment[:hawl_start_status] == "confirmed"
-      unless confirmed
-        assessment.hawl_depletion_status = nil
-        return
-      end
+      assessment.hawl_depletion_status = nil
+      return if scope_current && assessment[:hawl_start_status] == "confirmed"
 
-      recorded = assessment.attested_hawl_start_balance
-      return if recorded.nil?
-
-      balances = ZakatAssessment::CashReader.new(assessment).balances_on(assessment.hawl_start_date)
-      return if balances.values.any?(&:nil?) || balances.values.sum(BigDecimal("0")) != recorded
-
-      assessment.hawl_start_evidence = balances.transform_keys(&:to_s).transform_values(&:to_s)
+      assessment.hawl_start_date = nil
+      assessment.hawl_due_date = nil
     end
 end
