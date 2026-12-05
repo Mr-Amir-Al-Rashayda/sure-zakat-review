@@ -56,7 +56,7 @@
       </details>
 
       <div class="flex flex-wrap justify-between gap-2">
-        <%= link_to t(".open_asset"), account_path(@account), class: "text-sm text-link underline self-center", data: { turbo_frame: "_top" } %>
+        <%= render DS::Link.new(text: t(".open_asset"), href: account_path(@account), variant: "secondary", data: { turbo_frame: "_top" }) %>
         <%= render DS::Button.new(text: t(".save"), type: :submit) %>
       </div>
     <% end %>

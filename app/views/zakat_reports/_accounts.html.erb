@@ -7,12 +7,12 @@
 <section id="zakat-accounts" class="space-y-3 scroll-mt-20" aria-labelledby="zakat-accounts-heading">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 id="zakat-accounts-heading" class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-    <%= link_to t(".add_cash"), new_depository_path(return_to: zakat_report_path), class: "text-sm text-link underline" %>
+    <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_depository_path(return_to: zakat_report_path)) %>
   </div>
 
   <div class="rounded-xl bg-container shadow-border-xs">
     <% if evaluation.account_lines.any? %>
-      <ul class="divide-y divide-primary" data-testid="zakat-account-rows">
+      <ul class="divide-y divide-subdued" data-testid="zakat-account-rows">
         <% evaluation.account_lines.each do |line| %>
           <% account = line.account %>
           <li id="zakat-account-<%= account.id %>" class="flex items-start gap-3 p-4" data-testid="zakat-account-row">
@@ -66,17 +66,17 @@
     <% end %>
 
     <% if evaluation.undecided_accounts.any? %>
-      <div class="border-t border-primary p-4 space-y-2" id="zakat-new-accounts" data-testid="zakat-new-accounts">
+      <div class="border-t border-subdued p-4 space-y-2" id="zakat-new-accounts" data-testid="zakat-new-accounts">
         <p class="text-sm font-medium text-primary"><%= t(".new_heading") %></p>
         <ul class="space-y-2">
           <% evaluation.undecided_accounts.each do |account| %>
             <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="min-w-0 truncate text-primary"><%= account.name %> <span class="text-xs text-secondary"><%= account.currency %></span></span>
               <span class="flex items-center gap-2">
-                <%= button_to t(".add"), zakat_report_account_path(account), method: :patch, params: { "zakat_account_choice[included]" => "1" },
-                              class: "text-link underline font-medium", form: { class: "inline" } %>
-                <%= button_to t(".leave_out"), zakat_report_account_path(account), method: :patch, params: { "zakat_account_choice[included]" => "0" },
-                              class: "text-secondary underline", form: { class: "inline" } %>
+                <%= render DS::Button.new(text: t(".add"), variant: :secondary, size: :sm, href: zakat_report_account_path(account), method: :patch,
+                                          params: { "zakat_account_choice[included]" => "1" }, form: { class: "inline" }) %>
+                <%= render DS::Button.new(text: t(".leave_out"), variant: :secondary, size: :sm, href: zakat_report_account_path(account), method: :patch,
+                                          params: { "zakat_account_choice[included]" => "0" }, form: { class: "inline" }) %>
               </span>
             </li>
           <% end %>
@@ -85,21 +85,21 @@
     <% end %>
 
     <% if excluded.any? %>
-      <details class="border-t border-primary p-4 text-sm" <%= "open" if evaluation.account_lines.empty? %>>
+      <details class="border-t border-subdued p-4 text-sm" <%= "open" if evaluation.account_lines.empty? %>>
         <summary class="cursor-pointer text-secondary"><%= t(".excluded_heading", count: excluded.size) %></summary>
         <ul class="mt-2 space-y-2">
           <% excluded.each do |account| %>
             <li class="flex flex-wrap items-center justify-between gap-2">
               <span class="min-w-0 truncate text-primary"><%= account.name %> <span class="text-xs text-secondary"><%= account.currency %></span></span>
-              <%= button_to t(".add_back"), zakat_report_account_path(account), method: :patch, params: { "zakat_account_choice[included]" => "1" },
-                            class: "text-link underline", form: { class: "inline" } %>
+              <%= render DS::Button.new(text: t(".add_back"), variant: :secondary, size: :sm, href: zakat_report_account_path(account), method: :patch,
+                                        params: { "zakat_account_choice[included]" => "1" }, form: { class: "inline" }) %>
             </li>
           <% end %>
         </ul>
       </details>
     <% end %>
 
-    <div id="zakat-coverage" class="border-t border-primary p-4 scroll-mt-20" data-testid="zakat-coverage">
+    <div id="zakat-coverage" class="border-t border-subdued p-4 scroll-mt-20" data-testid="zakat-coverage">
       <% if @assessment.coverage_confirmed? %>
         <p class="flex items-start gap-2 text-sm text-primary">
           <%= icon("circle-check", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-success") %>
@@ -110,7 +110,7 @@
           <p class="text-sm text-primary"><%= t(".coverage_question", date: zakat_date(as_of)) %></p>
           <div class="flex flex-wrap items-center gap-2">
             <%= render DS::Button.new(text: t(".coverage_confirm"), variant: :secondary, size: :sm, href: zakat_report_path(confirm: "coverage", fingerprint: @assessment.coverage_fingerprint), method: :patch) %>
-            <%= render DS::Link.new(text: t(".add_cash"), variant: "ghost", size: :sm, href: new_depository_path(return_to: zakat_report_path)) %>
+            <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_depository_path(return_to: zakat_report_path)) %>
           </div>
         </div>
       <% end %>

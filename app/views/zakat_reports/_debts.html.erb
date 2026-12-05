@@ -9,12 +9,12 @@
 <section id="zakat-debts" class="space-y-3 scroll-mt-20" aria-labelledby="zakat-debts-heading">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 id="zakat-debts-heading" class="text-base font-medium text-primary"><%= t(".heading", date: zakat_gregorian(as_of)) %></h2>
-    <%= link_to t(".add_other"), new_zakat_report_debt_path, class: "text-sm text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+    <%= render DS::Link.new(text: t(".add_other"), variant: "secondary", size: :sm, icon: "plus", href: new_zakat_report_debt_path, data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
   </div>
 
   <div class="rounded-xl bg-container shadow-border-xs">
     <% if shown.any? %>
-      <ul class="divide-y divide-primary" data-testid="zakat-debt-rows">
+      <ul class="divide-y divide-subdued" data-testid="zakat-debt-rows">
         <% shown.each do |line| %>
           <li class="flex flex-wrap items-start justify-between gap-3 p-4" data-testid="zakat-debt-row">
             <div class="min-w-0 flex-1 space-y-1">
@@ -31,7 +31,7 @@
                 <p class="text-xs text-secondary"><%= t(".pending") %></p>
               <% end %>
             </div>
-            <div class="text-end space-y-1">
+            <div class="flex flex-col items-end gap-2 text-end">
               <% case line.status %>
               <% when :due %>
                 <p class="text-sm font-medium text-primary privacy-sensitive"><%= zakat_amount(line.owed, line.currency, negative: true) %></p>
@@ -42,11 +42,11 @@
                 <p class="text-sm text-secondary"><%= t(".excluded") %></p>
               <% end %>
               <% if line.kind == :manual %>
-                <%= link_to t(".change"), edit_zakat_report_debt_path(line.item), class: "text-xs text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+                <%= render DS::Link.new(text: t(".change"), variant: "secondary", size: :sm, href: edit_zakat_report_debt_path(line.item), data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
               <% elsif line.status != :pending %>
-                <%= link_to (line.status == :review ? t(".resolve") : t(".change")),
-                            edit_zakat_report_debt_decision_path(account_id: line.account.id, due_on: line.due_on.iso8601),
-                            class: "text-xs text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+                <%= render DS::Link.new(text: (line.status == :review ? t(".resolve") : t(".change")), variant: "secondary", size: :sm,
+                                        href: edit_zakat_report_debt_decision_path(account_id: line.account.id, due_on: line.due_on.iso8601),
+                                        data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
               <% end %>
             </div>
           </li>
@@ -57,14 +57,14 @@
     <% end %>
 
     <% if quiet.any? %>
-      <ul class="border-t border-primary p-4 space-y-1 text-xs text-secondary">
+      <ul class="border-t border-subdued p-4 space-y-1 text-xs text-secondary">
         <% quiet.each do |line| %>
           <li><%= t(".quiet.#{line.status}", name: line.name, date: (line.due_on ? zakat_gregorian(line.due_on) : "")) %></li>
         <% end %>
       </ul>
     <% end %>
 
-    <div class="border-t border-primary p-4" data-testid="zakat-debts-confirmation">
+    <div class="border-t border-subdued p-4" data-testid="zakat-debts-confirmation">
       <% if evaluation.debts_confirmed? %>
         <p class="flex items-start gap-2 text-sm text-primary">
           <%= icon("circle-check", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-success") %>

@@ -4,10 +4,11 @@
   <header class="flex flex-wrap items-start justify-between gap-4">
     <div class="space-y-1 min-w-0">
       <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t("zakat_reports.title") %></h1>
-      <p class="text-sm lg:text-base text-secondary" data-testid="zakat-as-of">
-        <%= zakat_date(@assessment.as_of_date) %>
-        <%= link_to t(".change_date"), edit_zakat_report_date_path, class: "ms-2 text-link underline", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
-      </p>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p class="text-sm lg:text-base text-secondary" data-testid="zakat-as-of"><%= zakat_date(@assessment.as_of_date) %></p>
+        <%= render DS::Link.new(text: t(".change_date"), href: edit_zakat_report_date_path, variant: "secondary", size: :sm, icon: "calendar",
+                                data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
+      </div>
     </div>
 
     <% first_reason = evaluation.reasons.first %>
