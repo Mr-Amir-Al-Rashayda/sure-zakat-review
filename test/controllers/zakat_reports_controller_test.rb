@@ -353,18 +353,48 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "sections offer their actions as buttons, and a property or vehicle can be added and come back to the report" do
+  test "sections offer their actions as buttons: Sure's own Add account flow back to the report, and Add asset" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false, debts: false)
     get zakat_report_path
 
-    assert_select "#zakat-accounts a[href=?]", new_depository_path(return_to: zakat_report_path), text: "Add cash held elsewhere"
-    assert_select "#zakat-assets a[href=?]", new_property_path(return_to: zakat_report_path), text: "Add property"
-    assert_select "#zakat-assets a[href=?]", new_vehicle_path(return_to: zakat_report_path), text: "Add vehicle"
+    assert_select "#zakat-accounts a[href=?][data-turbo-frame=modal]", new_account_path(step: "method_select", classification: "asset", return_to: zakat_report_path), text: "Add cash held elsewhere"
+    assert_select "#zakat-assets a[href=?][data-turbo-frame=drawer]", new_zakat_report_asset_path, text: "Add asset"
     assert_select "#zakat-debts a[href=?]", new_zakat_report_debt_path, text: "Add other debt due"
+    # Accept and confirm actions are green.
+    assert_select "[data-testid='zakat-coverage'] button.bg-success", text: "Yes, it's all here"
+    assert_select "[data-testid='zakat-debts-confirmation'] button.bg-success", text: "Yes, that's all"
     assert_select "header a[href=?]", edit_zakat_report_date_path, text: "Change date"
     # None of them is an underlined text link any more.
-    [ new_depository_path(return_to: zakat_report_path), new_zakat_report_debt_path, edit_zakat_report_date_path ].each do |href|
+    [ new_account_path(step: "method_select", classification: "asset", return_to: zakat_report_path), new_zakat_report_debt_path, edit_zakat_report_date_path ].each do |href|
       assert_select "a.underline[href=?]", href, count: 0
     end
+  end
+
+  test "Add asset lists every kind, shows only that kind's fields, and adds the asset to Sure and the report" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+
+    get new_zakat_report_asset_path
+    assert_select "[data-testid='zakat-asset-kinds'] a", 10
+    get new_zakat_report_asset_path(kind: "gold")
+    assert_select "input[name='zakat_assessment_new_asset[metal_grams]']"
+    assert_select "input[name='zakat_assessment_new_asset[head_count]']", count: 0
+    assert_select "input[type=radio][name='zakat_assessment_new_asset[purpose]']", 3
+    get new_zakat_report_asset_path(kind: "camels")
+    assert_select "input[name='zakat_assessment_new_asset[head_count]']"
+    assert_select "input[name='zakat_assessment_new_asset[metal_grams]']", count: 0
+
+    assert_difference -> { zakat_user.family.accounts.where(owner: zakat_user).count }, 1 do
+      post zakat_report_assets_path, params: { zakat_assessment_new_asset: {
+        kind: "gold", name: "Bracelets", valued_on: AS_OF.iso8601, purpose: "saving", share_percent: 100, metal_grams: 40, metal_purity: "0.875"
+      } }
+    end
+    assert_redirected_to zakat_report_path(anchor: "zakat-assets")
+    account = zakat_user.family.accounts.find_by!(name: "Bracelets")
+    choice = zakat_user.zakat_assessment.choice_for(account)
+    assert_equal [ "OtherAsset", "gold", "saving", BigDecimal("35") ], [ account.accountable_type, choice.asset_kind, choice.purpose, choice.pure_grams ]
+
+    post zakat_report_assets_path, params: { zakat_assessment_new_asset: { kind: "silver", name: "Set", valued_on: AS_OF.iso8601, purpose: "saving", metal_grams: 100, metal_purity: "0.925" } }
+    assert_response :unprocessable_entity
   end
 
   test "each thing to review is its own row with its button, and what is verified so far sits under the list" do
