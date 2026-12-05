@@ -9,6 +9,6 @@
     </div>
   </div>
   <div>
-    <%= render DS::Link.new(text: t(".add_account"), variant: "primary", icon: "plus", href: new_depository_path(return_to: zakat_report_path)) %>
+    <%= render DS::Link.new(text: t(".add_account"), variant: "primary", icon: "plus", href: new_account_path(step: "method_select", classification: "asset", return_to: zakat_report_path), frame: :modal) %>
   </div>
 <% end %>

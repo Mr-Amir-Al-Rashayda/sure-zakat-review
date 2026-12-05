@@ -75,7 +75,7 @@
           <p class="text-sm text-primary">
             <%= t(@assessment.debts_confirmed_on == as_of && @assessment.debts_confirmed_fingerprint.present? ? ".changed" : ".question", date: zakat_date(as_of)) %>
           </p>
-          <%= render DS::Button.new(text: t(".confirm"), variant: :secondary, size: :sm, href: zakat_report_path(confirm: "debts", fingerprint: evaluation.debts_fingerprint), method: :patch) %>
+          <%= render DS::Button.new(text: t(".confirm"), variant: :success, size: :sm, href: zakat_report_path(confirm: "debts", fingerprint: evaluation.debts_fingerprint), method: :patch) %>
         </div>
       <% end %>
     </div>

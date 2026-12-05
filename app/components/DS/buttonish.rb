@@ -18,6 +18,12 @@ class DS::Buttonish < DesignSystemComponent
       container_classes: "text-link button-bg-accent hover:button-bg-accent-hover disabled:button-bg-disabled",
       icon_classes: "text-link"
     },
+    # Accept and confirm actions (the Zakat report's confirmations): Sure's
+    # success colour, with inverse text so it reads in light and dark mode.
+    success: {
+      container_classes: "text-inverse bg-success hover:opacity-90 disabled:opacity-50",
+      icon_classes: "text-inverse"
+    },
     destructive: {
       container_classes: "text-inverse button-bg-destructive hover:button-bg-destructive-hover disabled:bg-red-200 theme-dark:disabled:bg-red-600",
       icon_classes: "text-inverse"

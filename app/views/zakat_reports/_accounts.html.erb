@@ -7,7 +7,7 @@
 <section id="zakat-accounts" class="space-y-3 scroll-mt-20" aria-labelledby="zakat-accounts-heading">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 id="zakat-accounts-heading" class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-    <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_depository_path(return_to: zakat_report_path)) %>
+    <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_account_path(step: "method_select", classification: "asset", return_to: zakat_report_path), frame: :modal) %>
   </div>
 
   <div class="rounded-xl bg-container shadow-border-xs">
@@ -73,7 +73,7 @@
             <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="min-w-0 truncate text-primary"><%= account.name %> <span class="text-xs text-secondary"><%= account.currency %></span></span>
               <span class="flex items-center gap-2">
-                <%= render DS::Button.new(text: t(".add"), variant: :secondary, size: :sm, href: zakat_report_account_path(account), method: :patch,
+                <%= render DS::Button.new(text: t(".add"), variant: :success, size: :sm, href: zakat_report_account_path(account), method: :patch,
                                           params: { "zakat_account_choice[included]" => "1" }, form: { class: "inline" }) %>
                 <%= render DS::Button.new(text: t(".leave_out"), variant: :secondary, size: :sm, href: zakat_report_account_path(account), method: :patch,
                                           params: { "zakat_account_choice[included]" => "0" }, form: { class: "inline" }) %>
@@ -109,8 +109,8 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <p class="text-sm text-primary"><%= t(".coverage_question", date: zakat_date(as_of)) %></p>
           <div class="flex flex-wrap items-center gap-2">
-            <%= render DS::Button.new(text: t(".coverage_confirm"), variant: :secondary, size: :sm, href: zakat_report_path(confirm: "coverage", fingerprint: @assessment.coverage_fingerprint), method: :patch) %>
-            <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_depository_path(return_to: zakat_report_path)) %>
+            <%= render DS::Button.new(text: t(".coverage_confirm"), variant: :success, size: :sm, href: zakat_report_path(confirm: "coverage", fingerprint: @assessment.coverage_fingerprint), method: :patch) %>
+            <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_account_path(step: "method_select", classification: "asset", return_to: zakat_report_path), frame: :modal) %>
           </div>
         </div>
       <% end %>
