@@ -81,6 +81,7 @@ export default class extends Controller {
     const points = (raw.points || []).map((p) => ({
       date: parseDate(p.d),
       wealth: p.w,
+      debts: p.b || 0,
       nisab: p.n,
       hijri: p.h,
     }));
@@ -242,7 +243,7 @@ export default class extends Controller {
           .curve(d3.curveStepAfter)
           .x((p) => x(p.date))
           .y0(plotBottom)
-          .y1((p) => y(p.wealth)),
+          .y1((p) => y(Math.max(0, p.wealth))),
       );
     // The Nisab as one smooth line (each day's 7-day average, see
     // _prepare) through the middle of each day, held flat to both ends.
@@ -262,7 +263,7 @@ export default class extends Controller {
       p != null &&
       p.wealth != null &&
       p.nisab != null &&
-      p.wealth > 0 &&
+      p.wealth + p.debts > 0 &&
       p.wealth < p.nisab;
     const clipId = `zakat-shortfall-${Math.random().toString(36).slice(2)}`;
     series
@@ -277,7 +278,9 @@ export default class extends Controller {
           .defined((p, i) => below(p) || below(points[i - 1]))
           .curve(d3.curveStepAfter)
           .x((p) => x(p.date))
-          .y0((p, i) => y(below(p) ? p.wealth : points[i - 1].wealth))
+          .y0((p, i) =>
+            y(Math.max(0, below(p) ? p.wealth : points[i - 1].wealth)),
+          )
           .y1(0),
       );
     series
@@ -311,7 +314,7 @@ export default class extends Controller {
           .defined(hasWealth)
           .curve(d3.curveStepAfter)
           .x((p) => x(p.date))
-          .y((p) => y(p.wealth)),
+          .y((p) => y(Math.max(0, p.wealth))),
       );
     series
       .append("path")
@@ -398,7 +401,7 @@ export default class extends Controller {
         group
           .append("circle")
           .attr("cx", x(point.date))
-          .attr("cy", y(point.wealth))
+          .attr("cy", y(Math.max(0, point.wealth)))
           .attr("r", 4)
           .attr("fill", WEALTH_COLOR)
           .attr("stroke", SURFACE)
@@ -533,7 +536,7 @@ export default class extends Controller {
       guide.select("line").attr("x1", px).attr("x2", px);
       wealthDot
         .attr("cx", px)
-        .attr("cy", point.wealth == null ? -99 : y(point.wealth))
+        .attr("cy", point.wealth == null ? -99 : y(Math.max(0, point.wealth)))
         .style("display", point.wealth == null ? "none" : null);
       nisabDot
         .attr("cx", px)
@@ -622,6 +625,12 @@ export default class extends Controller {
       labels.nisab,
       "h-0.5 rounded-full bg-current text-primary",
     );
+    if (point.debts > 0) {
+      const debts = document.createElement("div");
+      debts.className = "text-xs text-secondary";
+      debts.textContent = `${labels.debts}: −${amount(point.debts)}`;
+      tooltip.appendChild(debts);
+    }
 
     if (point.wealth != null && point.nisab != null) {
       const gap = point.wealth - point.nisab;

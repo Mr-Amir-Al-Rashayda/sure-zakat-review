@@ -7,6 +7,7 @@
     axis. The table
     under it carries the same figures without the chart. %>
 <% currency = ZakatAssessment::REPORT_CURRENCY %>
+<% with_debts = chart.rows.any? { |point| point.debts.positive? } %>
 <%= render DS::Card.new(class: "gap-4", id: "zakat-hawl-chart", data: { testid: "zakat-hawl-chart" }) do %>
   <div class="space-y-1">
     <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
@@ -38,6 +39,9 @@
         <thead class="text-secondary">
           <tr>
             <th scope="col" class="py-1.5 pe-3 text-start font-medium"><%= t(".table.date") %></th>
+            <% if with_debts %>
+              <th scope="col" class="py-1.5 pe-3 text-end font-medium"><%= t(".table.debts") %></th>
+            <% end %>
             <th scope="col" class="py-1.5 pe-3 text-end font-medium"><%= t(".table.wealth") %></th>
             <th scope="col" class="py-1.5 pe-3 text-end font-medium"><%= t(".table.nisab") %></th>
             <th scope="col" class="py-1.5 text-end font-medium"><%= t(".table.compared") %></th>
@@ -50,11 +54,14 @@
                 <span class="whitespace-nowrap"><%= zakat_gregorian(point.date) %></span>
                 <span class="block text-secondary"><%= zakat_hijri(point.date) %></span>
               </td>
-              <td class="py-1.5 pe-3 text-end privacy-sensitive"><%= zakat_amount(point.wealth, currency) %></td>
+              <% if with_debts %>
+                <td class="py-1.5 pe-3 text-end privacy-sensitive"><%= zakat_amount(point.debts, currency, negative: true) %></td>
+              <% end %>
+              <td class="py-1.5 pe-3 text-end privacy-sensitive"><%= zakat_amount(point.net, currency) %></td>
               <td class="py-1.5 pe-3 text-end"><%= zakat_amount(point.nisab, currency) %></td>
               <td class="py-1.5 text-end privacy-sensitive">
-                <% if point.wealth && point.nisab %>
-                  <% gap = point.wealth - point.nisab %>
+                <% if point.net && point.nisab %>
+                  <% gap = point.net - point.nisab %>
                   <%= t(gap.negative? ? ".table.below" : ".table.above", amount: zakat_amount_text(gap.abs, currency)) %>
                 <% else %>
                   <span class="text-secondary"><%= t(".table.unknown") %></span>

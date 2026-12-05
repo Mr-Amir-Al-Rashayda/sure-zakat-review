@@ -44,10 +44,13 @@ class ZakatAssessment::Evaluation
   HawlInfo = Data.define(:start, :start_kind, :cycle_start, :due, :calculated_due, :corrected)
 
   # One day of the records the Hawl was read from, in JOD: the user's share
-  # of cash and stock held for sale, and that day's Nisab. Either is nil
-  # when that day cannot be valued.
-  HawlPoint = Data.define(:date, :wealth, :nisab) do
-    def below_nisab? = wealth && nisab && wealth.positive? && wealth < nisab
+  # of cash and stock held for sale, the debts due by that day (each from its
+  # own date, at the report date's rate) and that day's Nisab. wealth and
+  # nisab are nil when that day cannot be valued. The Hawl start itself is
+  # read from wealth before debts.
+  HawlPoint = Data.define(:date, :wealth, :debts, :nisab) do
+    def net = wealth && wealth - debts
+    def below_nisab? = wealth && nisab && wealth.positive? && net < nisab
   end
 
   # How far back the records are read for the Hawl.
@@ -289,7 +292,9 @@ class ZakatAssessment::Evaluation
       gold = rates.daily(ZakatAssessment::Rates::GOLD, from: from, to: as_of)
       totals = (from..as_of).index_with { |day| total_on(day, contributors, values, fx) }
       thresholds = (from..as_of).index_with { |day| nisab_on(day, gold) }
-      @hawl_series = totals.map { |day, total| HawlPoint.new(date: day, wealth: total, nisab: thresholds[day]) }
+      @hawl_series = totals.map do |day, total|
+        HawlPoint.new(date: day, wealth: total, debts: debts_due_by(day), nisab: thresholds[day])
+      end
       # A day the records cannot value (a share not set for it, or no rate)
       # leaves the start unknown rather than quietly moving it later.
       return unknown if totals.values.any?(&:nil?)
@@ -337,6 +342,13 @@ class ZakatAssessment::Evaluation
       else :past_due
       end
       ZakatAssessment::Policy::Hawl.new(status: status, start_date: cycle_start, due_date: due)
+    end
+
+    # Debts due by `day`: every debt due on the report date, from its own due
+    # date on, in JOD at the report date's rate.
+    def debts_due_by(day)
+      @dated_debts ||= debt_lines.select { |line| line.status == :due && line.owed_jod && line.due_on }
+      @dated_debts.sum(BigDecimal("0")) { |line| line.due_on <= day ? line.owed_jod : 0 }
     end
 
     # The user's share of cash and stock held for sale in JOD on `day`; nil

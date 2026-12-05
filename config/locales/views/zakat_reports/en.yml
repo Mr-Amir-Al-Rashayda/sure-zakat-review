@@ -204,8 +204,8 @@ en:
         name: Creditor or description
         amount: Amount
         currency: Currency (ISO code)
-        due_on: Due date
-        due_on_hint: When it fell due. Must be on or before the assessment date.
+        due_on: Date of the debt
+        due_on_hint: It is deducted from this date on, in the report for this date or any later one and in the day-by-day chart. Must be on or before the report date.
         share_percent: My share (%)
         no_double_count: Don't add a debt already listed from Sure above.
         save: Save debt
@@ -304,7 +304,7 @@ en:
       from_records: 'Taken from the dates your money entered your accounts in Sure: a deposit recorded today for 10 November counts from 10 November.'
     hawl_chart:
       heading: Your wealth against Nisab, day by day
-      subheading: Your share of cash and goods held for sale in JOD, from the dated balances in Sure, with each day's Nisab.
+      subheading: Your share of cash and goods held for sale in JOD, less debts due from their date, from the dated balances in Sure, with each day's Nisab.
       aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
       legend:
         wealth: Your Zakatable wealth
@@ -322,6 +322,7 @@ en:
         date: Date
         wealth: Your wealth
         nisab: Nisab
+        debts: Debts due
         compared: Against Nisab
         above: Above by %{amount}
         below: Below by %{amount}
@@ -345,6 +346,7 @@ en:
         above: Above Nisab by
         below: Below Nisab by
         not_known: Not known for this day
+        debts: Debts due
         day_of_hawl: Day %{day} of %{days} of the Hawl
         hijri: Hijri
     breakdown:
