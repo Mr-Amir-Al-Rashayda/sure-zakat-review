@@ -9,7 +9,18 @@ made up for the demo. Do not use a real person's data.
 # inside the devcontainer (docker compose project sure_devcontainer), with bin/dev running
 bin/rails db:migrate
 bin/rails demo_data:zakat          # idempotent; WITH_REPORT=1 also answers every question
+bin/rails demo_data:zakat_history  # optional: 2020-to-today household history for Sure's dashboards
 ```
+
+`demo_data:zakat_history` (idempotent, about 3,000 synthetic entries) adds
+the partner's **Household checking**, **Household savings**, **Household
+Mastercard**, **Investment portfolio** and a **Car loan** (2022 to 2026), in
+USD, shared with Demo User with full control and included in their finances.
+Net worth, cash flow, spending, budgets and recurring then have seven years to
+show. The user's Zakat report never reads them (sharing is not ownership),
+so every Zakat figure below stays as it is. Net worth steps up on
+20 November 2025, when the Zakat walkthrough's own dinar accounts, home, land
+and car begin.
 
 Sign in at <http://localhost:3000> as **`zakat@example.com` / `Password1!`**
 (synthetic credentials from `Demo::ZakatGenerator`), then open
