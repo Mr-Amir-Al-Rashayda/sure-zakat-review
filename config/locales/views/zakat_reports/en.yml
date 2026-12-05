@@ -258,27 +258,36 @@ en:
         dar_al_ifta_1447: Palestinian Dar al-Ifta
     nisab_comparison:
       heading: Nisab
-      needs_price: The Nisab needs a dated gold price for this date.
-      pending: Getting the gold price…
       above: Above Nisab
       at: At Nisab
       below: Below Nisab
       unavailable: Comparison unavailable
       not_known: Not known yet
-      lead:
-        above_html: You're %{amount} above Nisab.
-        below_html: You're %{amount} short of Nisab.
-        at: Your eligible wealth is exactly at the Nisab, which meets it.
-        wealth_unknown: Your eligible wealth isn't known yet, so it can't be compared with the Nisab.
-        nisab_unknown: The Nisab for this date isn't known yet, so there is nothing to compare with.
-      bars:
-        wealth: Your eligible wealth
+      ring:
+        label: Wealth breakdown
+        of_nisab: of Nisab
+        aria: "Wealth breakdown before debts: %{parts}. Eligible wealth after debts is %{percent} of the Nisab."
+      parts:
+        cash: Cash
+        metals: Gold and silver
+        held: Assets held for sale
+      figures:
+        debts: Debts deducted
+        eligible: Eligible wealth
         threshold: Nisab threshold
-      chart_label: Your eligible wealth of %{base} against a Nisab threshold of %{nisab}, on the same scale.
-      basis:
-        gold: Nisab = 85 g of 24k gold × %{price} per gram, the gold price of %{date}.
-        estimated: An estimate from the gold price, not an official published figure.
-        published: Published by
+        above: Above Nisab by
+        below: Short of Nisab by
+        compared: Above or below Nisab
+      missing:
+        nisab: "Missing: a dated gold price for this date, so the Nisab can't be set yet."
+        nisab_pending: Getting the gold price for this date…
+        wealth: "Missing: %{reason}"
+        updating: Balances are updating; the comparison follows.
+      source:
+        gold: Gold-based estimate · %{date} · 85 g × %{price} per gram
+        published: Published by Dar al-Ifta
+        pending: Getting the gold price…
+        missing: No dated gold price for this date yet.
     hawl_timeline:
       heading: Hawl
       start: Start
@@ -552,7 +561,32 @@ en:
       from_sure: From Sure.
       added_by_you: Added by you.
     details:
-      heading: Calculation details
+      heading: How this was calculated
+      table_caption: How the Zakat for %{date} was worked out
+      not_known: Not known yet
+      not_worked_out: Not worked out yet
+      zakat_none: None (below Nisab)
+      zakat_not_yet: Not due before %{date}
+      lines:
+        cash: Cash
+        metals: Gold and silver
+        held: Assets held for sale
+        debts: Eligible debts deducted
+        base: Eligible wealth
+        zakat:
+          zakat_due: Zakat due at 2.5%
+          estimated: Estimated Zakat at 2.5%
+          default: Zakat at 2.5%
+      dates:
+        report: Report date
+        hawl_completed: Hawl completed
+        hawl_completes: Hawl completes
+        differ_past: These figures are for the report date, %{report}; balances, exchange rates and the gold price on %{hawl}, when the Hawl completed, can differ, so the Zakat for that day can differ too.
+        differ_ahead: The Hawl completes on %{hawl}; until then no Zakat is due, and balances, rates and the gold price on that day can differ from %{report}.
+        view_hawl_date: View the Hawl date
+      missing_heading: What's missing
+      inputs: See inputs and sources
+      counted_heading: Each account, asset and debt
       rates_heading: Exchange rates and gold price
       gold_unit: 1 troy oz gold (XAU)
       quote_status:

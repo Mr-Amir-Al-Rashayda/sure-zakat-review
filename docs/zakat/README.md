@@ -16,7 +16,7 @@ including backdated edits and CSV imports.
 
 | | |
 |---|---|
-| Method | `PS-CASH-V2` (internal; shown only under **Calculation details**, stored with each report). Reports saved under `PS-CASH-V1` are converted on their next read (§10). |
+| Method | `PS-CASH-V2` (internal; shown only under **How this was calculated → See inputs and sources**, stored with each report). Reports saved under `PS-CASH-V1` are converted on their next read (§10). |
 | Research reference | [`PS_Sure_Zakat_Research_AR_v0.4.md`](PS_Sure_Zakat_Research_AR_v0.4.md), revision `PS-ZAKAT-SOURCES-0.4` (Arabic, unchanged). It stays the foundation for the Palestinian method and the limits of each rule; §1 below lists where V2 goes beyond its P0 scope. |
 | Live-demo runbook | [`demo-runbook.md`](demo-runbook.md) |
 | Branch base | `we-promise/sure@fc0565524` |
@@ -439,16 +439,23 @@ the card; it opens by itself when a partial year asks for an estimate.
 Three visuals sit under the result. Every figure in them is also written
 out (or in a table), so none is only readable from a chart.
 
-**Nisab card.** One plain sentence first: *You're 7,168.807 JOD above
-Nisab.* (or *short of Nisab*, *exactly at the Nisab, which meets it*, or why
-there is nothing to compare yet). Then two labelled horizontal bars on the
-same scale, **Your eligible wealth** and **Nisab threshold**, each with its
-JOD amount written beside it and the Nisab marked on the wealth bar, so the
-comparison reads without colour and on a phone; an unknown figure says *Not
-known yet* instead of drawing a bar. One supporting line gives the basis:
-`Nisab = 85 g of 24k gold × <price per gram>, the gold price of <date>` and
-that it is an estimate, or the published figure with its publisher and
-date. There is no way to change it from the card.
+**Nisab card.** The status (Above, At or Below Nisab, or Comparison
+unavailable) at the top. Then a segmented ring labelled **Wealth
+breakdown**: each segment is a category's share of what counted before
+debts (cash, gold and silver, assets held for sale; a category with nothing
+in it is left out), and its centre gives eligible wealth after debts as a
+share of the Nisab, cut to a whole percent (*201% of Nisab* in the demo).
+Beside the ring on a wide card, above it on a phone, each category with its
+colour and JOD amount, then **Debts deducted**, **Eligible wealth**,
+**Nisab threshold** and **Above (or Short of) Nisab by**. One line gives
+the threshold's source and date (*Gold-based estimate · 29 Nov 2026 · 85 g
+× 83.282 JOD per gram*, or the published figure). When the comparison isn't
+available the percentage is blank and the card says what's missing, with
+its fix. Every value in the ring is also written out, and the ring has a
+text alternative. Blue (cash), pink (assets held for sale) and amber (gold
+and silver, a shade darker in dark mode) were checked for colour-blind
+separation and contrast in both themes. There is no way to change the
+Nisab from the card.
 
 **Hawl card.** How far the report date is through the Hijri year (Day N of
 354 or 355), a progress bar, a status badge (In progress, Completes today,
@@ -580,6 +587,18 @@ Zakat = 2.5% × base, rounded once, half up, to 3 decimals (JOD)
 The comparison with Nisab uses the unrounded base: **Above Nisab** when
 greater, **At Nisab** when equal (equality meets it), **Below Nisab**, or
 **Comparison unavailable**. Against an estimated Nisab it says so.
+
+**How this was calculated** (near the end of the page) starts with the
+arithmetic in a short table: each counted category, eligible debts
+deducted, **Eligible wealth** and the Zakat at 2.5% (or why there is none:
+below Nisab, not due before the Hawl completes, or not worked out yet). The
+report date sits beside it; when the Hawl completes on another day, that
+date is labelled too, with one sentence on why the figures for the two
+dates can differ and a button to view the Hawl's date. When something is
+missing, **What's missing** names each input with its fix. Each account,
+asset and debt in or out, the dated rates, how the Nisab was set, the Hijri
+convention, the rules and their sources are behind **See inputs and
+sources**.
 
 **How we got this amount** sits directly under the result
 (`_explanation.html.erb`) and adapts to it:

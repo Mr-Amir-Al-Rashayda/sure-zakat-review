@@ -205,6 +205,50 @@ module ZakatReportsHelper
     t("zakat_reports.providers.#{key.to_s.tr(":", "_")}", default: key.to_s)
   end
 
+  # The counted wealth before debts, by category, in a fixed order with fixed
+  # colours (checked for colour-blind separation and contrast in light and
+  # dark): cash, gold and silver, and other assets held for sale or kept as
+  # savings. Each part is nil while it isn't known; a category with nothing
+  # in it is left out.
+  ZakatWealthPart = Data.define(:key, :amount, :stroke, :swatch)
+  ZAKAT_WEALTH_COLOURS = {
+    cash: [ "text-blue-500", "bg-blue-500" ],
+    metals: [ "text-yellow-500 theme-dark:text-yellow-600", "bg-yellow-500 theme-dark:bg-yellow-600" ],
+    held: [ "text-pink-600", "bg-pink-600" ]
+  }.freeze
+
+  def zakat_wealth_parts(evaluation)
+    counted = evaluation.asset_lines.select { |line| line.counted? && line.held }
+    assets_known = evaluation.asset_lines.all?(&:ok?)
+    amounts = {
+      cash: (evaluation.account_lines.all?(&:ok?) ? evaluation.known_cash_total : nil),
+      metals: (assets_known ? counted.select { |line| line.choice.metal? }.sum(BigDecimal("0"), &:contribution_jod) : nil),
+      held: (assets_known ? counted.reject { |line| line.choice.metal? }.sum(BigDecimal("0"), &:contribution_jod) : nil)
+    }
+    amounts.filter_map do |key, amount|
+      next if amount&.zero? && key != :cash
+
+      ZakatWealthPart.new(key: key, amount: amount, stroke: ZAKAT_WEALTH_COLOURS[key][0], swatch: ZAKAT_WEALTH_COLOURS[key][1])
+    end
+  end
+
+  # The ring's segments: [part, length, offset] on a circle of `circumference`,
+  # each shortened by a small gap so neighbours read apart.
+  def zakat_ring_segments(parts, circumference, gap: 2)
+    known = parts.select { |part| part.amount&.positive? }
+    total = known.sum(BigDecimal("0"), &:amount)
+    return [] unless total.positive?
+
+    offset = 0.0
+    known.map do |part|
+      length = (part.amount / total * circumference).to_f
+      drawn = known.size > 1 ? [ length - gap, 0.5 ].max : length
+      segment = [ part, drawn.round(2), (-offset).round(2) ]
+      offset += length
+      segment
+    end
+  end
+
   # Where a marker sits on a 0..scale bar, as a CSS inset percentage.
   def zakat_bar_percent(value, scale)
     return 0 if value.nil? || scale.nil? || scale.zero?

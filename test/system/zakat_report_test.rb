@@ -79,10 +79,21 @@ class ZakatReportTest < ApplicationSystemTestCase
     end
     within "[data-testid=zakat-nisab]" do
       assert_text "Above Nisab"
-      assert_text "You're 1,134.400 JOD above Nisab." # 8,134.4 against 7,000
-      assert_selector "[data-testid=zakat-nisab-bar-wealth]", text: /Your eligible wealth\s+8,134\.400 JOD/
-      assert_selector "[data-testid=zakat-nisab-bar-threshold]", text: /Nisab threshold\s+7,000\.000 JOD/
-      assert_text "Nisab = 85 g of 24k gold"
+      assert_text "Wealth breakdown"
+      assert_selector "[data-testid=zakat-nisab-percent]", text: "116%" # 8,134.4 of a 7,000 Nisab
+      assert_selector "[data-testid=zakat-nisab-part-cash]", text: /Cash\s+7,134\.400 JOD/
+      assert_selector "[data-testid=zakat-nisab-part-held]", text: /Assets held for sale\s+1,000\.000 JOD/
+      assert_selector "svg circle[data-part]", count: 2, visible: :all
+      assert_selector "[data-testid=zakat-nisab-eligible]", text: /Eligible wealth\s+8,134\.400 JOD/
+      assert_selector "[data-testid=zakat-nisab-amount]", text: /Nisab threshold\s+7,000\.000 JOD/
+      assert_selector "[data-testid=zakat-nisab-difference]", text: /Above Nisab by\s+1,134\.400 JOD/
+      assert_text "Gold-based estimate"
+    end
+    within "[data-testid=zakat-details]" do
+      assert_text "How this was calculated"
+      assert_selector "[data-testid=zakat-calc-base]", text: /Eligible wealth\s+8,134\.400 JOD/
+      assert_selector "[data-testid=zakat-calc-zakat]", text: /Zakat at 2\.5%\s+203\.360 JOD/
+      assert_selector "[data-testid=zakat-inputs]", visible: :hidden # behind "See inputs and sources"
     end
     # Review past years: once, beside the day-by-day chart.
     assert_selector "[data-testid=zakat-past-years-link]", count: 1
@@ -110,8 +121,58 @@ class ZakatReportTest < ApplicationSystemTestCase
     overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert_operator overflow, :<=, 0, "the report must not scroll sideways on a phone"
     within("[data-testid=zakat-nisab]") do
-      assert_text "You're 1,134.400 JOD above Nisab."
-      assert_selector "[data-testid=zakat-nisab-bar-wealth]", text: "Your eligible wealth"
+      assert_selector "[data-testid=zakat-nisab-percent]", text: "116%"
+      assert_selector "[data-testid=zakat-nisab-difference]", text: /Above Nisab by\s+1,134\.400 JOD/
+    end
+  end
+
+  test "the Nisab card and How this was calculated read clearly below Nisab and when the report is incomplete" do
+    @land_choice = ->(report) { report.account_choices.create!(account: @land, included: false, purpose: "personal") }
+    shots = ENV["ZAKAT_SCREENSHOTS"].present?
+
+    # Below Nisab: only 1% of the cash is the user's.
+    report = zakat_report({ @cash => { share_percent: 1 }, @usd => { share_percent: 0 } }, as_of: Date.current)
+    @land_choice.(report)
+    [ [ 1400, 1000, "desktop" ], [ 375, 812, "phone" ] ].each do |width, height, name|
+      page.driver.browser.manage.window.resize_to(width, height)
+      visit zakat_report_path
+      within "[data-testid=zakat-nisab]" do
+        assert_text "Below Nisab"
+        assert_selector "[data-testid=zakat-nisab-percent]", text: "0%" # 60 of 7,000
+        assert_selector "[data-testid=zakat-nisab-difference]", text: /Short of Nisab by\s+6,940\.000 JOD/
+      end
+      within("[data-testid=zakat-details]") { assert_selector "[data-testid=zakat-calc-zakat]", text: /None \(below Nisab\)/ }
+      assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
+      if shots
+        page.execute_script("document.getElementById('zakat-nisab').scrollIntoView()")
+        page.save_screenshot(Rails.root.join("tmp/screenshots/zakat_below_nisab_#{name}.png"))
+      end
+    end
+
+    # Incomplete: the USD account's share isn't set.
+    report = zakat_report({ @cash => "all_mine", @usd => { share_percent: nil } }, as_of: Date.current)
+    @land_choice.(report)
+    [ [ 1400, 1000, "desktop" ], [ 375, 812, "phone" ] ].each do |width, height, name|
+      page.driver.browser.manage.window.resize_to(width, height)
+      visit zakat_report_path
+      within "[data-testid=zakat-nisab]" do
+        assert_text "Comparison unavailable"
+        assert_selector "[data-testid=zakat-nisab-percent]", text: "—"
+        assert_selector "[data-testid=zakat-nisab-missing]", text: /Missing: Set how much of Savings USD is yours\./
+        assert_link "Set share"
+      end
+      within "[data-testid=zakat-details]" do
+        assert_selector "[data-testid=zakat-calc-cash]", text: /Cash\s+Not known yet/
+        assert_selector "[data-testid=zakat-calc-missing]", text: /Set how much of Savings USD is yours\./
+        assert_link "Set share"
+      end
+      assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
+      if shots
+        page.execute_script("document.getElementById('zakat-nisab').scrollIntoView()")
+        page.save_screenshot(Rails.root.join("tmp/screenshots/zakat_incomplete_#{name}.png"))
+        page.execute_script("document.getElementById('zakat-details').scrollIntoView()")
+        page.save_screenshot(Rails.root.join("tmp/screenshots/zakat_incomplete_details_#{name}.png"))
+      end
     end
   end
 

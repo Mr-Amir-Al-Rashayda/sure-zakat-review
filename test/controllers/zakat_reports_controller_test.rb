@@ -84,7 +84,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     refute_match(/\$\s?\d/, text)
     refute_includes text, "PS-CASH-V1"
     assert_select "[data-testid='zakat-comparison']", text: /Above Nisab/
-    assert_select "[data-testid='zakat-nisab-source']", text: /85 g of 24k gold.+An estimate from the gold price/m
+    assert_select "[data-testid='zakat-nisab-source']", text: /Gold-based estimate · 4 Dec 2026 · 85 g × 82\.353 JOD per gram/
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
@@ -128,13 +128,18 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path
 
-    # One plain sentence first, then two labelled bars on one scale, amounts written out.
-    assert_select "[data-testid='zakat-nisab-lead']", text: /You're\s+134\.400 JOD\s+above Nisab\./
-    assert_select "[data-testid='zakat-nisab-bars'][aria-label=?]", "Your eligible wealth of 7,134.400 JOD against a Nisab threshold of 7,000.000 JOD, on the same scale."
-    assert_select "[data-testid='zakat-nisab-bar-wealth']", text: /Your eligible wealth\s+7,134\.400 JOD/
-    assert_select "[data-testid='zakat-nisab-bar-threshold']", text: /Nisab threshold\s+7,000\.000 JOD/
-    assert_select "[data-testid='zakat-nisab-formula']", text: /Nisab = 85 g of 24k gold × 82\.353 JOD per gram, the gold price of 4 December 2026\./
-    assert_select "[data-testid='zakat-nisab-percent']", 0
+    # The status, a "Wealth breakdown" ring of what counted before debts with
+    # eligible wealth after debts as a share of Nisab in its centre, every
+    # value written out beside it, and the threshold's source and date.
+    assert_select "[data-testid='zakat-comparison']", text: /Above Nisab/
+    assert_select "[data-testid='zakat-nisab-ring'][aria-label=?]",
+                  "Wealth breakdown before debts: Cash 7,134.400 JOD. Eligible wealth after debts is 101% of the Nisab."
+    assert_select "[data-testid='zakat-nisab-ring'] figcaption", text: "Wealth breakdown"
+    assert_select "[data-testid='zakat-nisab-percent']", text: "101%" # 7,134.4 / 7,000, cut, not rounded up
+    assert_select "[data-testid='zakat-nisab-part-cash']", text: /Cash\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-nisab-figures']", text: /Debts deducted\s+0\.000 JOD\s+Eligible wealth\s+7,134\.400 JOD\s+Nisab threshold\s+7,000\.000 JOD\s+Above Nisab by\s+134\.400 JOD/m
+    assert_select "[data-testid='zakat-nisab-formula']", text: /Gold-based estimate · 4 Dec 2026/
+    assert_select "[data-testid='zakat-nisab-bars']", 0
     # Review past years sits once, beside the day-by-day chart, not in the Hawl card.
     assert_select "[data-testid='zakat-past-years-link']", 1
     assert_select "#zakat-hawl-chart a[href=?]", zakat_report_past_years_path, text: "Review past years"
@@ -397,6 +402,25 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "0.71", zakat_user.zakat_assessment.reload.rate_overrides.dig("USD", "rate")
   end
 
+  test "How this was calculated starts with the arithmetic, dates it, and keeps inputs and sources behind a disclosure" do
+    seed_quote("USD", on: AS_OF + 3, rate: "0.709")
+    seed_gold_for_nisab(7_000, on: AS_OF + 3, series: false)
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } }, as_of: AS_OF + 3)
+    get zakat_report_path
+
+    assert_select "#zakat-details h2", text: "How this was calculated"
+    assert_select "[data-testid='zakat-calculation'] tr", 4 # cash, debts, eligible wealth, Zakat
+    assert_select "[data-testid='zakat-calc-cash']", text: /Cash\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-calc-debts']", text: /Eligible debts deducted\s+0\.000 JOD/
+    assert_select "[data-testid='zakat-calc-base']", text: /Eligible wealth\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-calc-zakat']", text: /Estimated Zakat at 2\.5%\s+178\.360 JOD/
+    assert_select "[data-testid='zakat-calc-dates']", text: /Report date\s+7 December 2026/
+    assert_select "[data-testid='zakat-calc-hawl-date']", text: /Hawl completed\s+4 December 2026/
+    assert_select "[data-testid='zakat-calc-dates']", text: /These figures are for the report date, 7 Dec 2026; .+ on 4 Dec 2026, when the Hawl completed, can differ/
+    assert_select "#zakat-details details [data-testid='zakat-inputs']", text: /Each account, asset and debt.+Exchange rates and gold price.+Method/m
+    assert_select "[data-testid='zakat-calc-missing']", 0
+  end
+
   test "a report dated after the Hawl completed marks the completion and the report date apart, each with its date" do
     seed_quote("USD", on: AS_OF + 3, rate: "0.709")
     seed_gold_for_nisab(7_000, on: AS_OF + 3, series: false)
@@ -412,7 +436,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
     get zakat_report_path
 
-    assert_select "[data-testid='zakat-nisab']", text: /85 g of 24k gold/
+    assert_select "[data-testid='zakat-nisab']", text: /Gold-based estimate/
     assert_select "a[href*='/reports/zakat/threshold']", count: 0
     refute_respond_to self, :edit_zakat_report_threshold_path
 
