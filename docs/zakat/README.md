@@ -236,9 +236,11 @@ amount can be due; after the most recent completed anniversary the figure is
 an estimate for the later date and the report offers **View that date**. Sure
 never infers when Zakat was paid.
 
-**Corrections.** The only Hawl inputs are the local Hijri correction and an
-optional corrected completion date, kept with the Hawl year it corrects: if
-later records move the start, the calculated date applies again.
+**Corrections.** The Hawl's dates come from the records; the Hawl card has
+no button to change them. The only Hawl inputs are the local Hijri
+correction and an optional corrected completion date, reached only from a
+result that asks to review the Hawl, and kept with the Hawl year they
+correct: if later records move the start, the calculated date applies again.
 
 ---
 
@@ -265,6 +267,14 @@ form shows only that kind's purposes, each with its ruling:
 | Kept as savings | land, gold, silver, other | Yes, like goods for sale: land kept to save or invest (p. 66); gold saved for later or for a child joins the rest of one's money (p. 65) |
 | Jewelry worn | gold, silver | No: customary jewelry, including mahr and wedding gifts, is not zakatable, the majority view Dar al-Ifta prefers (p. 65). Jewelry marked as beyond custom shows **Needs review** |
 | Grazing herd | sheep or goats, cattle, camels | **Needs review**, no amount (see §6b) |
+
+**Prices are the user's own.** For a home, land, vehicle, trade inventory,
+herd or anything else, the form asks for **Your estimated price** on a date
+("Sure never estimates the price for you"). Sure has no price model and
+fetches no property price: an asset held for sale or as savings counts only
+at a valuation the user entered, and without one it asks for **Add a
+valuation**. Gold is the one exception: with no price given, its value comes
+from its weight at the day's published gold price.
 
 Each row shows its contribution or why it isn't counted. Before an amount is
 shown the report flags, next to the asset:
@@ -377,6 +387,16 @@ guidance, not a Palestinian body): when unsure, investigate when Nisab was
 reached and how much was held, and pay what gives a strong presumption of
 discharge. Estimates are always labelled **Estimate**, show their basis, and
 a year without a Nisab figure stays **Needs review**.
+
+**Charts.** The page opens with **Zakat due and paid, by year**: for each
+year, a blue bar for what was due and a green bar for what was paid, on one
+scale and each labelled with its amount; a year with no amount says *Not
+worked out* in words, and a year below Nisab says *No Zakat due*. Each year
+read from the records then shows **Your wealth against Nisab that year**:
+the same day-by-day chart as the report (same controller, legend, readout
+and table), from two weeks before the year to its anniversary, with *Hawl
+began* and *Year completed* marked. Under its payments, a bar shows the share
+of the amount due that has been paid.
 
 ---
 
@@ -518,6 +538,30 @@ Zakat = 2.5% × base, rounded once, half up, to 3 decimals (JOD)
 The comparison with Nisab uses the unrounded base: **Above Nisab** when
 greater, **At Nisab** when equal (equality meets it), **Below Nisab**, or
 **Comparison unavailable**. Against an estimated Nisab it says so.
+
+**How we got this amount** sits directly under the result
+(`_explanation.html.erb`) and adapts to it:
+
+```
+Estimated Zakat · 356.194 JOD
+7,347.750 JOD cash + 7,000.000 JOD assets held for resale or savings − 100.000 JOD eligible debt due and unpaid = 14,247.750 JOD
+✓ Above Nisab · Threshold: 7,078.943 JOD (estimated from 85 g of 24k gold at the price of 29 November 2026)
+✓ Hawl completed · 10 November 2026 (29 Jumada al-Ula 1448 AH)
+14,247.750 JOD × 2.5% = 356.194 JOD
+```
+
+- A term that isn't known says **not known yet** and the base **not worked
+  out yet**; neither is ever shown as zero.
+- With no amount, the last line says why: below Nisab, the Hawl completes on
+  a given date (both calendars), balances updating, or items to answer.
+- **Why it's an estimate** lists what makes it one, with **View that date**
+  when the Hawl completed before the report date.
+- **See what counted** (collapsed) lists every cash account, asset and debt
+  in plain sentences: "You own 40% of this.", "Included because you hold it
+  for resale.", "Excluded because you use it personally.", the balance or
+  valuation and its date in the item's own currency, the rate and its source
+  and date, and the JOD contribution. An item with something missing says
+  **Not known yet** next to its fix (Set share, Add a valuation, Review debt…).
 
 | State | When (first match wins) |
 |---|---|
