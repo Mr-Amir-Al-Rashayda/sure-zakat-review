@@ -59,12 +59,13 @@ presenting.
 | 0:00 | Reports → **Zakat** | Today's date in both calendars. **Review needed** with one row per thing to do and a button on each: three cash accounts need a share, three properties need a purpose, plus cash coverage and debts. Partner savings is not listed: sharing is not ownership. The card bill is already suggested: *Visa card, from Sure, due 25 November 2026, −100.000 JOD*. |
 | 0:40 | **Set share** on Family savings; type `40` in **My share (%)** | The server fills **Your share (JOD)** with 1134.4 and shows *Your share: 1,134.400 JOD (1,600.00 USD)*. Typing an amount works the other way: `709` gives 25%. Answer **No** to bank interest, **Save**: its row leaves the review list. |
 | 1:20 | Current account: type `6000` in **Your share (JOD)** (it fills 100%); Shekel wallet: `100` %; **No** interest on both | Each row shows its own currency, balance date and JOD contribution (6,000.000; 1,134.400; 217.750 JOD at PMA's 0.21775). |
-| 1:50 | Properties: **Set purpose** → Home: *Personal use*; Family car: *Personal use*; Land plot: *Held for sale*, share `50` % | Home and car say *Not counted*. The land adds 50% of its 1 Oct 2026 valuation: **7,000.000 JOD**. |
+| 1:50 | Assets: **Set purpose** → Home: *Personal use*; Family car: *Personal use*; Land plot: *Held for sale*, share `50` % | Home and car say *Not counted*. The land adds 50% of its 1 Oct 2026 valuation: **7,000.000 JOD**. |
 | 2:30 | **Yes, it's all here**, then **Yes, that's all** | **Estimated Zakat 356.304 JOD** on 4 Dec 2026: cash 7,352.150 + trade 7,000.000 − debt 100.000 = 14,252.150 JOD × 2.5%. Nisab: *Estimated from 85 g of 24k gold · 2 December 2026*, **7,001.632 JOD**, ✓ **Above Nisab**. The Nisab card reads **203.5% of Nisab**, with one bar of cash (blue) and goods for sale (pink), the debt hatched off its end, the Nisab marked, and *85 g × price per gram = 7,001.632 JOD*. |
 | 3:10 | Hawl card, then **Your wealth against Nisab, day by day** | Taken from the records: **Start 20 November 2025 (29 Jumada al-Ula 1447 AH) — First balance recorded in Sure**, **Completes 10 November 2026**, one Hijri year later; the card shows how far through that Hijri year the date is. The chart shows the same story day by day: your wealth (blue) against each day's Nisab (a smooth white or black line), the Hawl start, completion and report date marked, any shortfall below Nisab shaded, and the Hijri months under the dates. Hover it, or focus it and use the arrow keys, for any day's figures in both calendars. A deposit recorded today but dated 10 November would count from 10 November. |
 | 3:40 | **View that date** (in the result) | The report moves to 10 Nov 2026. Only coverage and debts are asked again; confirm both. The card bill isn't due yet on 10 Nov, so no debt. **Estimated Zakat 358.989 JOD** with that day's rates and gold (Nisab 7,994.572 JOD); the only reason it is an estimate is the gold-based Nisab. |
 | 4:20 | Open **Calculation details** | "1 USD = 0.709 JOD · Published … · Palestine Monetary Authority (via Frankfurter)", the gold formula, the Hawl and Hijri convention, rules R01–R15 with sources. |
 | 4:40 | Optional backdated change | Add a 2,000 JOD withdrawal dated 15 Oct 2026 to Current account (or import [`demo/zakat-demo-withdrawal.csv`](demo/zakat-demo-withdrawal.csv)). While the worker rebuilds: **Updating balances**; then the base drops by 2,000 JOD. Delete it to return. |
+| 5:00 | Optional: **Add asset** → *Gold*: 120 g, 21k, *Kept as savings*, or **Review past years** in the Hawl card | The gold adds 105 g pure × that day's gold price; *Jewelry I wear* would show *Not counted*. Past years lists each completed Hijri year with its holdings, debts, Nisab, calculation and a green **Record payment**; an earlier year can take a labelled **Estimate**. |
 
 ## Values to expect
 
@@ -91,9 +92,9 @@ report date uses later quotes.
 
 | Check | Result |
 |---|---|
-| Zakat model, controller and request tests | 132 runs, 6,588 assertions, 0 failures, 0 errors, 0 skips |
-| Zakat system test (browser journey, charts, phone width) with the Reports system tests | 20 runs, 97 assertions, 0 failures, 0 errors, 0 skips (at `778ebaca0`; not rerun for the settings toggle, cash accounts and dated debts) |
-| Full Rails suite (`PARALLEL_WORKERS=3`) | 20,404 runs, 128,930 assertions, 0 failures, 0 errors, 9 skips (at `778ebaca0`; not rerun for the settings toggle, cash accounts and dated debts) |
+| Zakat model, controller and request tests, with the demo generator test | 145 runs, 6,700 assertions, 0 failures, 0 errors, 0 skips |
+| Zakat system test (browser journey, charts, phone width) | 1 run, 26 assertions, 0 failures, 0 errors, 0 skips (the Reports system tests were last run at `778ebaca0`) |
+| Full Rails suite (`PARALLEL_WORKERS=3`) | 20,404 runs, 128,930 assertions, 0 failures, 0 errors, 9 skips (at `778ebaca0`; not rerun since, as asked: only tests related to each change) |
 | Users, Preferences and Reports controller tests | 194 runs, 882 assertions, 0 failures, 0 errors, 0 skips |
 | RuboCop, erb_lint, Biome, Brakeman | no offenses; no ERB errors; clean; 0 security warnings |
 

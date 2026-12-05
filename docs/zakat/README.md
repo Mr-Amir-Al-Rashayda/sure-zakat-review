@@ -55,6 +55,8 @@ answer is given the report shows **Review needed** with a button to give it.
 | **Islamic Council for Fatwa in the Palestinian interior**, Fatwa Bank item 189 | An **independent** scholarly body (S15) | The cash Hawl rule: the two ends count, a dip keeps the due date, total depletion is the exception (R15) |
 | Al-Tawalbeh (2021), IUG Journal (S20) | Academic study | A new Hawl starts when Nisab is reached again after total depletion |
 | **Palestine Monetary Authority** (via Frankfurter) | Central bank; dated middle rates | Exchange rates into JOD and the JOD gold price (§4) — data, not a ruling |
+| Dar al-Ifta, Fatawa vol. 6, pp. 65–69 (S07) and Israa magazine no. 116, p. 55 (S22) | Official Palestinian publications | Gold and jewelry, land, homes, rentals, shops and equipment; the 85 g gold and 595 g silver thresholds (§6a, §6b) |
+| Islamweb, fatwa 228949 (S23) | Supplementary, not a Palestinian body | Estimating past years when records are incomplete (§6c) |
 
 The Ministry of Awqaf runs the Zakat fund and services (S01, S02); no
 published Ministry algorithm was found, so none is claimed.
@@ -239,20 +241,29 @@ later records move the start, the calculated date applies again.
 
 ---
 
-## 6a. Properties and vehicles (R05, R06)
+## 6a. Assets (R04–R07)
 
-The **Properties** section lists the user's own properties and vehicles in
-Sure (any currency; share grants never bring another member's in).
-**Add property** and **Add vehicle** open Sure's own forms and come back to
-the report. For each, the user says why they hold it, from a date if it
-changed:
+The **Assets** section lists the user's own properties, vehicles and other
+assets in Sure (any currency; share grants never bring another member's in).
+**Add asset** opens a picker in the report: Home or apartment, Land,
+Vehicle, Trade inventory, Gold, Silver, Sheep or goats, Cattle, Camels or
+Other. Each asks only what its kind needs and becomes an account in Sure (a
+property, vehicle or "other asset", so net worth sees it) with its Zakat
+answers (`ZakatAssessment::NewAsset`). **Add cash held elsewhere** opens the
+same account picker as Sure's main page, in its modal, and returns to the
+report, where the new account waits under *New accounts* to be added. For
+each asset the user says why they hold it, from a date if it changed; the
+form shows only that kind's purposes, each with its ruling:
 
-| Purpose | Counted? |
-|---|---|
-| Personal use (home, family car) | No (R05) |
-| Rented out | No: the asset itself is excluded; rent received is already in the cash (R05) |
-| Used for work (equipment, work vehicle, business premises) | No (R06) |
-| Held for sale (trade stock) | Yes: the user's share of its **latest valuation in Sure on or before the report date**, converted to JOD at that date's rate, added to the cash before debts and compared with the same Nisab |
+| Purpose | Kinds | Counted? |
+|---|---|---|
+| Personal use | home, land for one's own home, vehicle, other | No: "no Zakat in a home lived in, whatever its value" (Fatawa vol. 6, p. 66); house, furniture and vehicle are basic needs (p. 67) |
+| Rented out | home, land, vehicle | No: the asset itself is excluded; rent received is counted with the cash once it completes a Hawl (p. 67) |
+| Used for work | vehicle, working animals | No: premises, production machines and equipment are not zakatable; the stock a business sells is (p. 67) |
+| Held for sale / trade inventory | every kind | Yes: the user's share of its **latest valuation in Sure on or before the report date**, in JOD at that date's rate (pp. 66–67, S08) |
+| Kept as savings | land, gold, silver, other | Yes, like goods for sale: land kept to save or invest (p. 66); gold saved for later or for a child joins the rest of one's money (p. 65) |
+| Jewelry worn | gold, silver | No: customary jewelry, including mahr and wedding gifts, is not zakatable, the majority view Dar al-Ifta prefers (p. 65). Jewelry marked as beyond custom shows **Needs review** |
+| Grazing herd | sheep or goats, cattle, camels | **Needs review**, no amount (see §6b) |
 
 Each row shows its contribution or why it isn't counted. Before an amount is
 shown the report flags, next to the asset:
@@ -269,7 +280,86 @@ taken from the records, from the day it is held for sale.
 
 ---
 
-## 6b. How the Nisab and the Hawl are shown
+## 6b. Gold, silver and livestock (R04, R07)
+
+**Gold and silver** take the weight without stones, the purity (gold by
+karat: 24, 22, 21, 18, 14, 12 or 9; silver by fineness: 999 to 800), the
+purpose, the owner's share and a dated price per gram:
+
+- Pure grams = weight × purity (21k = 0.875; 120 g of 21k is 105 g pure).
+- Saved or traded metal counts at **pure grams × share × price per gram in
+  JOD** and joins the money compared with the **gold-based cash Nisab**
+  (Fatawa vol. 6, p. 65: saved gold "is added to the rest of your money").
+  Gold uses the day's published gold price (PMA via Frankfurter, as for the
+  Nisab) unless the user gives a dated price; silver always needs one, as no
+  silver price feed is used. A price the user gives makes the result an
+  estimate.
+- The metal thresholds are shown in the form: **85 g of pure gold** (20
+  mithqal × 4.25 g) and **595 g of pure silver** (200 dirham × 2.975 g), and
+  the money Nisab "is valued by gold or silver" (Israa 116, p. 55, S22). The
+  cash Nisab stays gold-based (R01). When the user's silver alone reaches
+  595 g pure while the total stays below the gold-based Nisab, the result is
+  flagged for review rather than decided either way.
+- Customary jewelry is not counted (p. 65). Jewelry the user marks as beyond
+  what is customary shows **Needs review** and adds nothing; the Fatwa Bank
+  item 189 (S15) discusses excessive jewelry, but no Palestinian threshold
+  for it is cited, so the app does not decide it.
+
+**Livestock.** The brief named a Higher Fatwa Council Decision 193/1 and a
+Dar al-Ifta Fatwa 803 for livestock; neither was found in the linked
+documents (Israa 116, p. 56 is the gold and silver ruling above; Fatawa
+vol. 6, pp. 65–69 cover gold, land, homes, rentals and shops) or on
+darifta.ps. Without a verified Palestinian source the app does not apply any
+head-count schedule:
+
+- a herd **held for sale** counts once, as goods for sale at its market
+  value (it is never also counted as livestock);
+- a **grazing** herd shows **Needs review**, adds nothing, and makes the
+  result an estimate with that reason; animals in it are recorded (count and
+  value) so a scholar can review them;
+- fed animals kept for the household and working animals are not counted as
+  a grazing herd, and their hint says to review with a scholar if unsure.
+
+---
+
+## 6c. Past Hawl years (R16)
+
+**Review past years** (in the Hawl card) lists every Hijri Hawl year
+completed on or before the report date since the money last reached Nisab,
+newest first. Zakat stays due for each year that met the conditions, even if
+it was not paid then; ignorance removes the sin, not the obligation, and
+Zakat does not lapse with time (Dar al-Ifta fatwa 889, S06).
+
+Each year is read from the same day-by-day records as the Hawl and the chart
+(`Evaluation#past_years`), so a backdated change recalculates it on the next
+view. Each shows:
+
+- its start and end in both calendars;
+- what was held at its end (each account and counted asset, in its own
+  currency and in JOD at that day's rate);
+- the debts due by then (each from its own date);
+- that day's Nisab (published or estimated from gold, with the gold price per
+  gram) and rates;
+- the calculation (wealth − debts = base; Zakat at 2.5% when the base is at
+  least the Nisab);
+- the payment status.
+
+**Payments** the user confirms are recorded per year (`ZakatPayment`: amount
+in JOD, date, note) and kept apart from what was due: a year shows Paid,
+Partly paid (with what remains), Unpaid or Nothing due.
+
+**Years before the records.** Where the records in Sure don't reach back,
+the user can add an **estimate** for a Hawl year (`ZakatPastYear`): its end
+date, what was held, debts due, the Nisab that day if known, and what
+supports the estimate. This follows Islamweb fatwa 228949 (S23, supplementary
+guidance, not a Palestinian body): when unsure, investigate when Nisab was
+reached and how much was held, and pay what gives a strong presumption of
+discharge. Estimates are always labelled **Estimate**, show their basis, and
+a year without a Nisab figure stays **Open for review**.
+
+---
+
+## 6d. How the Nisab and the Hawl are shown
 
 Three visuals sit under the result. Every figure in them is also written
 out (or in a table), so none is only readable from a chart.
@@ -469,12 +559,12 @@ existing reports `inputs_version = 1`. On their next read,
 
 | Piece | Files |
 |---|---|
-| Report, choices, debts, quotes | `app/models/zakat_assessment.rb`, `zakat_account_choice.rb`, `zakat_debt_item.rb`, `zakat_rate_quote.rb`; migrations `20261204120000`, `20261205090000`, `20261205140000` (purpose), `20261205160000` (drops the user's own Nisab threshold) |
+| Report, choices, debts, quotes | `app/models/zakat_assessment.rb`, `zakat_account_choice.rb`, `zakat_debt_item.rb`, `zakat_rate_quote.rb`; migrations `20261204120000`, `20261205090000`, `20261205140000` (purpose), `20261205160000` (drops the user's own Nisab threshold), `20261205170000` (asset kinds, metals, herds), `20261205180000` (past-year payments and estimates); `zakat_payment.rb`, `zakat_past_year.rb`, `zakat_assessment/new_asset.rb` |
 | Calculation | `app/models/zakat_assessment/policy.rb` (pure), `evaluation.rb` (one snapshot, one path) |
 | Readers | `cash_reader.rb`, `debt_reader.rb`, `rates.rb`, `rate_source.rb`, `nisab.rb`, `hijri.rb`, `date_input.rb`, `legacy_upgrade.rb` |
 | Rates job | `app/jobs/zakat_rates_job.rb`; `app/models/provider/frankfurter.rb` (`dataset:`) |
 | Freshness | `app/models/account/balance_revisions.rb`, `entry.rb`, `balance/materializer.rb`, `account/syncer.rb`, `transaction_import.rb` |
-| UI | `app/controllers/zakat_reports_controller.rb`, `app/controllers/zakat_reports/*` (accounts, assets, debts, debt decisions, rates, Hawl, date, date preview), `app/controllers/concerns/zakat_share_input.rb`, `app/views/zakat_reports/**`, `app/helpers/zakat_reports_helper.rb`, `app/javascript/controllers/zakat_{form,date,preview,share,hawl_chart}_controller.js` |
+| UI | `app/controllers/zakat_reports_controller.rb`, `app/controllers/zakat_reports/*` (accounts, assets, debts, debt decisions, rates, Hawl, date, date preview, past years, payments, past-year estimates), `app/controllers/concerns/zakat_share_input.rb`, `app/views/zakat_reports/**`, `app/helpers/zakat_reports_helper.rb`, `app/javascript/controllers/zakat_{form,date,preview,share,hawl_chart}_controller.js` |
 | Copy (English only) | `config/locales/views/zakat_reports/en.yml`, `config/locales/models/zakat_assessment/en.yml` |
 | Demo data | `app/models/demo/zakat_generator.rb`, `lib/tasks/zakat_demo.rake` |
 
@@ -499,9 +589,18 @@ always carry ISO codes with the currency's own decimals (`8,000.000 JOD`,
   loan is always a review item, never an automatic deduction.
 - **Foreign-currency entries inside an account** stop that account (Sure
   cannot show their booking rate).
-- **Linked or provider accounts**, gold, property, investments, trade stock,
-  crypto, receivables and unpaid salaries are not read; owned non-cash
-  accounts are listed as "not covered by this method".
+- **Linked or provider accounts**, investments, crypto, receivables and
+  unpaid salaries are not read; owned accounts of those kinds are listed as
+  "not covered by this method".
+- **Livestock**: no verified Palestinian source; grazing herds are Needs
+  review only (§6b).
+- **Metals in the Hawl history**: the day-by-day series values a metal at
+  its value in Sure (set when it is added), not at each day's gold price.
+- **Past years** follow one chain of Hawl years, since the money last
+  reached Nisab after being all gone; an earlier chain needs estimates. The
+  debts in a past year are those still listed as due on the report date,
+  each from its own date, so a debt paid off before then is not shown for
+  the year it was due.
 - **English only**: the Zakat pages are always English. JOD is shown across
   Sure with the Latin symbol **JD** (`config/currencies.yml`) instead of the
   Arabic-script symbol; the Zakat screens always use the ISO code.
