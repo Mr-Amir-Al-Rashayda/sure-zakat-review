@@ -51,6 +51,14 @@ class Demo::ZakatHistoryGenerator
     [ Date.new(2025, 8, 8), :card, 1_150, "Hotel", :travel, "Hotel" ],
     [ Date.new(2026, 1, 12), :checking, 2_400, "New furniture", :home, "Furniture store" ]
   ].freeze
+  # The walkthrough's home and car were owned long before November 2025:
+  # their value in JOD each 1 January from 2020, reaching the walkthrough's
+  # own figures on its opening date. Both are for personal use, so no Zakat
+  # figure changes.
+  ASSET_HISTORY = {
+    "Home" => [ 76_000, 77_500, 79_000, 81_000, 82_500, 84_000 ],
+    "Family car" => [ 13_500, 12_700, 11_900, 11_000, 10_200, 9_600 ]
+  }.freeze
 
   attr_reader :family, :user, :partner, :today
 
@@ -63,10 +71,11 @@ class Demo::ZakatHistoryGenerator
     @merchants = {}
   end
 
-  # The accounts it created (or found), so the caller can sync them.
+  # The accounts it created, found or changed, so the caller can sync them.
   def generate!
+    backdated = ActiveRecord::Base.transaction { backdate_home_and_car }
     existing = family.accounts.find_by(name: "Household checking", owner: partner)
-    return household_accounts if existing&.entries&.where(entryable_type: "Transaction")&.exists?
+    return household_accounts + backdated if existing&.entries&.where(entryable_type: "Transaction")&.exists?
 
     ActiveRecord::Base.transaction do
       build_categories
@@ -74,11 +83,38 @@ class Demo::ZakatHistoryGenerator
       months.each { |month| generate_month(month) }
       build_budgets
     end
-    household_accounts
+    household_accounts + backdated
   end
 
   private
     attr_reader :random, :checking, :savings, :card, :portfolio, :car_loan
+
+    # Moves the home's and car's opening value to January 2020 and records a
+    # valuation each January, keeping the walkthrough's value on its own
+    # opening date. Only once: an account already opened by START is left.
+    def backdate_home_and_car
+      ASSET_HISTORY.filter_map do |name, values|
+        account = family.accounts.find_by(name: name, owner: user)
+        next unless account
+
+        opening = Account::OpeningBalanceManager.new(account)
+        next unless opening.opening_date > START
+
+        walkthrough_date = opening.opening_date
+        walkthrough_value = opening.opening_balance
+        result = opening.set_opening_balance(balance: values.first, date: START)
+        raise result.error if result.error
+
+        values.drop(1).each_with_index { |value, index| revalue(account, value, Date.new(START.year + index + 1, 1, 1)) }
+        revalue(account, walkthrough_value, walkthrough_date)
+        account
+      end
+    end
+
+    def revalue(account, value, date)
+      result = Account::ReconciliationManager.new(account.reload).reconcile_balance(balance: value, date: date)
+      raise "Could not value #{account.name} on #{date}" unless result.success?
+    end
 
     def household_accounts
       %w[Household\ checking Household\ savings Household\ Mastercard Investment\ portfolio Car\ loan].filter_map do |name|

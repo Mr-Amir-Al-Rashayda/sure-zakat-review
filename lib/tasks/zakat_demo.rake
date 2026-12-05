@@ -13,6 +13,13 @@ namespace :demo_data do
     base.generate!
     history = Demo::ZakatHistoryGenerator.new(family: base.family, user: base.user, partner: base.partner)
     accounts = history.generate!
+    # The home and car are in JOD from 2020: fetch those years of rates to the
+    # family currency. A full refresh, because Sure remembers the first rate
+    # it saw for the pair (November 2025) and would not ask for earlier ones.
+    if base.family.currency != "JOD"
+      ExchangeRate.import_provider_rates(from: "JOD", to: base.family.currency, start_date: Demo::ZakatHistoryGenerator::START - 1,
+                                         end_date: Date.current, clear_cache: true)
+    end
     accounts.each(&:sync_later)
     RecurringTransaction.identify_patterns_for(base.family)
     count = Entry.where(account_id: accounts.map(&:id)).count

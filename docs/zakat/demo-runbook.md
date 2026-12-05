@@ -17,10 +17,13 @@ the partner's **Household checking**, **Household savings**, **Household
 Mastercard**, **Investment portfolio** and a **Car loan** (2022 to 2026), in
 USD, shared with Demo User with full control and included in their finances.
 Net worth, cash flow, spending, budgets and recurring then have seven years to
-show. The user's Zakat report never reads them (sharing is not ownership),
-so every Zakat figure below stays as it is. Net worth steps up on
-20 November 2025, when the Zakat walkthrough's own dinar accounts, home, land
-and car begin.
+show. It also values the home and car from 1 January 2020 (a valuation each
+January, reaching 85,000 and 9,000 JOD on 20 November 2025), using Sure's
+dinar rates for those years. The user's Zakat report never reads the
+household accounts (sharing is not ownership) and counts neither the home nor
+the car (personal use), so every Zakat figure below stays as it is. Net worth
+still steps up a little on 20 November 2025, when the walkthrough's cash
+accounts and land begin.
 
 Sign in at <http://localhost:3000> as **`zakat@example.com` / `Password1!`**
 (synthetic credentials from `Demo::ZakatGenerator`), then open
@@ -39,9 +42,9 @@ What the generator creates (family "Zakat demo family", timezone Asia/Hebron):
 | Current account (checking) | Demo User | JOD | 3,000 on 20 Nov 2025; +6,000 "Year-end bonus" 10 Dec 2025; −3,000 "Car repair" 10 May 2026 → 6,000 |
 | Family savings (savings) | Demo User | USD | 4,000 since 20 Nov 2025 |
 | Shekel wallet (checking) | Demo User | ILS | 1,000 since 20 Nov 2025 |
-| Home (property) | Demo User | JOD | 85,000 since 20 Nov 2025 |
+| Home (property) | Demo User | JOD | 85,000 since 20 Nov 2025 (with the history command: 76,000 on 1 Jan 2020, revalued each January) |
 | Land plot for sale (property) | Demo User | JOD | 12,000 on 20 Nov 2025, revalued 14,000 on 1 Oct 2026 |
-| Family car (vehicle) | Demo User | JOD | 9,000 since 20 Nov 2025 |
+| Family car (vehicle) | Demo User | JOD | 9,000 since 20 Nov 2025 (with the history command: 13,500 on 1 Jan 2020, lower each January) |
 | Visa card (credit card, statement day 5, due day 25) | Demo User | JOD | 100 "Pharmacy" 20 Oct 2026 → billed 5 Nov, due 25 Nov, unpaid |
 | Partner savings (savings) | Demo Partner, **shared with Demo User, full control** | JOD | 5,000 — never part of Demo User's report |
 

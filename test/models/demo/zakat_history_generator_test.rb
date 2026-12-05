@@ -15,11 +15,10 @@ class Demo::ZakatHistoryGeneratorTest < ActiveSupport::TestCase
   end
 
   test "adds the partner's household accounts to the user's finances, never to their Zakat report" do
-    accounts = generate
+    accounts = generate.select { |account| account.owner == @base.partner }
     user = @base.user
 
     assert_equal [ "Car loan", "Household Mastercard", "Household checking", "Household savings", "Investment portfolio" ], accounts.map(&:name).sort
-    assert accounts.all? { |account| account.owner == @base.partner }
     assert accounts.all? { |account| user.finance_accounts.include?(account) }
     assert_empty ZakatAssessment.eligible_accounts_for(user).where(id: accounts.map(&:id))
   end
@@ -33,6 +32,18 @@ class Demo::ZakatHistoryGeneratorTest < ActiveSupport::TestCase
     assert_includes outflows.distinct.pluck(:kind), "cc_payment"
     assert_equal 0, outflows.where(kind: %w[standard investment_contribution], category_id: nil).count
     assert Entry.where(account_id: checking.id).maximum(:date) <= Date.new(2020, 4, 30)
+  end
+
+  test "the home and car are valued from January 2020 and keep the walkthrough's values from its opening date" do
+    generate
+    home = @base.family.accounts.find_by!(name: "Home", owner: @base.user)
+    car = @base.family.accounts.find_by!(name: "Family car", owner: @base.user)
+
+    assert_equal Demo::ZakatHistoryGenerator::START, Account::OpeningBalanceManager.new(home).opening_date
+    assert_equal BigDecimal("76000"), Account::OpeningBalanceManager.new(home).opening_balance
+    assert_equal BigDecimal("85000"), home.entries.valuations.find_by!(date: Demo::ZakatGenerator::OPENING_DATE).amount
+    assert_equal BigDecimal("9000"), car.entries.valuations.find_by!(date: Demo::ZakatGenerator::OPENING_DATE).amount
+    assert_equal 7, car.entries.valuations.count
   end
 
   test "a second run adds nothing" do
