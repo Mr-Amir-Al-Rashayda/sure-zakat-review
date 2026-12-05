@@ -186,6 +186,19 @@ class ZakatAssessment < ApplicationRecord
     hawl_due_date if hawl_due_date.present? && hawl_start_date == cycle_start
   end
 
+  # A Hawl year's payments (and the user's estimate for it) follow the year
+  # when its completion date is corrected, or the correction is removed.
+  def move_year!(from, to)
+    return if from.nil? || to.nil? || from == to
+
+    transaction do
+      payments.where(hawl_end_on: from).update_all(hawl_end_on: to, updated_at: Time.current)
+      unless past_year_estimates.exists?(hawl_end_on: to)
+        past_year_estimates.where(hawl_end_on: from).update_all(hawl_end_on: to, updated_at: Time.current)
+      end
+    end
+  end
+
   def evaluation(today: local_today)
     ZakatAssessment::Evaluation.new(self, today: today)
   end

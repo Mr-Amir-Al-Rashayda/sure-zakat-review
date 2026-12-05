@@ -1,149 +1,81 @@
 <%# locals: (evaluation:, result:) %>
-<%# The eligible base against the Nisab: how far it is as a share of Nisab,
-    a bar built from its parts (cash, goods for sale, less debts due) with
-    the Nisab marked on the same scale, the figures written out, and how the
-    Nisab itself was set. The comparison is exact (unrounded); against an
-    estimated threshold it says so. %>
+<%# The eligible wealth against the Nisab, led by one plain sentence ("You're
+    X JOD above Nisab."), then two labelled bars on the same scale, each with
+    its amount written beside it, so the comparison reads without colour.
+    The Nisab's basis (gold price and its date, or the published figure)
+    sits in one supporting line. The comparison is exact (unrounded); a
+    figure that isn't known says so instead of drawing a bar. %>
 <% nisab = evaluation.nisab %>
 <% currency = ZakatAssessment::REPORT_CURRENCY %>
 <% base = result.base %>
+<% threshold = nisab.amount %>
 <% comparison = result.comparison %>
-<% gross = result.cash_total %>
-<% cash = evaluation.known_cash_total %>
-<% trade = evaluation.known_trade_total %>
-<% debts = result.debt_total %>
-<% scale = [ gross, nisab.amount ].compact.max %>
-<% scale = scale&.positive? ? scale * BigDecimal("1.1") : nil %>
-<% percent = zakat_nisab_percent(base, nisab.amount) %>
-<% difference = base && nisab.amount ? (base - nisab.amount) : nil %>
+<% scale = [ base, threshold ].compact.max %>
+<% scale = nil unless scale&.positive? %>
+<% difference = base && threshold ? (base - threshold).abs : nil %>
 <%= render DS::Card.new(class: "gap-4", id: "zakat-nisab", data: { testid: "zakat-nisab" }) do %>
   <div class="flex flex-wrap items-start justify-between gap-2">
-    <div class="space-y-1 min-w-0">
-      <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-      <p class="text-xs text-secondary" data-testid="zakat-nisab-source">
-        <% case (nisab.ready? ? nisab.kind : nisab.status) %>
-        <% when :pending %>
-          <%= t(".pending") %>
-        <% when :published %>
-          <%= zakat_external_link(t("zakat_reports.nisab.publishers.#{nisab.publication.key}"), nisab.publication.url) %>
-          · <%= zakat_gregorian(nisab.publication.published_on) %>
-        <% when :gold_estimate %>
-          <%= t(".gold_estimate") %><% if nisab.gold_quote&.quoted_on %> · <%= zakat_gregorian(nisab.gold_quote.quoted_on) %><% end %>
-        <% else %>
-          <%= t(".needs_price") %>
-        <% end %>
-      </p>
-    </div>
-  </div>
-
-  <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-    <% if percent %>
-      <p class="flex items-baseline gap-2 min-w-0" data-testid="zakat-nisab-percent">
-        <span class="text-3xl font-medium text-primary privacy-sensitive"><%= number_with_delimiter(percent.to_s("F").delete_suffix(".0")) %>%</span>
-        <span class="text-sm text-secondary"><%= t(".of_nisab") %></span>
-      </p>
-    <% end %>
+    <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
     <p class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium <%= %i[above at].include?(comparison) ? "bg-green-500/10 text-success" : "bg-surface-inset text-secondary" %>"
        data-testid="zakat-comparison">
-      <% case comparison %>
-      <% when :above, :at %>
-        <%= icon("circle-check", size: "sm", color: "current", class: "shrink-0") %>
-        <span><%= t(".#{comparison}") %></span>
-      <% when :below %>
-        <%= icon("circle-minus", size: "sm", color: "current", class: "shrink-0") %>
-        <span><%= t(".below") %></span>
-      <% else %>
-        <%= icon("circle-dashed", size: "sm", color: "current", class: "shrink-0") %>
-        <span><%= t(".unavailable") %></span>
-      <% end %>
+      <%= icon({ above: "circle-check", at: "circle-check", below: "circle-minus" }.fetch(comparison, "circle-dashed"), size: "sm", color: "current", class: "shrink-0") %>
+      <span><%= t(".#{comparison}") %></span>
     </p>
   </div>
 
-  <figure class="space-y-3">
-    <% if scale && gross && base %>
-      <% kept = [ [ base, BigDecimal("0") ].max, gross ].min %>
-      <div class="relative pt-5" role="img" data-testid="zakat-nisab-bar"
-           aria-label="<%= t(".chart_label", base: zakat_amount_text(base, currency), nisab: zakat_amount_text(nisab.amount, currency)) %>">
-        <div class="relative h-4 rounded-full bg-surface-inset">
-          <div class="absolute inset-y-0 start-0 flex gap-0.5" style="width: <%= zakat_bar_percent(gross, scale) %>%">
-            <% [ [ cash, "bg-blue-500" ], [ trade, "bg-pink-600" ] ].each do |value, color| %>
-              <% next unless value.positive? %>
-              <div class="h-full first:rounded-s-full last:rounded-e-full <%= color %>" style="flex: <%= value.to_f %> 1 0%"></div>
-            <% end %>
-          </div>
-          <% if debts&.positive? %>
-            <div class="absolute inset-y-0 rounded-e-full" data-testid="zakat-nisab-debts"
-                 style="inset-inline-start: <%= zakat_bar_percent(kept, scale) %>%; width: <%= [ zakat_bar_percent(gross, scale) - zakat_bar_percent(kept, scale), 0 ].max.round(2) %>%; background-image: repeating-linear-gradient(135deg, var(--color-container) 0 2px, transparent 2px 5px);"></div>
+  <p class="text-lg font-medium text-primary" data-testid="zakat-nisab-lead">
+    <% case comparison %>
+    <% when :above, :below %>
+      <%= t(".lead.#{comparison}_html", amount: tag.span(zakat_amount_text(difference, currency), class: "tabular-nums whitespace-nowrap privacy-sensitive")) %>
+    <% when :at %>
+      <%= t(".lead.at") %>
+    <% else %>
+      <%= t(base.nil? && threshold ? ".lead.wealth_unknown" : ".lead.nisab_unknown") %>
+    <% end %>
+  </p>
+
+  <figure class="space-y-3" data-testid="zakat-nisab-bars"
+          aria-label="<%= t(".chart_label", base: (base ? zakat_amount_text(base, currency) : t(".not_known")), nisab: (threshold ? zakat_amount_text(threshold, currency) : t(".not_known"))) %>">
+    <% [ [ :wealth, base, "bg-blue-500" ], [ :threshold, threshold, "bg-gray-500 theme-dark:bg-gray-300" ] ].each do |key, amount, color| %>
+      <div class="space-y-1" data-testid="zakat-nisab-bar-<%= key %>">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+          <span class="text-secondary"><%= t(".bars.#{key}") %></span>
+          <% if amount %>
+            <span class="font-medium text-primary tabular-nums <%= "privacy-sensitive" if key == :wealth %>"><%= zakat_amount_text(amount, currency) %></span>
+          <% else %>
+            <span class="font-medium text-warning"><%= t(".not_known") %></span>
           <% end %>
         </div>
-        <% if nisab.amount %>
-          <% at = zakat_bar_percent(nisab.amount, scale) %>
-          <div class="absolute -bottom-1 top-4 w-0.5 -translate-x-1/2 rounded-full bg-inverse" style="left: <%= at %>%"></div>
-          <span class="absolute top-0 text-xs font-medium text-primary whitespace-nowrap <%= if at > 80 then "-translate-x-full" elsif at >= 20 then "-translate-x-1/2" end %>"
-                style="left: <%= at %>%"><%= t(".parts.nisab") %></span>
-        <% end %>
+        <div class="relative h-3 rounded-full bg-surface-inset" aria-hidden="true">
+          <% if amount && scale %>
+            <div class="h-3 rounded-full <%= color %>" style="width: <%= [ zakat_bar_percent(amount, scale), amount.positive? ? 1 : 0 ].max %>%"></div>
+          <% end %>
+          <% if key == :wealth && threshold && scale %>
+            <%# Where the Nisab falls on the wealth bar, so the gap reads at a glance. %>
+            <div class="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-inverse" style="left: <%= zakat_bar_percent(threshold, scale) %>%"></div>
+          <% end %>
+        </div>
       </div>
-
-      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary" data-testid="zakat-nisab-legend">
-        <% if cash.positive? %>
-          <li class="flex items-center gap-1.5">
-            <span class="size-2.5 shrink-0 rounded-sm bg-blue-500"></span><%= t(".parts.cash") %>
-            <span class="text-primary privacy-sensitive"><%= zakat_amount_text(cash, currency) %></span>
-          </li>
-        <% end %>
-        <% if trade.positive? %>
-          <li class="flex items-center gap-1.5">
-            <span class="size-2.5 shrink-0 rounded-sm bg-pink-600"></span><%= t(".parts.trade") %>
-            <span class="text-primary privacy-sensitive"><%= zakat_amount_text(trade, currency) %></span>
-          </li>
-        <% end %>
-        <% if debts&.positive? %>
-          <li class="flex items-center gap-1.5">
-            <span class="size-2.5 shrink-0 rounded-sm bg-gray-400" style="background-image: repeating-linear-gradient(135deg, var(--color-container) 0 1.5px, transparent 1.5px 3.5px);"></span><%= t(".parts.debts") %>
-            <span class="text-primary privacy-sensitive"><%= zakat_amount_text(-debts, currency) %></span>
-          </li>
-        <% end %>
-        <% if nisab.amount %>
-          <li class="flex items-center gap-1.5">
-            <span class="h-3 w-0.5 shrink-0 rounded-full bg-inverse"></span><%= t(".parts.nisab") %>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <div class="h-4 rounded-full bg-surface-inset" aria-hidden="true"></div>
     <% end %>
 
-    <figcaption class="space-y-3">
-      <% if nisab.estimated? && comparison != :unavailable %>
-        <p class="text-xs text-secondary"><%= t(".estimated_qualifier") %></p>
-      <% end %>
-      <dl class="rounded-lg bg-surface-inset text-sm">
-        <div class="flex items-center justify-between gap-3 px-3 py-2">
-          <dt class="text-secondary"><%= t(".eligible_cash") %></dt>
-          <dd class="font-medium text-primary privacy-sensitive"><%= zakat_amount(base, currency) %></dd>
-        </div>
-        <div class="flex items-center justify-between gap-3 px-3 py-2">
-          <dt class="text-secondary"><%= t(".threshold") %></dt>
-          <dd class="font-medium text-primary" data-testid="zakat-nisab-amount"><%= nisab.amount ? zakat_amount(nisab.amount, currency) : t(nisab.status == :pending ? ".pending" : ".needs_price") %></dd>
-        </div>
-        <% if difference %>
-          <div class="flex items-center justify-between gap-3 px-3 py-2" data-testid="zakat-nisab-difference">
-            <dt class="text-secondary"><%= t(difference.negative? ? ".below_by" : ".above_by") %></dt>
-            <dd class="font-medium text-primary privacy-sensitive"><%= zakat_amount(difference.abs, currency) %></dd>
-          </div>
-        <% end %>
-      </dl>
-      <% if nisab.ready? %>
-        <div class="space-y-0.5 text-xs text-secondary" data-testid="zakat-nisab-formula">
-          <p class="font-medium text-primary"><%= t(".formula.heading") %></p>
-          <p>
-            <% if nisab.gold_price_per_gram && nisab.kind == :gold_estimate %>
-              <%= t(".formula.gold", price: zakat_amount_text(nisab.gold_price_per_gram, currency), amount: zakat_amount_text(nisab.amount, currency)) %>
-            <% else %>
-              <%= t(".formula.published") %>
-            <% end %>
-          </p>
-        </div>
+    <figcaption class="space-y-1 text-xs text-secondary" data-testid="zakat-nisab-source">
+      <% case (nisab.ready? ? nisab.kind : nisab.status) %>
+      <% when :pending %>
+        <p><%= t(".pending") %></p>
+      <% when :published %>
+        <p>
+          <%= t(".basis.published") %>
+          <%= zakat_external_link(t("zakat_reports.nisab.publishers.#{nisab.publication.key}"), nisab.publication.url) %>,
+          <%= zakat_gregorian(nisab.publication.published_on) %>
+        </p>
+      <% when :gold_estimate %>
+        <p data-testid="zakat-nisab-formula">
+          <%= t(".basis.gold", price: (nisab.gold_price_per_gram ? zakat_amount_text(nisab.gold_price_per_gram, currency) : t(".not_known")),
+                               date: (nisab.gold_quote&.quoted_on ? zakat_gregorian(nisab.gold_quote.quoted_on) : t(".not_known"))) %>
+        </p>
+        <p><%= t(".basis.estimated") %></p>
+      <% else %>
+        <p><%= t(".needs_price") %></p>
       <% end %>
     </figcaption>
   </figure>

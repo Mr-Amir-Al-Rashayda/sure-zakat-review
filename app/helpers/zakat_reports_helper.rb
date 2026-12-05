@@ -119,7 +119,7 @@ module ZakatReportsHelper
     case reason.key
     when :ownership_unanswered, :ownership_not_for_date, :share_unanswered
       [ t("zakat_reports.fixes.set_share"), zakat_details_path(subject), drawer ]
-    when :details_unanswered, :interest_amount_missing, :interest_exceeds_share, :metal_details_missing, :metal_price_missing
+    when :details_unanswered, :interest_amount_missing, :interest_exceeds_share, :metal_details_missing, :metal_price_missing, :metal_price_after_date
       [ t("zakat_reports.fixes.answer"), zakat_details_path(subject), drawer ]
     when :purpose_unanswered, :purpose_not_for_date
       [ t("zakat_reports.fixes.set_purpose"), zakat_details_path(subject), drawer ]

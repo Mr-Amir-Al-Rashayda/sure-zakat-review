@@ -52,11 +52,13 @@ en:
       hawl_past_due: Your Hawl completed on %{due_date}; this figure is for a later date.
       view_due_date: View that date
       metal_price_entered: A metal is valued at a price per gram you entered.
+      interest_history_unknown: Bank interest is taken out of your cash on every day of the Hawl, because Sure only knows today's amount, not when it was received. If it arrived later, your Hawl may have started earlier; review the interest in the account's details.
       asset_hawl_unconfirmed: Something held for sale became stock after this Hawl year began, so its Hawl isn't confirmed.
     reasons:
       fallback: Something needs your review.
       metal_details_missing: Add the weight and purity of %{name}.
       metal_price_missing: Add a dated price per gram for %{name}.
+      metal_price_after_date: The price per gram for %{name} is dated after %{date}. Add a price that was valid on that date.
       no_accounts: No accounts are included in this report.
       selection_needs_review: An account in this report can no longer be used. Review the accounts.
       new_accounts: You have accounts that aren't in this report or left out yet.
@@ -106,6 +108,7 @@ en:
       fallback: Needs review
       metal_details_missing: Weight or purity missing
       metal_price_missing: Price per gram missing
+      metal_price_after_date: Price dated after this date
       ownership_unanswered: Share not set
       ownership_not_for_date: Share not set for this date
       details_unanswered: Interest question
@@ -255,32 +258,29 @@ en:
         dar_al_ifta_1447: Palestinian Dar al-Ifta
     nisab_comparison:
       heading: Nisab
-      gold_estimate: Estimated from 85 g of 24k gold
-      needs_price: Nisab needs a dated price
+      needs_price: The Nisab needs a dated gold price for this date.
       pending: Getting the gold price…
       above: Above Nisab
       at: At Nisab
       below: Below Nisab
       unavailable: Comparison unavailable
-      estimated_qualifier: Compared with an estimated Nisab.
-      eligible_cash: Your Zakatable wealth
-      threshold: Nisab
-      of_nisab: of Nisab
-      above_by: Above Nisab by
-      below_by: Short of Nisab by
-      chart_label: 'Your Zakatable wealth of %{base} against a Nisab of %{nisab}.'
-      parts:
-        cash: Cash
-        trade: Goods for sale
-        debts: Debts due (deducted)
-        nisab: Nisab
-      formula:
-        heading: How the Nisab is set
-        gold: 85 g × %{price} per gram of 24k gold = %{amount}
-        published: The published figure for this date
+      not_known: Not known yet
+      lead:
+        above_html: You're %{amount} above Nisab.
+        below_html: You're %{amount} short of Nisab.
+        at: Your eligible wealth is exactly at the Nisab, which meets it.
+        wealth_unknown: Your eligible wealth isn't known yet, so it can't be compared with the Nisab.
+        nisab_unknown: The Nisab for this date isn't known yet, so there is nothing to compare with.
+      bars:
+        wealth: Your eligible wealth
+        threshold: Nisab threshold
+      chart_label: Your eligible wealth of %{base} against a Nisab threshold of %{nisab}, on the same scale.
+      basis:
+        gold: Nisab = 85 g of 24k gold × %{price} per gram, the gold price of %{date}.
+        estimated: An estimate from the gold price, not an official published figure.
+        published: Published by
     hawl_timeline:
       heading: Hawl
-      past_years: Review past years
       start: Start
       assessment: Report date
       completes: Completes
@@ -322,6 +322,10 @@ en:
         records_unknown: Sure has no dated records for this report yet.
         estimates_intro: For an earlier year, work out as best you can when your money reached Nisab and how much you held, and enter that estimate (Islamweb, fatwa 228949). Estimates are labelled, and a year without a Nisab figure stays open for review.
         add_estimate: Add an earlier year (estimate)
+        unmatched:
+          heading: Payments for a year not listed now
+          hint: Their Hawl year doesn't end on or before the report date any more (its date was corrected, or your records changed). They are kept, not lost.
+          year: For the year to %{date}
         switcher:
           label: Hawl years
           heading:
@@ -386,6 +390,7 @@ en:
         debt_review: A debt due on the year's last day needs your review on the Zakat page.
         nisab_missing: There is no Nisab for the year's last day (no published figure and no gold price).
         gold_nisab: The Nisab for that day is estimated from the price of gold.
+        interest_history_unknown: Bank interest is taken out of every day, because Sure doesn't know when it was received; the year may have started earlier.
         asset_review: A grazing herd or jewelry beyond what is customary was held this year; its ruling needs review.
         silver_own_nisab: Your silver reached its own Nisab of 595 g pure while the total was below the gold-based Nisab; which Nisab applies needs review.
       chart:
@@ -415,6 +420,8 @@ en:
         removed: Estimate removed.
     hawl_chart:
       heading: Your wealth against Nisab, day by day
+      past_years: Review past years
+      empty: The day-by-day chart appears once Sure can read your Hawl from your records. You can still review past years, record payments, or add an estimate for a year before your records.
       subheading: Your share of cash and goods held for sale in JOD, less debts due from their date, from the dated balances in Sure, with each day's Nisab.
       aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
       legend:
@@ -509,6 +516,7 @@ en:
       not_counted: Not counted
       needs_review: Needs review
       not_deducted: Not deducted
+      not_held: Not held on this date. It is in Sure from %{date}, so it is left out.
       share:
         all: All of this is yours.
         none: None of this is yours.
@@ -754,7 +762,7 @@ en:
         property:
           personal: Where you live, land for your own home, a family car. Not counted, whatever its value (Fatawa vol. 6, pp. 66-67).
           rental: The property itself isn't counted; rent you receive is counted with your cash once it completes a Hawl (Fatawa vol. 6, p. 67).
-          operating: Business premises, production machines, a work vehicle. Not counted; the stock a business sells is (Fatawa vol. 6, p. 67).
+          operating: A shop, office, workshop or other property you use to run your business, a work vehicle or machine. Not counted; the stock a business sells is (Fatawa vol. 6, p. 67).
           trade: Counted at your share of its market value on the report date (Fatawa vol. 6, pp. 66-67).
           saving: Land or other property kept to save or invest. Counted like goods for sale, at your share of its value (Fatawa vol. 6, p. 66).
         metal:
@@ -762,12 +770,13 @@ en:
           saving: Gold or silver kept for later or for a child. Added to your money and counted (Fatawa vol. 6, p. 65).
           trade: Bullion or jewelry held to sell. Counted at its value (Fatawa vol. 6, p. 65).
         livestock:
-          grazing: Animals that graze most of the year. No Palestinian ruling on livestock is cited here yet, so this shows Needs review and adds nothing.
+          grazing: Animals that graze most of the year. This release doesn't apply the head-count schedules for grazing herds yet, so this needs review and adds nothing.
           personal: Animals you feed, kept for the household. Not counted as a grazing herd; review with a scholar if unsure.
           operating: Animals used for work. Not counted as a grazing herd; review with a scholar if unsure.
           trade: Animals bought to sell. Counted once, as goods for sale at their market value (Fatawa vol. 6, p. 67).
       valued: 'Valued %{date}:'
       not_counted: Not counted
+      not_held: Not held on this date
       needs_review: Needs review
       metal_summary: "%{grams} g, %{pure} g pure"
       head_count:

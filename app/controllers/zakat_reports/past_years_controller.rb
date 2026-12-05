@@ -30,6 +30,9 @@ class ZakatReports::PastYearsController < ApplicationController
     @selected = @entries.find { |entry| entry.end_on == chosen } || @entries.first
 
     @payments = @assessment.payments.order(:paid_on).group_by(&:hawl_end_on)
+    # Payments for a year the list doesn't show now (its date was corrected
+    # past the report date, or the records changed) are still listed.
+    @unmatched_payments = @payments.except(*@entries.map(&:end_on)).values.flatten
     @first_record = @evaluation.hawl_series.first&.date
     estimate_for = Date.iso8601(params[:estimate_for].to_s) rescue nil
     @estimate = ZakatPastYear.new(zakat_assessment: @assessment, hawl_end_on: estimate_for)

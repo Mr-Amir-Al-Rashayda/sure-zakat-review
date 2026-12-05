@@ -79,9 +79,14 @@ class ZakatReportTest < ApplicationSystemTestCase
     end
     within "[data-testid=zakat-nisab]" do
       assert_text "Above Nisab"
-      assert_text "Estimated from 85 g of 24k gold"
-      assert_text "116.2%" # 8,134.4 of a 7,000 Nisab
+      assert_text "You're 1,134.400 JOD above Nisab." # 8,134.4 against 7,000
+      assert_selector "[data-testid=zakat-nisab-bar-wealth]", text: /Your eligible wealth\s+8,134\.400 JOD/
+      assert_selector "[data-testid=zakat-nisab-bar-threshold]", text: /Nisab threshold\s+7,000\.000 JOD/
+      assert_text "Nisab = 85 g of 24k gold"
     end
+    # Review past years: once, beside the day-by-day chart.
+    assert_selector "[data-testid=zakat-past-years-link]", count: 1
+    within("[data-testid=zakat-hawl-chart]") { assert_link "Review past years", href: zakat_report_past_years_path }
     assert_no_text "PS-CASH-V1"
 
     # The day-by-day chart draws, and the keyboard moves its readout.
@@ -98,6 +103,10 @@ class ZakatReportTest < ApplicationSystemTestCase
     assert_text "Estimated Zakat"
     overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert_operator overflow, :<=, 0, "the report must not scroll sideways on a phone"
+    within("[data-testid=zakat-nisab]") do
+      assert_text "You're 1,134.400 JOD above Nisab."
+      assert_selector "[data-testid=zakat-nisab-bar-wealth]", text: "Your eligible wealth"
+    end
   end
 
   test "Add cash held elsewhere saves through Sure's Add account flow and comes back to the report" do

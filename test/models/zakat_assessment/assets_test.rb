@@ -93,6 +93,44 @@ class ZakatAssessment::AssetsTest < ActiveSupport::TestCase
     assert_equal BigDecimal("15000"), evaluation.result.cash_total
   end
 
+  test "gold or silver is left out before it was held, and a price entered for a later date is never used" do
+    held_from = AS_OF - 30
+    gold = add("gold", purpose: "saving", valued_on: held_from, metal_grams: 100, metal_purity: "1", metal_price_per_gram: "90", metal_price_on: AS_OF)
+    silver = add("silver", purpose: "saving", valued_on: held_from, metal_grams: 100, metal_purity: "0.999", metal_price_per_gram: "0.6", metal_price_on: AS_OF)
+    evaluation = evaluate(@report)
+    assert_equal BigDecimal("9000"), line_for(evaluation, gold).contribution_jod # 100 g at the 90 JOD entered for the report date
+
+    # Ten days earlier the entered price (dated later) is not used: gold takes
+    # that day's published price, silver has none and needs a price.
+    seed_gold_for_nisab(7_000, on: AS_OF - 10, series: false)
+    @report.update!(as_of_date: AS_OF - 10)
+    earlier = evaluate(@report)
+    assert_in_delta (100 * GOLD_PER_GRAM).to_f, line_for(earlier, gold).contribution_jod.to_f, 0.001
+    assert_equal :metal_price_after_date, line_for(earlier, silver).reason
+    assert_includes earlier.reasons.map { |reason| [ reason.key, reason.subject ] }, [ :metal_price_after_date, silver ]
+    # The chart's series values it the same way on that day, and not before it was held.
+    gold_only = ZakatAssessment::Evaluation.instance_method(:metal_value_on).bind(earlier)
+    gold_prices = earlier.send(:rates).daily(ZakatAssessment::Rates::GOLD, from: held_from - 1, to: AS_OF - 10)
+    assert_in_delta (100 * GOLD_PER_GRAM).to_f, gold_only.call(@report.choice_for(gold), AS_OF - 10, gold_prices).to_f, 0.001
+
+    @report.update!(as_of_date: held_from - 1)
+    seed_gold_for_nisab(7_000, on: held_from - 1, series: false)
+    before = evaluate(@report)
+    assert_equal [ false, BigDecimal("0") ], [ line_for(before, gold).held, line_for(before, gold).contribution_jod ]
+    refute_includes before.reasons.map(&:key), :metal_price_after_date
+  end
+
+  test "property used for work (a shop, office or workshop) is not counted; property held for sale is" do
+    shop = add("home", purpose: "operating", value: 50_000, currency: "JOD")
+    plot = add("land", purpose: "trade", value: 10_000, currency: "JOD")
+    evaluation = evaluate(@report)
+
+    assert line_for(evaluation, shop).excluded?
+    assert_equal BigDecimal("0"), line_for(evaluation, shop).contribution_jod
+    assert_equal BigDecimal("10000"), line_for(evaluation, plot).contribution_jod
+    assert_equal BigDecimal("19000"), evaluation.result.cash_total
+  end
+
   test "each kind takes only its own purposes and the facts it needs" do
     build = ->(attributes) do
       ZakatAssessment::NewAsset.new({ name: "Asset", valued_on: AS_OF }.merge(attributes)).tap do |asset|

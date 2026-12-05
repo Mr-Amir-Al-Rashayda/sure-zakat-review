@@ -1,0 +1,4 @@
+<%# The way into Review past years, beside the day-by-day chart (or its empty
+    state), where the user is already looking at their history. %>
+<%= render DS::Link.new(text: t("zakat_reports.hawl_chart.past_years"), href: zakat_report_past_years_path, variant: "secondary", size: :sm,
+                        icon: "history", data: { testid: "zakat-past-years-link" }) %>

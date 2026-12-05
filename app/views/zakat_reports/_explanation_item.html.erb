@@ -41,18 +41,24 @@
   <% elsif line.purpose.present? %>
     <% notes << t(".purposes.#{line.purpose}") %>
   <% end %>
-  <% if line.counted? %>
+  <% if line.counted? && !line.held %>
+    <% held_from = account.entries.where(entryable_type: "Valuation").minimum(:date) %>
+    <% notes << t(".not_held", date: held_from ? zakat_gregorian(held_from) : t(".unknown")) %>
+  <% elsif line.counted? %>
     <% notes << share_note.(line.share) %>
     <% if choice.metal? %>
       <% price = line.owned.positive? ? line.contribution_jod / line.owned : nil %>
-      <% source = choice.metal_price_per_gram ? t(".metal_price_entered", date: zakat_gregorian(choice.metal_price_on)) : t(".metal_price_gold", date: zakat_gregorian(line.quote.quoted_on || line.quote.requested_on)) %>
+      <% source = if line.quote then t(".metal_price_gold", date: zakat_gregorian(line.quote.quoted_on || line.quote.requested_on))
+                  else t(".metal_price_entered", date: (choice.metal_price_on ? zakat_gregorian(choice.metal_price_on) : t(".unknown")))
+                  end %>
       <% notes << t(".metal", grams: number_with_precision(line.owned, precision: 3, strip_insignificant_zeros: true), price: (price ? zakat_amount_text(price, currency) : t(".unknown")), source: source) %>
     <% elsif line.reading.respond_to?(:balance) && line.reading.balance %>
       <% notes << t(".valuation", amount: zakat_amount_text(line.reading.balance, native), date: zakat_gregorian(line.reading.balance_date)) %>
     <% end %>
     <% notes << rate_note.(line.quote) unless choice.metal? %>
   <% end %>
-  <% value = if line.counted? then zakat_amount(line.contribution_jod, currency)
+  <% value = if line.counted? && !line.held then tag.span(t(".not_counted"), class: "text-secondary")
+             elsif line.counted? then zakat_amount(line.contribution_jod, currency)
              elsif line.excluded? then tag.span(t(line.needs_review? ? ".needs_review" : ".not_counted"), class: line.needs_review? ? "text-warning" : "text-secondary")
              end %>
   <% if !line.ok? && !%i[rate_pending balance_not_current].include?(line.reason) %>

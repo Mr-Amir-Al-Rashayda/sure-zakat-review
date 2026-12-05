@@ -17,7 +17,7 @@
   <% if year.reasons.any? %>
     <ul class="space-y-1 text-xs" data-testid="zakat-past-year-reasons">
       <% year.reasons.each do |reason| %>
-        <% quiet = %i[gold_nisab opening_unknown].include?(reason) %>
+        <% quiet = %i[gold_nisab opening_unknown interest_history_unknown].include?(reason) %>
         <li class="flex items-start gap-2 <%= quiet ? "text-secondary" : "text-warning" %>">
           <%= icon(quiet ? "info" : "circle-alert", size: "sm", color: "current", class: "mt-0.5 shrink-0") %>
           <span><%= t("zakat_reports.past_years.reasons.#{reason}") %></span>

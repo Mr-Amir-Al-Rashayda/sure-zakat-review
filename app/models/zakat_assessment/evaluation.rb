@@ -30,7 +30,10 @@ class ZakatAssessment::Evaluation
   end
 
   # counted: held for sale and read; excluded: personal, rental or operating.
-  AssetLine = Data.define(:choice, :account, :reading, :purpose, :share, :owned, :quote, :contribution_jod, :reason) do
+  # held is false for gold or silver the records show was not yet held on the
+  # report date (it is left out, not counted as zero wealth or reviewed).
+  AssetLine = Data.define(:choice, :account, :reading, :purpose, :share, :owned, :quote, :contribution_jod, :reason, :held) do
+    def initialize(held: true, **attributes) = super
     def ok? = reason.nil?
     def counted? = ok? && ZakatAccountChoice::COUNTED_PURPOSES.include?(purpose)
     def excluded? = ok? && purpose.present? && !ZakatAccountChoice::COUNTED_PURPOSES.include?(purpose)
@@ -102,7 +105,9 @@ class ZakatAssessment::Evaluation
       years = []
       year_start = start
       (1..10).each do |count|
-        end_on = assessment.hijri_anniversary(start, count)
+        # A completion date the user corrected for this year (local moon
+        # sighting) is the year's end here too, as in the report and chart.
+        end_on = assessment.corrected_hawl_due_date(year_start) || assessment.hijri_anniversary(start, count)
         break if end_on.nil? || end_on > as_of || (zero_on && end_on >= zero_on)
 
         years << past_year(year_start, end_on, opening_unknown: count == 1 && opening_unknown?(start))
@@ -330,8 +335,22 @@ class ZakatAssessment::Evaluation
       return line.(reason: :share_unanswered, purpose: choice.purpose) if share.nil?
       return line.(reason: :metal_details_missing, purpose: choice.purpose) if choice.pure_grams.nil?
 
+      # Held from its first valuation in Sure: a report dated before that
+      # leaves it out.
+      held_from = account.entries.where(entryable_type: "Valuation").minimum(:date)
+      if held_from.nil? || held_from > as_of
+        return AssetLine.new(choice: choice, account: account, reading: nil, purpose: choice.purpose, share: share, owned: BigDecimal("0"),
+                             quote: nil, contribution_jod: BigDecimal("0"), reason: nil, held: false)
+      end
+
+      # A price the user entered counts only from its own date: a November
+      # price is never used for an October report. Gold then takes the day's
+      # published price; silver has none and needs a price for this date.
       quote = nil
-      price = choice.metal_price_per_gram
+      price = manual_metal_price(choice, as_of)
+      if price.nil? && choice.metal_price_per_gram && !choice.kind_gold?
+        return line.(reason: :metal_price_after_date, purpose: choice.purpose, share: share)
+      end
       if price.nil? && choice.kind_gold?
         quote = rates.quote(ZakatAssessment::Rates::GOLD, on: as_of)
         reason = rate_reason(quote)
@@ -483,8 +502,21 @@ class ZakatAssessment::Evaluation
         rate = account.currency == ZakatAssessment::Rates::TARGET ? BigDecimal("1") : fx.dig(account.currency, day)
         break nil if rate.nil?
 
-        value * share * rate
+        eligible_native(choice, value * share) * rate
       end
+    end
+
+    # Cash that is the owner's on a past day: their share less the bank
+    # interest in the account (S21). Sure only knows the interest amount as
+    # of today, not when it arrived, so it is taken out of every day; the
+    # Hawl start this gives is flagged for review (interest_history_unknown).
+    def eligible_native(choice, owned)
+      interest = interest_in(choice)
+      interest.positive? ? [ owned - interest, BigDecimal("0") ].max : owned
+    end
+
+    def interest_in(choice)
+      choice.purpose.blank? && choice.interest_present? && choice.interest_amount ? choice.interest_amount.to_d : BigDecimal("0")
     end
 
     def past_year(start, end_on, opening_unknown: false)
@@ -507,10 +539,12 @@ class ZakatAssessment::Evaluation
           Holding.new(account: account, native: nil, jod: jod && jod * share, grams: choice.pure_grams && choice.pure_grams * share)
         else
           rate = rate_on(account.currency, end_on)
-          Holding.new(account: account, native: value * share, jod: rate && value * share * rate, grams: nil)
+          native = eligible_native(choice, value * share)
+          Holding.new(account: account, native: native, jod: rate && native * rate, grams: nil)
         end
       end
       reasons << :rate_missing if holdings.any? { |holding| holding.jod.nil? }
+      reasons << :interest_history_unknown if inputs[:contributors].any? { |_account, choice| interest_in(choice).positive? }
       choices = inputs[:contributors].to_h
       silver_grams = holdings.sum(BigDecimal("0")) { |holding| holding.grams && choices[holding.account].kind_silver? ? holding.grams : 0 }
       reasons << :asset_review if asset_lines.any? { |line| line.needs_review? && line.account.start_date < end_on }
@@ -536,7 +570,7 @@ class ZakatAssessment::Evaluation
 
       status = if base.nil? || (reasons & PAST_YEAR_BLOCKING).any? then :needs_review
       elsif base < nisab then :below_nisab
-      elsif (reasons & %i[gold_nisab opening_unknown]).any? then :estimated
+      elsif (reasons & %i[gold_nisab opening_unknown interest_history_unknown]).any? then :estimated
       else :due
       end
       due = case status
@@ -565,9 +599,17 @@ class ZakatAssessment::Evaluation
     def metal_value_on(choice, day, gold)
       return nil if choice.pure_grams.nil?
 
-      price = choice.metal_price_per_gram
+      price = manual_metal_price(choice, day)
       price ||= gold[day] / ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE if choice.kind_gold? && gold[day]
       price && choice.pure_grams * price
+    end
+
+    # The price per gram the user entered, if it is valid on `day`: dated on
+    # or before it (an undated price from before dated prices were asked for
+    # stands for every day).
+    def manual_metal_price(choice, day)
+      price = choice.metal_price_per_gram
+      price if price && (choice.metal_price_on.nil? || choice.metal_price_on <= day)
     end
 
     def nisab_on(day, gold)
@@ -629,7 +671,8 @@ class ZakatAssessment::Evaluation
       if hawl_info && asset_lines.any? { |line| line.counted? && line.choice.ownership_effective_on && line.choice.ownership_effective_on > hawl_info.cycle_start }
         list << :asset_hawl_unconfirmed
       end
-      list << :metal_price_entered if asset_lines.any? { |line| line.counted? && line.choice.metal? && line.choice.metal_price_per_gram }
+      list << :metal_price_entered if asset_lines.any? { |line| line.counted? && line.held && line.choice.metal? && manual_metal_price(line.choice, as_of) }
+      list << :interest_history_unknown if hawl_info && account_lines.any? { |line| line.ok? && interest_in(line.choice).positive? }
       list
     end
 

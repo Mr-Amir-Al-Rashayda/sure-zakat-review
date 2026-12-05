@@ -9,9 +9,12 @@
 <% currency = ZakatAssessment::REPORT_CURRENCY %>
 <% with_debts = chart.rows.any? { |point| point.debts.positive? } %>
 <%= render DS::Card.new(class: "gap-4", id: "zakat-hawl-chart", data: { testid: "zakat-hawl-chart" }) do %>
-  <div class="space-y-1">
-    <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-    <p class="text-xs text-secondary"><%= t(".subheading") %></p>
+  <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+    <div class="min-w-0 space-y-1">
+      <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
+      <p class="text-xs text-secondary"><%= t(".subheading") %></p>
+    </div>
+    <%= render "zakat_reports/past_years_link" %>
   </div>
 
   <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary" data-testid="zakat-hawl-chart-legend">

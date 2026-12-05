@@ -18,17 +18,22 @@ class ZakatReports::HawlsController < ApplicationController
     shown = values[:hawl_due_date_shown].to_s
     @assessment.errors.add(:hawl_due_date, :invalid) if due == :invalid
 
+    moved_to = nil
     if values[:use_calculated_due_date] == "1"
       @assessment.hawl_start_date = nil
       @assessment.hawl_due_date = nil
+      moved_to = info&.calculated_due
     elsif due.is_a?(Date) && due.iso8601 != shown && info
       # Kept with the Hawl year it corrects; a different year in the records
       # uses its own calculated date again.
       @assessment.hawl_start_date = info.cycle_start
       @assessment.hawl_due_date = due
+      moved_to = due
     end
 
     if @assessment.errors.none? && @assessment.save
+      # Payments already recorded for this year stay with it under its new date.
+      @assessment.move_year!(info&.due, moved_to)
       back_to_report(anchor: "zakat-hawl", notice: t(".saved"))
     else
       render :edit, status: :unprocessable_entity

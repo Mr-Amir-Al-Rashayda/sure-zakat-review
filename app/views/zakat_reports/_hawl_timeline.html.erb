@@ -10,11 +10,7 @@
 <% start = hawl.start_date %>
 <% due = hawl.due_date %>
 <%= render DS::Card.new(class: "gap-4", id: "zakat-hawl", data: { testid: "zakat-hawl" }) do %>
-  <div class="flex flex-wrap items-start justify-between gap-2">
-    <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-    <%= render DS::Link.new(text: t(".past_years"), href: zakat_report_past_years_path, variant: "secondary", size: :sm, icon: "history",
-                            data: { testid: "zakat-past-years-link" }) %>
-  </div>
+  <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
 
   <% if start && due %>
     <% days = [ (due - start).to_i, 1 ].max %>

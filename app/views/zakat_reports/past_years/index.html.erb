@@ -80,6 +80,21 @@
     <% end %>
   <% end %>
 
+  <% if @unmatched_payments.any? %>
+    <%= render DS::Card.new(class: "gap-2", data: { testid: "zakat-unmatched-payments" }) do %>
+      <h2 class="text-sm font-medium text-primary"><%= t(".unmatched.heading") %></h2>
+      <p class="text-xs text-secondary"><%= t(".unmatched.hint") %></p>
+      <ul class="space-y-1 text-sm">
+        <% @unmatched_payments.each do |payment| %>
+          <li class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-primary"><%= t(".unmatched.year", date: zakat_gregorian(payment.hawl_end_on)) %> · <%= zakat_gregorian(payment.paid_on) %></span>
+            <span class="privacy-sensitive"><%= zakat_amount(payment.amount, currency) %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+
   <details id="estimates" class="group scroll-mt-20 rounded-xl bg-container p-4 shadow-border-xs" <%= "open" if @estimate.hawl_end_on %> data-testid="zakat-add-estimate">
     <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-primary">
       <%= icon("plus", size: "sm", color: "current", class: "transition-transform group-open:rotate-45") %>

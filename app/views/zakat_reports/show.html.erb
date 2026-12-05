@@ -30,7 +30,19 @@
       <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>
     </div>
     <% chart = zakat_hawl_chart(evaluation) %>
-    <%= render "zakat_reports/hawl_chart", chart: chart if chart %>
+    <% if chart %>
+      <%= render "zakat_reports/hawl_chart", chart: chart %>
+    <% else %>
+      <%= render DS::Card.new(class: "gap-3", id: "zakat-hawl-chart", data: { testid: "zakat-hawl-chart-empty" }) do %>
+        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div class="min-w-0 space-y-1">
+            <h2 class="text-base font-medium text-primary"><%= t("zakat_reports.hawl_chart.heading") %></h2>
+            <p class="text-sm text-secondary"><%= t("zakat_reports.hawl_chart.empty") %></p>
+          </div>
+          <%= render "zakat_reports/past_years_link" %>
+        </div>
+      <% end %>
+    <% end %>
     <%= render "zakat_reports/accounts", evaluation: evaluation %>
     <%= render "zakat_reports/assets", evaluation: evaluation %>
     <%= render "zakat_reports/debts", evaluation: evaluation %>

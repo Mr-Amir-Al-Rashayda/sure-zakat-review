@@ -58,6 +58,8 @@
                 <span class="text-sm text-warning" data-testid="zakat-asset-contribution"><%= t(".needs_review") %></span>
               <% elsif line.excluded? %>
                 <span class="text-sm text-secondary" data-testid="zakat-asset-contribution"><%= t(".not_counted") %></span>
+              <% elsif line.counted? && !line.held %>
+                <span class="text-sm text-secondary" data-testid="zakat-asset-contribution"><%= t(".not_held") %></span>
               <% elsif line.counted? %>
                 <% if review %><span class="text-sm text-warning" data-testid="zakat-asset-review"><%= t(".needs_review") %></span><% end %>
                 <span class="text-sm font-medium text-primary privacy-sensitive" data-testid="zakat-asset-contribution"><%= zakat_amount(line.contribution_jod, ZakatAssessment::REPORT_CURRENCY) %></span>

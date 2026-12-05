@@ -84,7 +84,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     refute_match(/\$\s?\d/, text)
     refute_includes text, "PS-CASH-V1"
     assert_select "[data-testid='zakat-comparison']", text: /Above Nisab/
-    assert_select "[data-testid='zakat-nisab-source']", text: /Estimated from 85 g of 24k gold/
+    assert_select "[data-testid='zakat-nisab-source']", text: /85 g of 24k gold.+An estimate from the gold price/m
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
@@ -128,10 +128,17 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path
 
-    assert_select "[data-testid='zakat-nisab-percent']", text: /101\.9%\s+of Nisab/
-    assert_select "[data-testid='zakat-nisab-bar'][aria-label=?]", "Your Zakatable wealth of 7,134.400 JOD against a Nisab of 7,000.000 JOD."
-    assert_select "[data-testid='zakat-nisab-difference']", text: /Above Nisab by\s+134\.400 JOD/
-    assert_select "[data-testid='zakat-nisab-formula']", text: /85 g × 82\.353 JOD per gram of 24k gold = 7,000\.000 JOD/
+    # One plain sentence first, then two labelled bars on one scale, amounts written out.
+    assert_select "[data-testid='zakat-nisab-lead']", text: /You're\s+134\.400 JOD\s+above Nisab\./
+    assert_select "[data-testid='zakat-nisab-bars'][aria-label=?]", "Your eligible wealth of 7,134.400 JOD against a Nisab threshold of 7,000.000 JOD, on the same scale."
+    assert_select "[data-testid='zakat-nisab-bar-wealth']", text: /Your eligible wealth\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-nisab-bar-threshold']", text: /Nisab threshold\s+7,000\.000 JOD/
+    assert_select "[data-testid='zakat-nisab-formula']", text: /Nisab = 85 g of 24k gold × 82\.353 JOD per gram, the gold price of 4 December 2026\./
+    assert_select "[data-testid='zakat-nisab-percent']", 0
+    # Review past years sits once, beside the day-by-day chart, not in the Hawl card.
+    assert_select "[data-testid='zakat-past-years-link']", 1
+    assert_select "#zakat-hawl-chart a[href=?]", zakat_report_past_years_path, text: "Review past years"
+    assert_select "#zakat-hawl [data-testid='zakat-past-years-link']", 0
     assert_select "[data-testid='zakat-hawl-progress']", text: /Day 355\s+of 355 days/
     assert_select "#zakat-hawl a[href=?]", edit_zakat_report_hawl_path, count: 0 # no "Correct dates" button
 
@@ -313,13 +320,23 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
   test "a corrected completion date is kept with the Hawl year it corrects, and can be dropped again" do
     seed_series("USD", rate: "0.709")
     assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    payment = assessment.payments.create!(hawl_end_on: AS_OF, amount: 50, paid_on: AS_OF)
 
     patch zakat_report_hawl_path, params: { zakat_assessment: { hawl_due_date: (AS_OF + 1).iso8601, hawl_due_date_shown: "" } }
     assessment.reload
     assert_equal [ HAWL_START, AS_OF + 1 ], [ assessment.hawl_start_date, assessment.hawl_due_date ]
+    # The year now completes the day after the report date: not a past year
+    # yet, and its payment moved with it and is still shown.
+    assert_equal AS_OF + 1, payment.reload.hawl_end_on
+    get zakat_report_past_years_path
+    assert_select "[data-testid='zakat-year-option']", 0
+    assert_select "[data-testid='zakat-unmatched-payments']", text: /For the year to 5 December 2026.+50\.000 JOD/m
 
     patch zakat_report_hawl_path, params: { zakat_assessment: { use_calculated_due_date: "1" } }
     assert_nil assessment.reload.hawl_due_date
+    assert_equal AS_OF, payment.reload.hawl_end_on
+    get zakat_report_past_years_path
+    assert_select "[data-testid='zakat-year-option'][aria-current=true]", text: /Year to 4 December 2026.+Partly paid/m
   end
 
   test "a mistyped year is refused instead of breaking the report" do
@@ -382,7 +399,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
     get zakat_report_path
 
-    assert_select "[data-testid='zakat-nisab']", text: /Estimated from 85 g of 24k gold/
+    assert_select "[data-testid='zakat-nisab']", text: /85 g of 24k gold/
     assert_select "a[href*='/reports/zakat/threshold']", count: 0
     refute_respond_to self, :edit_zakat_report_threshold_path
 
@@ -419,6 +436,9 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     get new_zakat_report_asset_path(kind: "land")
     assert_select "label", text: /Your estimated price/
     assert_select "[data-testid='zakat-asset-value-hint']", text: /Sure never estimates the price for you/
+    get new_zakat_report_asset_path(kind: "home")
+    assert_select "input[type=radio][name='zakat_assessment_new_asset[purpose]'][value=operating]"
+    assert_select "label", text: /Used for work.+A shop, office, workshop or other property you use to run your business/m
     get new_zakat_report_asset_path(kind: "camels")
     assert_select "input[name='zakat_assessment_new_asset[head_count]']"
     assert_select "input[name='zakat_assessment_new_asset[metal_grams]']", count: 0

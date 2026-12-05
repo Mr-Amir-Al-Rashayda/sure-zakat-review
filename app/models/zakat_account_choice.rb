@@ -13,8 +13,8 @@ class ZakatAccountChoice < ApplicationRecord
   LIVESTOCK = %w[sheep_goats cattle camels].freeze
   # The purposes each kind of asset can have, in the order the form lists them.
   PURPOSES_BY_KIND = {
-    "home" => %w[personal rental trade],
-    "land" => %w[personal saving trade rental],
+    "home" => %w[personal operating rental trade],
+    "land" => %w[personal saving operating rental trade],
     "vehicle" => %w[personal operating rental trade],
     "trade_inventory" => %w[trade],
     "gold" => %w[jewelry saving trade],
@@ -22,7 +22,7 @@ class ZakatAccountChoice < ApplicationRecord
     "sheep_goats" => %w[grazing personal operating trade],
     "cattle" => %w[grazing personal operating trade],
     "camels" => %w[grazing personal operating trade],
-    "other" => %w[personal saving trade]
+    "other" => %w[personal operating saving trade]
   }.freeze
 
   belongs_to :zakat_assessment

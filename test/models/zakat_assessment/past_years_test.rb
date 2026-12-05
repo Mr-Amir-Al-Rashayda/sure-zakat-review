@@ -116,6 +116,39 @@ class ZakatAssessment::PastYearsTest < ActiveSupport::TestCase
     end
   end
 
+  test "the Hawl starts when eligible cash, without its bank interest, reaches Nisab, and says the interest timing needs review" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start(8_000) # 2,000 of it is interest: 6,000 is the owner's, below Nisab
+    add_entry(cash, date: START + 40, amount: -1_500) # 7,500 of the owner's: Nisab reached
+    run_syncs(cash)
+    report = zakat_report({ cash => { share_percent: 100, interest_status: "present", interest_amount: 2_000 } })
+    evaluation = evaluate(report)
+
+    assert_equal START + 40, evaluation.hawl_info.start
+    assert_includes evaluation.send(:conditions), :interest_history_unknown
+    year = evaluation.past_years.last
+    assert_equal [ START + 40, BigDecimal("7500") ], [ year.start, year.wealth ]
+    assert_equal BigDecimal("7500"), year.holdings.sole.native
+    assert_includes year.reasons, :interest_history_unknown
+    assert_equal :estimated, year.status
+  end
+
+  test "a corrected completion date is the year's end in past years: it first appears on the corrected day" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
+    run_syncs(cash)
+    report = zakat_report({ cash => "all_mine" }, as_of: HAWL_START)
+    assert_equal [ HAWL_START ], evaluate(report).past_years.map(&:end_on)
+
+    report.update!(hawl_start_date: START, hawl_due_date: HAWL_START + 1) # local sighting: one day later
+    assert_empty evaluate(report).past_years
+    assert_equal :in_progress, evaluate(report).result.hawl.status
+    report.update!(as_of_date: HAWL_START + 1)
+    evaluation = evaluate(report)
+    assert_equal [ HAWL_START + 1 ], evaluation.past_years.map(&:end_on)
+    assert_equal [ HAWL_START + 1, :complete ], [ evaluation.hawl_info.due, evaluation.result.hawl.status ]
+  end
+
   test "a Hawl that begins right after days the records cannot value has an unknown opening, not a zero" do
     with_test_publication(7_000, from: START - 10)
     cash = cash_from_start
