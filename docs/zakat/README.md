@@ -76,7 +76,7 @@ decision documented here, not a ruling.
 
 | From Sure (read, never asked) | From the user (asked once, where it matters) |
 |---|---|
-| Which accounts are eligible: the user's own manual checking and savings accounts, in any currency, included in reports | Which eligible accounts are in the report (all are preselected on the first report; that is not a declaration) |
+| Which accounts are eligible: the user's own manual cash accounts (any kind: cash, checking, savings, deposits, or no subtype), in any currency, included in reports. One added later is offered with Add / Leave out and counts from its own dated balances once added | Which eligible accounts are in the report (all are preselected on the first report; that is not a declaration) |
 | Each account's trusted balance on the date (§8), with the date it comes from | Their share of each account (a percentage or a JOD amount), and from when it applies |
 | Dated exchange rates and gold prices (§4) | Whether unseparated bank interest is in their share: no, or yes with the amount |
 | Each property's and vehicle's latest valuation on or before the date | Why they hold it (personal, rented out, used for work, held for sale) and, if held for sale, their share |
@@ -324,6 +324,13 @@ chat panel and on a phone.
 `ZakatAssessment::DebtReader` reads only liability accounts the user owns in
 Sure (a share grant never brings another member's debt in).
 
+
+A debt the user adds has a **date of the debt**. It is deducted in the
+report for that date and every later one (never before), and in the
+day-by-day chart from that date on: the wealth line is cash and goods for
+sale less the debts due by each day, at the report date's rate. The Hawl
+start is still read from cash and goods before debts.
+
 | Liability | What Sure suggests |
 |---|---|
 | Credit card with statement and due days | Sure's own statement summary **as of the report date**: the closed bill less payments made after it, up to the date. Due on or before the date and not fully paid → that remaining amount, with the bill's due date. Paid, nothing owed, or not due yet → nothing (listed quietly). If the newer bill is not due yet, an older bill carried inside it that was still unpaid when it fell due is suggested on its own. |
@@ -425,8 +432,12 @@ USD account is **Review needed** with 6,000.000 JOD verified so far.
   signed-in user may read on each request; anything else is a 404, with no
   data and no write. Previews render only the user's own figures.
 - Eligibility: the user's finance accounts, included in reports, historical,
-  manual, **owned by the user**, checking or savings, any currency. A share,
-  even `full_control`, is not ownership.
+  manual, **owned by the user**, any cash (Depository) account, any currency.
+  A share, even `full_control`, is not ownership.
+- The report can be turned off in Settings → Preferences (**Zakat report**,
+  on by default, kept in the user's preferences). Off, the Reports link is
+  hidden and every Zakat page redirects to Reports without reading or
+  starting a report; the answers are kept.
 - Rate queries carry only currency codes and dates.
 - Choices, debts and reports are deleted with the user (cascades); amounts
   use Sure's `privacy-sensitive` class.

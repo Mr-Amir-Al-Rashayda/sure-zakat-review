@@ -77,9 +77,10 @@ report date uses later quotes.
 
 | Check | Result |
 |---|---|
-| Zakat model, controller and request tests | 129 runs, 6,563 assertions, 0 failures, 0 errors, 0 skips |
-| Zakat system test (browser journey, charts, phone width) with the Reports system tests | 20 runs, 97 assertions, 0 failures, 0 errors, 0 skips |
-| Full Rails suite (`PARALLEL_WORKERS=3`) | 20,404 runs, 128,930 assertions, 0 failures, 0 errors, 9 skips |
+| Zakat model, controller and request tests | 132 runs, 6,588 assertions, 0 failures, 0 errors, 0 skips |
+| Zakat system test (browser journey, charts, phone width) with the Reports system tests | 20 runs, 97 assertions, 0 failures, 0 errors, 0 skips (at `778ebaca0`; not rerun for the settings toggle, cash accounts and dated debts) |
+| Full Rails suite (`PARALLEL_WORKERS=3`) | 20,404 runs, 128,930 assertions, 0 failures, 0 errors, 9 skips (at `778ebaca0`; not rerun for the settings toggle, cash accounts and dated debts) |
+| Users, Preferences and Reports controller tests | 194 runs, 882 assertions, 0 failures, 0 errors, 0 skips |
 | RuboCop, erb_lint, Biome, Brakeman | no offenses; no ERB errors; clean; 0 security warnings |
 
 ```sh
