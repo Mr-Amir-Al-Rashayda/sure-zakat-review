@@ -388,15 +388,24 @@ reached and how much was held, and pay what gives a strong presumption of
 discharge. Estimates are always labelled **Estimate**, show their basis, and
 a year without a Nisab figure stays **Needs review**.
 
-**Charts.** The page opens with **Zakat due and paid, by year**: for each
-year, a blue bar for what was due and a green bar for what was paid, on one
-scale and each labelled with its amount; a year with no amount says *Not
-worked out* in words, and a year below Nisab says *No Zakat due*. Each year
-read from the records then shows **Your wealth against Nisab that year**:
-the same day-by-day chart as the report (same controller, legend, readout
-and table), from two weeks before the year to its anniversary, with *Hawl
-began* and *Year completed* marked. Under its payments, a bar shows the share
-of the amount due that has been paid.
+**One year at a time.** The page is one card: a list of every year (from
+the records and the user's estimates, newest first) and the chosen year
+beside it, so years are never stacked under each other. Each entry in the
+list shows its calculation status, its payment status, what was due and
+what was paid, with a bar for the share paid; a year with no amount says
+*Not worked out*, a year below Nisab *No Zakat due*. Choosing one replaces
+only that card (a Turbo frame) and updates the address (`?year=`, the
+year's last day), so a year can be linked to and the back button works. On
+a wide screen the list sits on the left; on a phone it is a row to swipe,
+which keeps the chosen year in view. Recording or removing a payment, or
+saving an estimate, comes back to the same year.
+
+The chosen year shows **Your wealth against Nisab that year**: the same
+day-by-day chart as the report (same controller, legend, readout and table),
+from two weeks before the year to its anniversary, with *Hawl began* and
+*Year completed* marked; then its figures and its payments, with a bar for
+the share paid. **Add an earlier year (estimate)** is a collapsed form under
+the card; it opens by itself when a partial year asks for an estimate.
 
 ---
 

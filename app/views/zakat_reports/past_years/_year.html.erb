@@ -95,7 +95,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-inset p-3 text-sm text-secondary">
       <span><%= t("zakat_reports.past_years.year.partial") %></span>
       <%= render DS::Link.new(text: t("zakat_reports.past_years.year.add_estimate"), href: zakat_report_past_years_path(estimate_for: year.end_on.iso8601, anchor: "estimates"),
-                              variant: "secondary", size: :sm, data: { testid: "zakat-estimate-this-year" }) %>
+                              variant: "secondary", size: :sm, data: { testid: "zakat-estimate-this-year", turbo_frame: "_top" }) %>
     </div>
   <% end %>
 

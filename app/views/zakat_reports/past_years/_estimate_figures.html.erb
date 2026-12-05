@@ -16,7 +16,7 @@
     <% end %>
   </dl>
   <div class="flex justify-end">
-    <%= render DS::Button.new(text: t("zakat_reports.past_years.estimate.remove"), variant: :ghost, size: :sm, href: zakat_report_past_year_estimate_path(estimate), method: :delete,
+    <%= render DS::Button.new(text: t("zakat_reports.past_years.estimate.remove"), variant: :ghost, size: :sm, href: zakat_report_past_year_estimate_path(estimate), method: :delete, frame: "_top",
                               confirm: CustomConfirm.for_resource_deletion(t("zakat_reports.past_years.estimate.remove_subject"))) %>
   </div>
 </div>

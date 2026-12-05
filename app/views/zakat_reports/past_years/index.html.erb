@@ -1,30 +1,76 @@
 <%# Past Hawl years (Dar al-Ifta fatwa 889: Zakat stays due for each year
-    that met the conditions). Years read from the records come first; years
-    the records don't cover take the user's labelled estimate (Islamweb
-    228949) and stay open for review until they have a Nisab figure. Payments
-    are recorded per year and kept apart from what was due. %>
+    that met the conditions). One card: every year in a list (beside the
+    year on a wide screen, a row to swipe on a phone), each with its
+    calculation, what was due and how much is paid; choosing one shows that
+    year alone, with its chart, figures and payments. The list and the year
+    sit in one Turbo frame, so switching replaces only this card and keeps
+    the address (?year=) in step. Years before the records take the user's
+    labelled estimate (Islamweb 228949), added from the form below. %>
 <% currency = ZakatAssessment::REPORT_CURRENCY %>
-<%= tag.div class: "@container space-y-8 pb-24 lg:pb-12", data: { testid: "zakat-past-years" } do %>
+<%= tag.div class: "@container space-y-6 pb-24 lg:pb-12", data: { testid: "zakat-past-years" } do %>
   <header class="space-y-2">
     <%= render DS::Link.new(text: t(".back"), href: zakat_report_path, variant: "ghost", size: :sm, icon: "arrow-left") %>
     <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
     <p class="text-sm text-secondary"><%= t(".intro") %></p>
   </header>
 
-  <% overview = @years.map do |year|
-       estimate = @year_estimates[year.end_on]
-       [ year.end_on, (estimate ? estimate.due : year.due), (estimate ? estimate.status : year.status), "year-#{year.end_on.iso8601}" ]
-     end + @estimates.map { |estimate| [ estimate.hawl_end_on, estimate.due, estimate.status, "estimate-#{estimate.hawl_end_on.iso8601}" ] } %>
-  <% if overview.any? %>
-    <%= render "zakat_reports/past_years/overview", rows: overview.sort_by(&:first).reverse, payments: @payments, currency: currency %>
-  <% end %>
+  <%= turbo_frame_tag "zakat-past-years-browser", class: "block scroll-mt-20", data: { turbo_action: "advance" } do %>
+    <% if @selected %>
+      <div class="grid gap-4 @3xl:grid-cols-[16rem_1fr] @3xl:items-start">
+        <nav class="min-w-0 space-y-2" aria-label="<%= t(".switcher.label") %>" data-testid="zakat-year-switcher" data-controller="zakat-year-switcher">
+          <h2 class="px-1 text-xs font-medium uppercase text-secondary"><%= t(".switcher.heading", count: @entries.size) %></h2>
+          <ul class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] @3xl:mx-0 @3xl:flex-col @3xl:overflow-visible @3xl:px-0">
+            <% @entries.each do |entry| %>
+              <% selected = entry == @selected %>
+              <% due = entry.due %>
+              <% paid = @payments.fetch(entry.end_on, []).sum(BigDecimal("0"), &:amount) %>
+              <li class="w-60 shrink-0 snap-start @3xl:w-auto">
+                <%= link_to zakat_report_past_years_path(year: entry.end_on.iso8601),
+                            class: class_names("block space-y-1.5 rounded-xl border p-3 text-start transition-colors focus-visible:outline-2",
+                                               selected ? "border-secondary bg-container shadow-border-xs" : "border-transparent bg-surface-inset hover:bg-surface-hover"),
+                            aria: { current: (selected ? "true" : nil) }, data: { testid: "zakat-year-option" } do %>
+                  <span class="block text-sm font-medium text-primary"><%= t(".switcher.year", date: zakat_gregorian(entry.end_on)) %></span>
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                    <% unless entry.record? %>
+                      <span class="text-secondary"><%= t(".switcher.estimate") %></span>
+                      <span class="text-subdued" aria-hidden="true">·</span>
+                    <% end %>
+                    <span class="<%= entry.status == :needs_review ? "text-warning" : "text-secondary" %>"><%= t("zakat_reports.past_years.calculation_status.#{entry.status}") %></span>
+                    <% payment = zakat_payment_status(due, paid) %>
+                    <% if payment %>
+                      <span class="text-subdued" aria-hidden="true">·</span>
+                      <span class="<%= payment == :paid ? "text-success" : "text-warning" %>"><%= t("zakat_reports.past_years.status.#{payment}") %></span>
+                    <% end %>
+                  </span>
+                  <% if due.nil? %>
+                    <span class="block text-xs font-medium text-warning"><%= t(".switcher.not_worked_out") %></span>
+                  <% elsif due.zero? %>
+                    <span class="block text-xs text-secondary"><%= t(".switcher.none_due") %></span>
+                  <% else %>
+                    <% percent = [ (paid * 100 / due).floor, 100 ].min %>
+                    <span class="block h-1.5 rounded-full bg-gray-500/20" aria-hidden="true">
+                      <span class="block h-1.5 rounded-full bg-green-600" style="width: <%= percent %>%"></span>
+                    </span>
+                    <span class="flex justify-between gap-2 text-xs tabular-nums privacy-sensitive">
+                      <span class="text-primary"><%= t(".switcher.due", amount: zakat_amount_text(due, currency)) %></span>
+                      <span class="text-secondary"><%= t(".switcher.paid", amount: zakat_amount_text(paid, currency)) %></span>
+                    </span>
+                  <% end %>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </nav>
 
-  <section class="space-y-4" aria-labelledby="zakat-record-years">
-    <h2 id="zakat-record-years" class="text-base font-medium text-primary"><%= t(".from_records") %></h2>
-    <% if @years.any? %>
-      <% @years.each do |year| %>
-        <%= render "zakat_reports/past_years/year", year: year, payments: @payments.fetch(year.end_on, []), estimate: @year_estimates[year.end_on], currency: currency %>
-      <% end %>
+        <div class="min-w-0" data-testid="zakat-year-panel">
+          <% if @selected.record? %>
+            <%= render "zakat_reports/past_years/year", year: @selected.year, payments: @payments.fetch(@selected.end_on, []),
+                                                       estimate: @selected.estimate, currency: currency %>
+          <% else %>
+            <%= render "zakat_reports/past_years/estimate", estimate: @selected.estimate, payments: @payments.fetch(@selected.end_on, []), currency: currency %>
+          <% end %>
+        </div>
+      </div>
     <% else %>
       <%= render DS::Card.new do %>
         <p class="text-sm text-secondary" data-testid="zakat-no-record-years">
@@ -32,22 +78,18 @@
         </p>
       <% end %>
     <% end %>
-  </section>
+  <% end %>
 
-  <section id="estimates" class="space-y-4 scroll-mt-20" aria-labelledby="zakat-estimated-years">
-    <div class="space-y-1">
-      <h2 id="zakat-estimated-years" class="text-base font-medium text-primary"><%= t(".estimates_heading") %></h2>
+  <details id="estimates" class="group scroll-mt-20 rounded-xl bg-container p-4 shadow-border-xs" <%= "open" if @estimate.hawl_end_on %> data-testid="zakat-add-estimate">
+    <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-primary">
+      <%= icon("plus", size: "sm", color: "current", class: "transition-transform group-open:rotate-45") %>
+      <%= t(".add_estimate") %>
+    </summary>
+    <div class="mt-3 space-y-3">
       <p class="text-sm text-secondary">
         <%= @first_record ? t(".records_start", date: zakat_date(@first_record)) : t(".records_unknown") %>
         <%= t(".estimates_intro") %>
       </p>
-    </div>
-    <% @estimates.each do |estimate| %>
-      <%= render "zakat_reports/past_years/estimate", estimate: estimate, payments: @payments.fetch(estimate.hawl_end_on, []), currency: currency %>
-    <% end %>
-
-    <%= render DS::Card.new(class: "gap-3") do %>
-      <h3 class="text-sm font-medium text-primary"><%= t(".add_estimate") %></h3>
       <%= styled_form_with model: @estimate, url: zakat_report_past_year_estimates_path, method: :post, class: "space-y-3",
                            data: { testid: "zakat-estimate-form" } do |f| %>
         <div class="grid gap-3 @md:grid-cols-2">
@@ -61,6 +103,6 @@
           <%= render DS::Button.new(text: t(".save_estimate"), type: :submit, variant: :success) %>
         </div>
       <% end %>
-    <% end %>
-  </section>
+    </div>
+  </details>
 <% end %>

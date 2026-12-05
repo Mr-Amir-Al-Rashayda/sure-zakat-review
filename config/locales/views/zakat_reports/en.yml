@@ -316,14 +316,23 @@ en:
         back: Back to Zakat
         title: Past Hawl years
         intro: Zakat stays due for every year your wealth met the conditions, even if it wasn't paid then (Dar al-Ifta, fatwa 889). Review each year, then record what you paid.
-        from_records: From your records in Sure
         none_completed: No Hawl year has completed yet on or before the report date.
         hawl_unknown: Sure can't read your past years until it knows when your money reached Nisab. Finish the review on the Zakat page first.
-        estimates_heading: Years before your records
         records_start: Your records in Sure start on %{date}.
         records_unknown: Sure has no dated records for this report yet.
         estimates_intro: For an earlier year, work out as best you can when your money reached Nisab and how much you held, and enter that estimate (Islamweb, fatwa 228949). Estimates are labelled, and a year without a Nisab figure stays open for review.
         add_estimate: Add an earlier year (estimate)
+        switcher:
+          label: Hawl years
+          heading:
+            one: 1 year
+            other: "%{count} years"
+          year: Year to %{date}
+          estimate: Your estimate
+          due: "Due %{amount}"
+          paid: "Paid %{amount}"
+          not_worked_out: Not worked out
+          none_due: No Zakat due
         estimate_end: Hawl year ended on
         estimate_wealth: What you held, in JOD
         estimate_debts: Debts due then, in JOD
@@ -384,13 +393,6 @@ en:
         started: Hawl began
         completed: Year completed
         aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
-      overview:
-        heading: Zakat due and paid, by year
-        due: Due
-        paid: Paid
-        year: Year to %{date}
-        not_worked_out: Not worked out
-        none_due: No Zakat due
       payments:
         progress: "%{percent}% paid"
         heading: Payments

@@ -466,24 +466,37 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-past-year-due']", text: /220\.900 JOD/ # (6,000 + 2,836) x 2.5%
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-calculation-status']", text: /Estimated/ # gold-based Nisab
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Unpaid/
-    assert_select "[data-testid='zakat-past-years-overview'] [data-testid='zakat-overview-row']", 1 do
-      assert_select "a[href=?]", "#year-#{AS_OF.iso8601}"
-      assert_select "*", text: /220\.900 JOD/
+    # One list of years, the newest chosen; one year shown at a time.
+    assert_select "[data-testid='zakat-year-switcher'] a[data-testid='zakat-year-option']", 1 do |options|
+      assert_equal zakat_report_past_years_path(year: AS_OF.iso8601), options.first["href"]
+      assert_equal "true", options.first["aria-current"]
+      assert_match(/Due 220\.900 JOD.*Paid 0\.000 JOD/m, options.first.text)
     end
+    assert_select "turbo-frame#zakat-past-years-browser[data-turbo-action=advance] [data-testid='zakat-year-panel'] [data-testid='zakat-past-year']", 1
     chart = JSON.parse(css_select("[data-testid='zakat-past-year-chart'] [data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
     assert_equal [ AS_OF.iso8601, AS_OF.iso8601 ], [ chart["to"], chart["points"].last["d"] ]
     assert_equal [ [ "start", "Hawl began" ], [ "due", "Year completed" ] ], chart["markers"].map { |marker| marker.values_at("kind", "label") }
 
     post zakat_report_payments_path, params: { zakat_payment: { hawl_end_on: AS_OF.iso8601, amount: 50, paid_on: TODAY.iso8601 } }
+    assert_redirected_to zakat_report_past_years_path(year: AS_OF.iso8601, anchor: "zakat-past-years-browser")
     follow_redirect!
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Partly paid/
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-progress'] [role=progressbar][aria-valuenow='22']" # 50 of 220.900
 
     post zakat_report_past_year_estimates_path, params: { zakat_past_year: { hawl_end_on: (HAWL_START - 10).iso8601, wealth: 8_000, basis: "Savings book" } }
+    assert_redirected_to zakat_report_past_years_path(year: (HAWL_START - 10).iso8601, anchor: "zakat-past-years-browser")
     follow_redirect!
+    # The new estimate is the year shown; the record year waits in the list.
+    assert_select "[data-testid='zakat-year-option']", 2
+    assert_select "[data-testid='zakat-year-option'][aria-current=true]", text: /Year to 4 December 2025.*Your estimate.*Needs review.*Not worked out/m
+    assert_select "[data-testid='zakat-past-year']", 0
     assert_select "[data-testid='zakat-estimated-year']", text: /Estimate/
     assert_select "[data-testid='zakat-estimated-year'] [data-testid='zakat-calculation-status']", text: /Needs review/ # no Nisab given
     assert_select "[data-testid='zakat-estimated-year'] [data-testid='zakat-payment-status']", count: 0
+
+    get zakat_report_past_years_path(year: AS_OF.iso8601)
+    assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Partly paid/
+    assert_select "[data-testid='zakat-estimated-year']", 0
 
     other = ZakatAssessment.create!(user: users(:family_admin), as_of_date: AS_OF)
     payment = other.payments.create!(hawl_end_on: AS_OF, amount: 10, paid_on: AS_OF)
