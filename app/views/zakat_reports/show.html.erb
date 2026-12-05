@@ -24,7 +24,6 @@
     <%= render "zakat_reports/empty" %>
   <% else %>
     <%= render "zakat_reports/result", evaluation: evaluation, result: result %>
-    <%= render "zakat_reports/explanation", evaluation: evaluation, result: result %>
     <div class="grid gap-6 @3xl:grid-cols-2">
       <%= render "zakat_reports/nisab_comparison", evaluation: evaluation, result: result %>
       <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>

@@ -101,7 +101,7 @@
         <% [ [ :cash, evaluation.account_lines ], [ :assets, evaluation.asset_lines ], [ :debts, evaluation.debt_lines ] ].each do |group, lines| %>
           <% next if lines.empty? %>
           <div class="space-y-1">
-            <h4 class="text-xs font-medium uppercase text-secondary"><%= t("zakat_reports.explanation.counted.#{group}") %></h4>
+            <h4 class="text-xs font-medium uppercase text-secondary"><%= t(".groups.#{group}") %></h4>
             <ul class="divide-y divide-subdued">
               <% lines.each do |line| %>
                 <%= render "zakat_reports/explanation_item", group: group, line: line, currency: currency %>

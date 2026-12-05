@@ -88,7 +88,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
-  test "How we got this amount shows each term, the Nisab, the Hawl, the formula and why each item counts or not" do
+  test "the report explains why each account and asset counts or not, and why the amount is an estimate" do
     land = zakat_asset("Land for sale", value: 2_000)
     car = zakat_asset("Family car", value: 9_000, type: "Vehicle")
     report = zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
@@ -96,29 +96,23 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     report.account_choices.create!(account: car, included: false, purpose: "personal")
     get zakat_report_path
 
-    assert_select "#zakat-result + #zakat-explanation" # directly below the result
-    assert_select "[data-testid='zakat-explain-headline']", text: /Estimated Zakat ·\s+203\.360 JOD/
-    assert_select "[data-testid='zakat-explain-base']",
-                  text: /7,134\.400 JOD\s+cash.+1,000\.000 JOD\s+assets held for resale or savings.+0\.000 JOD\s+eligible debt due and unpaid.+8,134\.400 JOD/m
-    assert_select "[data-testid='zakat-explain-nisab']", text: /Above Nisab\s+·\s+Threshold:\s+7,000\.000 JOD\s+Estimated from 85 g of 24k gold/
-    assert_select "[data-testid='zakat-explain-hawl']", text: /Hawl complete\s+·\s+4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
-    assert_select "[data-testid='zakat-explain-formula']", text: /8,134\.400 JOD\s+× 2\.5% =\s+203\.360 JOD/
-    assert_select "#zakat-explanation [data-testid='zakat-conditions']", text: /estimated/
+    assert_select "#zakat-explanation", 0 # no separate "How we got this amount" section
+    assert_select "[data-testid='zakat-calc-zakat']", text: /Estimated Zakat at 2\.5%\s+203\.360 JOD/
+    assert_select "#zakat-result [data-testid='zakat-conditions']", text: /estimated/
 
-    items = css_select("[data-testid='zakat-explain-item']").map { |item| item.text.squish }
+    items = css_select("#zakat-details [data-testid='zakat-inputs'] [data-testid='zakat-explain-item']").map { |item| item.text.squish }
     assert items.any? { |item| item.start_with?("Savings USD USD") && item.include?("You own 40% of this.") && item.include?("1 USD = 0.709 JOD") && item.end_with?("1,134.400 JOD") }, items.inspect
     assert items.any? { |item| item.start_with?("Land for sale JOD") && item.include?("Included because you hold it for resale. You own 50% of this.") && item.end_with?("1,000.000 JOD") }, items.inspect
     assert items.any? { |item| item.start_with?("Family car JOD") && item.include?("Excluded because you use it personally.") && item.end_with?("Not counted") }, items.inspect
   end
 
-  test "How we got this amount keeps an unknown term apart from zero and puts the fix on its item" do
+  test "an account with something missing says Not known yet, never zero, with its fix, under See inputs and sources" do
     zakat_report({ @cash => "all_mine", @usd => { share_percent: nil } })
     get zakat_report_path
 
-    assert_select "[data-testid='zakat-explain-headline']", text: /Review needed ·\s+no amount yet/
-    assert_select "[data-testid='zakat-explain-base']", text: /not known yet\s+cash.+not worked out yet/m
-    assert_select "[data-testid='zakat-explain-formula']", text: /once the items above are answered/
-    assert_select "[data-testid='zakat-explain-item']", text: /Savings USD/ do
+    assert_select "[data-testid='zakat-calc-cash']", text: /Cash\s+Not known yet/
+    assert_select "[data-testid='zakat-calc-base']", text: /Eligible wealth\s+Not worked out yet/
+    assert_select "[data-testid='zakat-inputs'] [data-testid='zakat-explain-item']", text: /Savings USD/ do
       assert_select "[data-testid='zakat-explain-contribution']", text: "Not known yet"
       assert_select "a[href=?]", edit_zakat_report_account_path(@usd), text: "Set share"
     end

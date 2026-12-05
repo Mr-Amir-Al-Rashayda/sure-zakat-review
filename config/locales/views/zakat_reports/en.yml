@@ -478,50 +478,6 @@ en:
         debts: Debts due
         day_of_hawl: Day %{day} of %{days} of the Hawl
         hijri: Hijri
-    explanation:
-      heading: How we got this amount
-      unknown: not known yet
-      not_worked_out: not worked out yet
-      plus: plus
-      minus: minus
-      equals: equals
-      no_amount:
-        review_needed: no amount yet
-        updating: updating
-        below_nisab: no Zakat due on this date
-        hawl_in_progress: not due yet
-      terms:
-        cash: cash
-        assets: assets held for resale or savings
-        debt: eligible debt due and unpaid
-      nisab:
-        above: Above Nisab
-        at: At Nisab
-        below: Below Nisab
-        unavailable: Nisab comparison not available yet
-        threshold: "Threshold:"
-        published: Published by Dar al-Ifta on %{date}
-        estimated: Estimated from 85 g of 24k gold at the price of %{date}
-      hawl:
-        complete: Hawl complete
-        past_due: Hawl completed
-        in_progress: Hawl in progress, completes
-        unknown: Hawl not known yet
-        days_left:
-          one: 1 day left
-          other: "%{count} days left"
-      formula:
-        below_nisab: The amount is below the Nisab, so no Zakat is due on this date.
-        hawl_in_progress: Zakat becomes due when the Hawl completes on %{date}.
-        updating: The amount is worked out once balances finish updating.
-        review_needed: The amount is worked out once the items above are answered.
-      why_estimated: Why it's an estimate
-      counted:
-        show: See what counted
-        cash: Cash
-        assets: Assets
-        debts: Debts
-        none: Nothing here.
     explanation_item:
       unknown: Not known yet
       not_counted: Not counted
@@ -588,6 +544,10 @@ en:
       missing_heading: What's missing
       inputs: See inputs and sources
       counted_heading: Each account, asset and debt
+      groups:
+        cash: Cash
+        assets: Assets
+        debts: Debts
       rates_heading: Exchange rates and gold price
       gold_unit: 1 troy oz gold (XAU)
       quote_status:

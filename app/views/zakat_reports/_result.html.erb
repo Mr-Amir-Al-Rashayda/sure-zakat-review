@@ -35,6 +35,26 @@
     </p>
   </div>
 
+  <% if result.verdict == :estimated && result.conditions.any? %>
+    <ul class="space-y-1 text-sm text-primary" data-testid="zakat-conditions">
+      <% result.conditions.each do |condition| %>
+        <li class="flex items-start gap-2">
+          <%= icon("info", size: "sm", color: "current", class: "mt-0.5 shrink-0 text-secondary") %>
+          <span>
+            <%= zakat_condition_text(condition, evaluation) %>
+            <% if condition == :hawl_past_due %>
+              <%= button_to t("zakat_reports.conditions.view_due_date"), zakat_report_date_path, method: :patch,
+                            params: { "zakat_assessment[as_of_date]" => result.hawl.due_date.iso8601 },
+                            form: { class: "inline" }, class: "text-link underline font-medium" %>
+            <% elsif condition.to_s.start_with?("hawl_") %>
+              <%= link_to t("zakat_reports.conditions.review_hawl"), edit_zakat_report_hawl_path, class: "text-link underline font-medium", data: { turbo_frame: "drawer", turbo_prefetch: false } %>
+            <% end %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
   <% if result.verdict == :review_needed %>
     <%# One row per thing to do, each with its own button. A row goes away as
         soon as what it asks for is saved. %>

@@ -604,29 +604,16 @@ asset and debt in or out, the dated rates, how the Nisab was set, the Hijri
 convention, the rules and their sources are behind **See inputs and
 sources**.
 
-**How we got this amount** sits directly under the result
-(`_explanation.html.erb`) and adapts to it:
-
-```
-Estimated Zakat · 356.194 JOD
-7,347.750 JOD cash + 7,000.000 JOD assets held for resale or savings − 100.000 JOD eligible debt due and unpaid = 14,247.750 JOD
-✓ Above Nisab · Threshold: 7,078.943 JOD (estimated from 85 g of 24k gold at the price of 29 November 2026)
-✓ Hawl completed · 10 November 2026 (29 Jumada al-Ula 1448 AH)
-14,247.750 JOD × 2.5% = 356.194 JOD
-```
-
-- A term that isn't known says **not known yet** and the base **not worked
-  out yet**; neither is ever shown as zero.
-- With no amount, the last line says why: below Nisab, the Hawl completes on
-  a given date (both calendars), balances updating, or items to answer.
-- **Why it's an estimate** lists what makes it one, with **View that date**
-  when the Hawl completed before the report date.
-- **See what counted** (collapsed) lists every cash account, asset and debt
-  in plain sentences: "You own 40% of this.", "Included because you hold it
-  for resale.", "Excluded because you use it personally.", the balance or
-  valuation and its date in the item's own currency, the rate and its source
-  and date, and the JOD contribution. An item with something missing says
-  **Not known yet** next to its fix (Set share, Add a valuation, Review debt…).
+The result card lists what makes an amount an estimate (*the Nisab is
+estimated from the price of gold*, with **View that date** when the Hawl
+completed before the report date). Under **How this was calculated → See
+inputs and sources**, every cash account, asset and debt is explained in
+plain sentences: "You own 40% of this.", "Included because you hold it for
+resale.", "Excluded because you use it personally.", the balance or
+valuation and its date in the item's own currency, the rate with its source
+and date, and the JOD contribution. An item with something missing says
+**Not known yet** next to its fix (Set share, Add a valuation, Review
+debt…), never zero.
 
 | State | When (first match wins) |
 |---|---|
