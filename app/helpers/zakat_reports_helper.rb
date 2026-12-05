@@ -8,7 +8,8 @@ module ZakatReportsHelper
     "R05" => %w[S07 S08],
     "R06" => %w[S07],
     "R07" => %w[],
-    "R15" => %w[S15 S20]
+    "R15" => %w[S15 S20],
+    "R16" => %w[S06 S23]
   }.freeze
 
   ZAKAT_SOURCE_URLS = {
@@ -21,7 +22,8 @@ module ZakatReportsHelper
     "S15" => "https://www.fatawah.net/topic-details/fatwah/189/__",
     "S20" => "https://journals.iugaza.edu.ps/index.php/IUGJSLS/article/download/8649/3652/0#page=17",
     "S21" => "https://www.darifta.ps/majles/show.php?id=473#page=1",
-    "S22" => "https://www.darifta.ps/israamagazine/116/116/files/israa-116.pdf#page=56"
+    "S22" => "https://www.darifta.ps/israamagazine/116/116/files/israa-116.pdf#page=56",
+    "S23" => "https://www.islamweb.net/ar/fatwa/228949/"
   }.freeze
 
   ZAKAT_PROVIDER_URLS = {
@@ -203,6 +205,16 @@ module ZakatReportsHelper
     return 0 if value.nil? || scale.nil? || scale.zero?
 
     [ [ (value / scale * 100).to_f, 0 ].max, 100 ].min.round(2)
+  end
+
+  # A Hawl year's payment state: open (no figure to compare with yet),
+  # nothing due, paid, partly paid or unpaid.
+  def zakat_payment_status(due, paid)
+    return :open if due.nil?
+    return :nothing_due if due.zero?
+    return :paid if paid >= due
+
+    paid.positive? ? :partly_paid : :unpaid
   end
 
   # Which set of purpose labels and rulings an asset kind uses.

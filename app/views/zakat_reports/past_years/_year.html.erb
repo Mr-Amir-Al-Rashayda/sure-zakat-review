@@ -1,0 +1,65 @@
+<%# locals: (year:, payments:, currency:) %>
+<% paid = payments.sum(&:amount) %>
+<% status = zakat_payment_status(year.due, paid) %>
+<%= render DS::Card.new(class: "gap-4 scroll-mt-20", id: "year-#{year.end_on.iso8601}", data: { testid: "zakat-past-year" }) do %>
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div class="space-y-0.5">
+      <h3 class="text-base font-medium text-primary"><%= t("zakat_reports.past_years.year.title", date: zakat_gregorian(year.end_on)) %></h3>
+      <p class="text-xs text-secondary"><%= t("zakat_reports.past_years.year.ran", from: zakat_date(year.start), to: zakat_date(year.end_on)) %></p>
+    </div>
+    <%= render "zakat_reports/past_years/status", status: status %>
+  </div>
+
+  <div class="grid gap-4 @3xl:grid-cols-2">
+    <div class="space-y-2">
+      <h4 class="text-xs font-medium uppercase text-secondary"><%= t("zakat_reports.past_years.year.holdings") %></h4>
+      <% if year.holdings.any? %>
+        <ul class="space-y-1 text-sm">
+          <% year.holdings.each do |holding| %>
+            <li class="flex items-baseline justify-between gap-3">
+              <span class="min-w-0 truncate text-primary"><%= holding.account.name %>
+                <% if holding.account.currency != currency %><span class="text-xs text-secondary privacy-sensitive"><%= zakat_amount(holding.native, holding.account.currency) %></span><% end %>
+              </span>
+              <span class="privacy-sensitive"><%= zakat_amount(holding.jod, currency) %></span>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t("zakat_reports.past_years.year.no_holdings") %></p>
+      <% end %>
+
+      <h4 class="pt-2 text-xs font-medium uppercase text-secondary"><%= t("zakat_reports.past_years.year.debts") %></h4>
+      <% if year.debts.any? %>
+        <ul class="space-y-1 text-sm">
+          <% year.debts.each do |debt| %>
+            <li class="flex items-baseline justify-between gap-3">
+              <span class="min-w-0 truncate text-primary"><%= debt.name %> <span class="text-xs text-secondary"><%= t("zakat_reports.past_years.year.due_on", date: zakat_gregorian(debt.due_on)) %></span></span>
+              <span class="privacy-sensitive"><%= zakat_amount(debt.owed_jod, currency, negative: true) %></span>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t("zakat_reports.past_years.year.no_debts") %></p>
+      <% end %>
+    </div>
+
+    <div class="space-y-2">
+      <h4 class="text-xs font-medium uppercase text-secondary"><%= t("zakat_reports.past_years.year.calculation") %></h4>
+      <dl class="rounded-lg bg-surface-inset text-sm">
+        <% [ [ :wealth, year.wealth ], [ :debts_total, year.debts_total && -year.debts_total ], [ :base, year.base ], [ :nisab, year.nisab ], [ :due, year.due ] ].each do |key, amount| %>
+          <div class="flex items-center justify-between gap-3 px-3 py-1.5" data-testid="zakat-past-year-<%= key %>">
+            <dt class="text-secondary"><%= t("zakat_reports.past_years.year.lines.#{key}") %></dt>
+            <dd class="font-medium text-primary <%= "privacy-sensitive" unless key == :nisab %>"><%= zakat_amount(amount, currency) %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <p class="text-xs text-secondary">
+        <%= t("zakat_reports.past_years.year.nisab_#{year.nisab_kind}") %>
+        <% if year.gold_per_gram %> · <%= t("zakat_reports.past_years.year.gold", price: zakat_amount_text(year.gold_per_gram, currency)) %><% end %>
+        <% year.rates.each do |code, rate| %> · 1 <%= code %> = <%= number_with_precision(rate, precision: 4, strip_insignificant_zeros: true) %> <%= currency %><% end %>
+      </p>
+    </div>
+  </div>
+
+  <%= render "zakat_reports/past_years/payments", end_on: year.end_on, payments: payments, due: year.due, paid: paid, currency: currency %>
+<% end %>

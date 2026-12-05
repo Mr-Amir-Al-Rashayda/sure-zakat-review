@@ -55,6 +55,17 @@ en:
         metal_price_per_gram: Price per gram
         metal_price_on: Date of the price
         head_count: Number of animals
+      zakat_payment:
+        amount: Amount
+        paid_on: Paid on
+        hawl_end_on: Hawl year
+        note: Note
+      zakat_past_year:
+        hawl_end_on: Hawl year end
+        wealth: What you held
+        debts: Debts due
+        nisab: Nisab
+        basis: What supports this estimate
       zakat_debt_item:
         name: Creditor or description
         amount: Amount
@@ -92,6 +103,16 @@ en:
             purpose:
               blank: needs an answer
               inclusion: isn't one this kind of asset can have
+        zakat_payment:
+          attributes:
+            paid_on:
+              in_future: can't be in the future
+        zakat_past_year:
+          attributes:
+            hawl_end_on:
+              out_of_range: must be between 1900 and 2100
+              after_report: can't be after the report date
+              taken: already has an estimate
         zakat_debt_item:
           out_of_range: must be between 1900 and 2100
           attributes:

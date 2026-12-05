@@ -280,6 +280,7 @@ en:
     hawl_timeline:
       heading: Hawl
       correct: Correct dates
+      past_years: Review past years
       start: Start
       assessment: Report date
       completes: Completes
@@ -310,6 +311,75 @@ en:
         pending: Reading your records to find when your money reached Nisab…
         unknown: Set each account's share, and Sure finds when your money reached Nisab.
       from_records: 'Taken from the dates your money entered your accounts in Sure: a deposit recorded today for 10 November counts from 10 November.'
+    past_years:
+      index:
+        back: Back to Zakat
+        title: Past Hawl years
+        intro: Zakat stays due for every year your wealth met the conditions, even if it wasn't paid then (Dar al-Ifta, fatwa 889). Review each year, then record what you paid.
+        from_records: From your records in Sure
+        none_completed: No Hawl year has completed yet on or before the report date.
+        hawl_unknown: Sure can't read your past years until it knows when your money reached Nisab. Finish the review on the Zakat page first.
+        estimates_heading: Years before your records
+        records_start: Your records in Sure start on %{date}.
+        records_unknown: Sure has no dated records for this report yet.
+        estimates_intro: For an earlier year, work out as best you can when your money reached Nisab and how much you held, and enter that estimate (Islamweb, fatwa 228949). Estimates are labelled, and a year without a Nisab figure stays open for review.
+        add_estimate: Add an earlier year (estimate)
+        estimate_end: Hawl year ended on
+        estimate_wealth: What you held, in JOD
+        estimate_debts: Debts due then, in JOD
+        estimate_nisab: Nisab that day, in JOD (if known)
+        estimate_basis: What supports this estimate
+        estimate_basis_placeholder: Bank statement from that year, savings book, family records…
+        save_estimate: Save estimate
+      year:
+        title: Hawl year ending %{date}
+        ran: "%{from} to %{to}"
+        holdings: Held at the end
+        no_holdings: Nothing counted was held that day.
+        debts: Debts due then
+        no_debts: None listed.
+        due_on: due %{date}
+        calculation: Calculation
+        lines:
+          wealth: Your wealth
+          debts_total: Debts due
+          base: Eligible base
+          nisab: Nisab
+          due: Zakat at 2.5%
+        nisab_gold_estimate: Nisab estimated from 85 g of 24k gold that day
+        nisab_published: Nisab as published for that date
+        gold: "%{price} per gram of gold"
+      estimate:
+        badge: Estimate
+        basis: 'Based on:'
+        open: Open for review
+        remove: Remove estimate
+        remove_subject: this estimate
+      status:
+        paid: Paid
+        partly_paid: Partly paid
+        unpaid: Unpaid
+        nothing_due: Nothing due
+        open: Open for review
+      payments:
+        heading: Payments
+        paid: "Paid: %{amount}"
+        remaining: "Remaining: %{amount}"
+        amount: Amount (JOD)
+        paid_on: Paid on
+        note: Note (optional)
+        record: Record payment
+        remove: Remove
+    payments:
+      create:
+        saved: Payment recorded.
+      destroy:
+        removed: Payment removed.
+    past_year_estimates:
+      create:
+        saved: Estimate saved.
+      destroy:
+        removed: Estimate removed.
     hawl_chart:
       heading: Your wealth against Nisab, day by day
       subheading: Your share of cash and goods held for sale in JOD, less debts due from their date, from the dated balances in Sure, with each day's Nisab.
@@ -509,6 +579,7 @@ en:
       R05: A personal home is excluded, property held for sale is valued at market, and the rented-out asset itself is excluded (its rent is in your cash).
       R06: Equipment used for work is not stock; goods held for sale are valued at market.
       R07: Livestock held for sale counts once, as goods for sale. No Palestinian ruling on grazing livestock is cited here, so a grazing herd shows Needs review and adds nothing.
+      R16: Zakat stays due for each past year that met the conditions; where the records are incomplete, use your best-supported estimate of when Nisab was reached and what was held, label it, and keep payments apart.
     sources:
       S03: Dar al-Ifta / Higher Fatwa Council, Nisab and Zakat al-Fitr announcement for 1447 AH / 2026 (23 Feb 2026)
       S04: Palestinian Dar al-Ifta, fatwa 891 on mixed wealth and due debt
@@ -520,6 +591,7 @@ en:
       S07: Palestinian Dar al-Ifta, Fatawa vol. 6 (1444 AH / 2022), gold, property and trade, pp. 65-68
       S08: Palestinian Dar al-Ifta, fatwa 887 on land held for trade
       S22: Dar al-Ifta, Israa magazine no. 116 (Ramadan 1435 AH / 2014), "How is gold zakated", p. 55
+      S23: Islamweb, fatwa 228949 on Zakat unpaid for several years (supplementary guidance, not a Palestinian body)
     shares:
       percent: My share (%)
       amount: Your share (JOD)

@@ -1,0 +1,7 @@
+<%# locals: (status:) %>
+<% tones = { paid: "bg-green-500/10 text-success", partly_paid: "bg-warning/15 text-warning", unpaid: "bg-warning/15 text-warning",
+             nothing_due: "bg-surface-inset text-secondary", open: "bg-warning/15 text-warning" } %>
+<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium <%= tones.fetch(status) %>" data-testid="zakat-payment-status">
+  <%= icon(status == :paid ? "circle-check" : (status == :nothing_due ? "circle-minus" : "circle-alert"), size: "sm", color: "current") %>
+  <%= t("zakat_reports.past_years.status.#{status}") %>
+</span>

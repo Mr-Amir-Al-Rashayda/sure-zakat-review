@@ -1,0 +1,31 @@
+<%# locals: (end_on:, payments:, due:, paid:, currency:) %>
+<%# Payments the user confirmed for this year, kept apart from what was due. %>
+<div class="space-y-2 border-t border-subdued pt-3">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+    <h4 class="text-xs font-medium uppercase text-secondary"><%= t("zakat_reports.past_years.payments.heading") %></h4>
+    <span class="text-secondary"><%= t("zakat_reports.past_years.payments.paid", amount: zakat_amount_text(paid, currency)) %>
+      <% if due&.positive? && paid < due %> · <%= t("zakat_reports.past_years.payments.remaining", amount: zakat_amount_text(due - paid, currency)) %><% end %>
+    </span>
+  </div>
+  <% if payments.any? %>
+    <ul class="space-y-1 text-sm">
+      <% payments.each do |payment| %>
+        <li class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-primary"><%= zakat_gregorian(payment.paid_on) %><% if payment.note.present? %> <span class="text-xs text-secondary">· <%= payment.note %></span><% end %></span>
+          <span class="flex items-center gap-2">
+            <span class="privacy-sensitive"><%= zakat_amount(payment.amount, currency) %></span>
+            <%= render DS::Button.new(text: t("zakat_reports.past_years.payments.remove"), variant: :ghost, size: :sm, href: zakat_report_payment_path(payment), method: :delete) %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= styled_form_with model: ZakatPayment.new(hawl_end_on: end_on, paid_on: Date.current), url: zakat_report_payments_path, method: :post,
+                       class: "grid gap-2 @md:grid-cols-[1fr_1fr_2fr_auto] @md:items-end", data: { testid: "zakat-payment-form" } do |f| %>
+    <%= f.hidden_field :hawl_end_on %>
+    <%= f.number_field :amount, label: t("zakat_reports.past_years.payments.amount"), min: 0, step: "any", inputmode: "decimal", required: true %>
+    <%= f.date_field :paid_on, label: t("zakat_reports.past_years.payments.paid_on"), max: Date.current.iso8601, required: true %>
+    <%= f.text_field :note, label: t("zakat_reports.past_years.payments.note"), maxlength: 200 %>
+    <%= render DS::Button.new(text: t("zakat_reports.past_years.payments.record"), type: :submit, variant: :success) %>
+  <% end %>
+</div>

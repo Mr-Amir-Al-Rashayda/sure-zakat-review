@@ -63,6 +63,35 @@ class ZakatAssessment::Evaluation
   attr_reader :assessment, :today, :account_lines, :asset_lines, :debt_lines, :nisab, :hawl, :hawl_info, :result,
               :reasons, :data_status, :stale_accounts, :undecided_accounts, :hawl_window
 
+  # A completed Hijri Hawl year read from the records: the dates it ran,
+  # what was held and owed at its end, that day's Nisab and rates, and the
+  # Zakat it made due. Zakat stays due for each year that met the
+  # conditions (Dar al-Ifta fatwa 889).
+  PastYear = Data.define(:start, :end_on, :holdings, :debts, :wealth, :debts_total, :nisab, :nisab_kind, :gold_per_gram, :rates, :base, :due) do
+    def due? = due.positive?
+  end
+  Holding = Data.define(:account, :native, :jod)
+
+  # Every Hawl year completed on or before the report date since the money
+  # last reached Nisab, newest first; empty while the Hawl is unknown.
+  def past_years
+    @past_years ||= begin
+      info = hawl_info
+      years = []
+      if info && @hawl_inputs
+        start = info.start
+        (1..10).each do |count|
+          end_on = assessment.hijri_anniversary(info.start, count)
+          break if end_on.nil? || end_on > as_of
+
+          years << past_year(start, end_on)
+          start = end_on
+        end
+      end
+      years.reverse
+    end
+  end
+
   # HawlPoints for every day read for the Hawl (empty until they are read).
   def hawl_series
     @hawl_series || []
@@ -322,6 +351,7 @@ class ZakatAssessment::Evaluation
       gold = rates.daily(ZakatAssessment::Rates::GOLD, from: from, to: as_of)
       totals = (from..as_of).index_with { |day| total_on(day, contributors, values, fx) }
       thresholds = (from..as_of).index_with { |day| nisab_on(day, gold) }
+      @hawl_inputs = { contributors: contributors, values: values, fx: fx, gold: gold }
       @hawl_series = totals.map do |day, total|
         HawlPoint.new(date: day, wealth: total, debts: debts_due_by(day), nisab: thresholds[day])
       end
@@ -402,6 +432,35 @@ class ZakatAssessment::Evaluation
 
         value * share * rate
       end
+    end
+
+    def past_year(start, end_on)
+      inputs = @hawl_inputs
+      point = hawl_series.find { |each| each.date == end_on }
+      holdings = inputs[:contributors].filter_map do |account, choice|
+        value = inputs[:values].dig(account.id, end_on)
+        next if value.nil? || value.zero?
+        next if choice.purpose.present? && !(choice.counted_purpose? && choice.ownership_applies_on?(end_on))
+
+        share = choice.ownership_applies_on?(end_on) ? choice.share_fraction : nil
+        next if share.nil? || share.zero?
+
+        rate = account.currency == ZakatAssessment::Rates::TARGET ? BigDecimal("1") : inputs[:fx].dig(account.currency, end_on)
+        Holding.new(account: account, native: value * share, jod: rate && value * share * rate)
+      end
+      debts = debt_lines.select { |line| line.status == :due && line.owed_jod && line.due_on && line.due_on <= end_on }
+      debts_total = debts.sum(BigDecimal("0"), &:owed_jod)
+      wealth = point&.wealth
+      base = wealth && [ wealth - debts_total, BigDecimal("0") ].max
+      nisab = point&.nisab
+      due = base && nisab && base >= nisab ? (base * ZakatAssessment::Policy::RATE).round(3) : BigDecimal("0")
+      gold = inputs[:gold][end_on]
+      rates_used = inputs[:fx].transform_values { |daily| daily[end_on] }.compact
+      kind = ZakatAssessment::Nisab.publication_for(end_on) ? :published : :gold_estimate
+
+      PastYear.new(start: start, end_on: end_on, holdings: holdings, debts: debts, wealth: wealth, debts_total: debts_total,
+                   nisab: nisab, nisab_kind: kind, gold_per_gram: gold && gold / ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE,
+                   rates: rates_used, base: base, due: due)
     end
 
     def nisab_on(day, gold)

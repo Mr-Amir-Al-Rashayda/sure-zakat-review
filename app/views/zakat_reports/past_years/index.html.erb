@@ -1,0 +1,58 @@
+<%# Past Hawl years (Dar al-Ifta fatwa 889: Zakat stays due for each year
+    that met the conditions). Years read from the records come first; years
+    the records don't cover take the user's labelled estimate (Islamweb
+    228949) and stay open for review until they have a Nisab figure. Payments
+    are recorded per year and kept apart from what was due. %>
+<% currency = ZakatAssessment::REPORT_CURRENCY %>
+<%= tag.div class: "@container space-y-8 pb-24 lg:pb-12", data: { testid: "zakat-past-years" } do %>
+  <header class="space-y-2">
+    <%= render DS::Link.new(text: t(".back"), href: zakat_report_path, variant: "ghost", size: :sm, icon: "arrow-left") %>
+    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+    <p class="text-sm text-secondary"><%= t(".intro") %></p>
+  </header>
+
+  <section class="space-y-4" aria-labelledby="zakat-record-years">
+    <h2 id="zakat-record-years" class="text-base font-medium text-primary"><%= t(".from_records") %></h2>
+    <% if @years.any? %>
+      <% @years.each do |year| %>
+        <%= render "zakat_reports/past_years/year", year: year, payments: @payments.fetch(year.end_on, []), currency: currency %>
+      <% end %>
+    <% else %>
+      <%= render DS::Card.new do %>
+        <p class="text-sm text-secondary" data-testid="zakat-no-record-years">
+          <%= @evaluation.hawl_info ? t(".none_completed") : t(".hawl_unknown") %>
+        </p>
+      <% end %>
+    <% end %>
+  </section>
+
+  <section id="estimates" class="space-y-4 scroll-mt-20" aria-labelledby="zakat-estimated-years">
+    <div class="space-y-1">
+      <h2 id="zakat-estimated-years" class="text-base font-medium text-primary"><%= t(".estimates_heading") %></h2>
+      <p class="text-sm text-secondary">
+        <%= @first_record ? t(".records_start", date: zakat_date(@first_record)) : t(".records_unknown") %>
+        <%= t(".estimates_intro") %>
+      </p>
+    </div>
+    <% @estimates.each do |estimate| %>
+      <%= render "zakat_reports/past_years/estimate", estimate: estimate, payments: @payments.fetch(estimate.hawl_end_on, []), currency: currency %>
+    <% end %>
+
+    <%= render DS::Card.new(class: "gap-3") do %>
+      <h3 class="text-sm font-medium text-primary"><%= t(".add_estimate") %></h3>
+      <%= styled_form_with model: @estimate, url: zakat_report_past_year_estimates_path, method: :post, class: "space-y-3",
+                           data: { testid: "zakat-estimate-form" } do |f| %>
+        <div class="grid gap-3 @md:grid-cols-2">
+          <%= f.date_field :hawl_end_on, label: t(".estimate_end"), max: @assessment.as_of_date.iso8601, required: true %>
+          <%= f.number_field :wealth, label: t(".estimate_wealth"), min: 0, step: "any", inputmode: "decimal", required: true %>
+          <%= f.number_field :debts, label: t(".estimate_debts"), min: 0, step: "any", inputmode: "decimal" %>
+          <%= f.number_field :nisab, label: t(".estimate_nisab"), min: 0, step: "any", inputmode: "decimal" %>
+        </div>
+        <%= f.text_area :basis, label: t(".estimate_basis"), rows: 2, maxlength: 500, required: true, placeholder: t(".estimate_basis_placeholder") %>
+        <div class="flex justify-end">
+          <%= render DS::Button.new(text: t(".save_estimate"), type: :submit, variant: :success) %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

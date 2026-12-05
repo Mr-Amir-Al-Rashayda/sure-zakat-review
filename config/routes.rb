@@ -509,6 +509,9 @@ Rails.application.routes.draw do
     resource :hawl, only: %i[edit update]
     resource :date, only: %i[edit update]
     resource :date_preview, only: :show
+    resources :past_years, only: :index
+    resources :payments, only: %i[create destroy]
+    resources :past_year_estimates, only: %i[create destroy]
   end
 
   resources :reports, only: %i[index] do

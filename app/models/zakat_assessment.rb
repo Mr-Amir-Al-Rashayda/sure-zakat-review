@@ -22,6 +22,8 @@ class ZakatAssessment < ApplicationRecord
   belongs_to :user
   has_many :account_choices, class_name: "ZakatAccountChoice", dependent: :delete_all
   has_many :debt_items, class_name: "ZakatDebtItem", dependent: :delete_all
+  has_many :payments, class_name: "ZakatPayment", dependent: :delete_all
+  has_many :past_year_estimates, class_name: "ZakatPastYear", dependent: :delete_all
 
   enum :hawl_depletion_status, { not_depleted: "not_depleted", depleted: "depleted", unknown: "unknown" }, prefix: :hawl, validate: { allow_nil: true }
 

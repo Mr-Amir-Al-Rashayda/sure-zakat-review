@@ -1,0 +1,35 @@
+# The user's own estimate for a Hawl year the records in Sure don't cover
+# (Islamweb fatwa 228949: when the records are incomplete, investigate when
+# Nisab was reached and how much was held, and pay what gives a strong
+# presumption of discharge). Always shown as an estimate; without a Nisab
+# figure for that year it stays open for review.
+class ZakatPastYear < ApplicationRecord
+  belongs_to :zakat_assessment
+
+  validates :hawl_end_on, presence: true, uniqueness: { scope: :zakat_assessment_id }
+  validates :wealth, numericality: { greater_than_or_equal_to: 0 }
+  validates :debts, numericality: { greater_than_or_equal_to: 0 }
+  validates :nisab, numericality: { greater_than: 0 }, allow_nil: true
+  validates :basis, presence: true, length: { maximum: 500 }
+  validate :hawl_end_on_in_range
+
+  def base
+    [ wealth - debts, BigDecimal("0") ].max
+  end
+
+  # Zakat due by this estimate, or nil while there is no Nisab to compare with.
+  def due
+    return nil if nisab.nil?
+
+    base >= nisab ? (base * ZakatAssessment::Policy::RATE).round(3) : BigDecimal("0")
+  end
+
+  private
+    def hawl_end_on_in_range
+      return if hawl_end_on.nil?
+
+      errors.add(:hawl_end_on, :out_of_range) unless ZakatAssessment::SUPPORTED_DATES.cover?(hawl_end_on)
+      limit = zakat_assessment&.as_of_date
+      errors.add(:hawl_end_on, :after_report) if limit && hawl_end_on > limit
+    end
+end

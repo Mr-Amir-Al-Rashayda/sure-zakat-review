@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3274,6 +3274,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_170000) do
     t.check_constraint "share_percent > 0::numeric AND share_percent <= 100::numeric", name: "chk_zakat_debt_items_share_percent"
   end
 
+  create_table "zakat_past_years", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "zakat_assessment_id", null: false
+    t.date "hawl_end_on", null: false
+    t.decimal "wealth", precision: 19, scale: 3, null: false
+    t.decimal "debts", precision: 19, scale: 3, default: "0.0", null: false
+    t.decimal "nisab", precision: 19, scale: 3
+    t.string "basis", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["zakat_assessment_id", "hawl_end_on"], name: "index_zakat_past_years_on_zakat_assessment_id_and_hawl_end_on", unique: true
+    t.index ["zakat_assessment_id"], name: "index_zakat_past_years_on_zakat_assessment_id"
+    t.check_constraint "nisab IS NULL OR nisab > 0::numeric", name: "chk_zakat_past_years_nisab"
+    t.check_constraint "wealth >= 0::numeric AND debts >= 0::numeric", name: "chk_zakat_past_years_amounts"
+  end
+
+  create_table "zakat_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "zakat_assessment_id", null: false
+    t.date "hawl_end_on", null: false
+    t.decimal "amount", precision: 19, scale: 3, null: false
+    t.date "paid_on", null: false
+    t.string "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["zakat_assessment_id", "hawl_end_on"], name: "index_zakat_payments_on_zakat_assessment_id_and_hawl_end_on"
+    t.index ["zakat_assessment_id"], name: "index_zakat_payments_on_zakat_assessment_id"
+    t.check_constraint "amount > 0::numeric", name: "chk_zakat_payments_amount"
+  end
+
   create_table "zakat_rate_quotes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "provider", null: false
     t.string "base", null: false
@@ -3508,4 +3536,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_170000) do
   add_foreign_key "zakat_assessments", "users", on_delete: :cascade
   add_foreign_key "zakat_debt_items", "accounts", on_delete: :cascade
   add_foreign_key "zakat_debt_items", "zakat_assessments", on_delete: :cascade
+  add_foreign_key "zakat_past_years", "zakat_assessments", on_delete: :cascade
+  add_foreign_key "zakat_payments", "zakat_assessments", on_delete: :cascade
 end
