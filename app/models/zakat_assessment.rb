@@ -14,7 +14,6 @@ class ZakatAssessment < ApplicationRecord
   LEGACY_METHODOLOGY_VERSION = "PS-CASH-V1".freeze
   INPUTS_VERSION = 2
   REPORT_CURRENCY = "JOD".freeze
-  SUPPORTED_SUBTYPES = %w[checking savings].freeze
   # Dates the report can show in both calendars (Hijri 1317–1528 AH); a
   # mistyped year is rejected instead of breaking every page.
   SUPPORTED_DATES = Date.new(1900, 1, 1)..Date.new(2100, 12, 31)
@@ -42,15 +41,15 @@ class ZakatAssessment < ApplicationRecord
   class << self
     # The accounts the method can read for `user`: the user's finance accounts
     # that are included in reports (closed ones too, for historical dates),
-    # owned by the user in Sure, manual, and ordinary checking or savings, in
-    # any currency. A share grant alone is never enough.
+    # owned by the user in Sure, manual, and cash of any kind (cash, checking,
+    # savings, deposits; any subtype or none), in any currency. A share grant
+    # alone is never enough.
     def eligible_accounts_for(user)
       user.finance_accounts
         .included_in_reports
         .historical
         .manual
         .where(owner_id: user.id, accountable_type: "Depository")
-        .where(accountable_id: Depository.where(subtype: SUPPORTED_SUBTYPES).select(:id))
     end
 
     # The user's own properties and vehicles, in any currency. Each is read
@@ -63,8 +62,8 @@ class ZakatAssessment < ApplicationRecord
         .where(owner_id: user.id, accountable_type: %w[Property Vehicle])
     end
 
-    # The user's own accounts that hold wealth this method cannot read (other
-    # Depository subtypes, linked accounts, investments). Shown as a coverage
+    # The user's own accounts that hold wealth this method cannot read (linked
+    # accounts, investments, crypto and other assets). Shown as a coverage
     # hint only.
     def unsupported_owned_accounts_for(user)
       user.finance_accounts
