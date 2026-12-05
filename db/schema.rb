@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3188,11 +3188,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "purpose"
+    t.string "asset_kind"
+    t.decimal "metal_grams", precision: 12, scale: 3
+    t.decimal "metal_purity", precision: 6, scale: 4
+    t.decimal "metal_price_per_gram", precision: 19, scale: 6
+    t.date "metal_price_on"
+    t.integer "head_count"
+    t.boolean "beyond_custom", default: false, null: false
     t.index ["account_id"], name: "index_zakat_account_choices_on_account_id"
     t.index ["zakat_assessment_id", "account_id"], name: "index_zakat_account_choices_on_assessment_and_account", unique: true
     t.index ["zakat_assessment_id"], name: "index_zakat_account_choices_on_zakat_assessment_id"
+    t.check_constraint "asset_kind IS NULL OR (asset_kind::text = ANY (ARRAY['home'::character varying, 'land'::character varying, 'vehicle'::character varying, 'trade_inventory'::character varying, 'gold'::character varying, 'silver'::character varying, 'sheep_goats'::character varying, 'cattle'::character varying, 'camels'::character varying, 'other'::character varying]::text[]))", name: "chk_zakat_account_choices_asset_kind"
+    t.check_constraint "head_count IS NULL OR head_count > 0", name: "chk_zakat_account_choices_head_count"
     t.check_constraint "interest_amount IS NULL OR interest_amount >= 0::numeric", name: "chk_zakat_account_choices_interest_amount"
-    t.check_constraint "purpose IS NULL OR (purpose::text = ANY (ARRAY['personal'::character varying, 'rental'::character varying, 'operating'::character varying, 'trade'::character varying]::text[]))", name: "chk_zakat_account_choices_purpose"
+    t.check_constraint "metal_grams IS NULL OR metal_grams > 0::numeric", name: "chk_zakat_account_choices_metal_grams"
+    t.check_constraint "metal_price_per_gram IS NULL OR metal_price_per_gram > 0::numeric", name: "chk_zakat_account_choices_metal_price"
+    t.check_constraint "metal_purity IS NULL OR metal_purity > 0::numeric AND metal_purity <= 1::numeric", name: "chk_zakat_account_choices_metal_purity"
+    t.check_constraint "purpose IS NULL OR (purpose::text = ANY (ARRAY['personal'::character varying, 'rental'::character varying, 'operating'::character varying, 'trade'::character varying, 'saving'::character varying, 'jewelry'::character varying, 'grazing'::character varying]::text[]))", name: "chk_zakat_account_choices_purpose"
     t.check_constraint "restricted_amount IS NULL OR restricted_amount >= 0::numeric", name: "chk_zakat_account_choices_restricted_amount"
     t.check_constraint "share_percent IS NULL OR share_percent >= 0::numeric AND share_percent <= 100::numeric", name: "chk_zakat_account_choices_share_percent"
   end

@@ -18,10 +18,9 @@ export default class extends Controller {
       const checked = this.element.querySelector(
         `input[type="radio"][name="${element.dataset.showFor}"]:checked`,
       );
-      element.classList.toggle(
-        "hidden",
-        checked?.value !== element.dataset.showValue,
-      );
+      // show-value may list several answers, separated by spaces.
+      const values = (element.dataset.showValue || "").split(" ");
+      element.classList.toggle("hidden", !values.includes(checked?.value));
     });
   }
 }

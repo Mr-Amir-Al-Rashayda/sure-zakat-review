@@ -210,7 +210,7 @@ class ZakatAssessment::CashReader
     end
 
     def asset?(account)
-      %w[Property Vehicle].include?(account.accountable_type)
+      %w[Property Vehicle OtherAsset].include?(account.accountable_type)
     end
 
     # Values per day from the stored rows, zero before the account's first

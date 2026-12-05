@@ -1,7 +1,9 @@
 <%# locals: (evaluation:) %>
-<%# The user's own properties and vehicles. Each says why it is held; only
-    stock held for sale adds the user's share of its dated valuation in JOD.
-    Personal, rental and operating assets are listed as not counted. %>
+<%# The user's own assets: homes, land, vehicles, trade inventory, gold,
+    silver, livestock and anything else, added here or in Sure. Each says why
+    it is held; what is held for sale or kept as savings adds the user's
+    share of its dated value in JOD. Grazing herds and jewelry beyond what is
+    customary show Needs review and add nothing. %>
 <% lines = evaluation.asset_lines %>
 <section id="zakat-assets" class="space-y-3 scroll-mt-20" aria-labelledby="zakat-assets-heading" data-testid="zakat-assets">
   <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -9,12 +11,8 @@
       <h2 id="zakat-assets-heading" class="text-base font-medium text-primary"><%= t(".heading") %></h2>
       <p class="text-xs text-secondary"><%= t(".hint") %></p>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <%= render DS::Link.new(text: t(".add_property"), variant: "secondary", size: :sm, icon: "plus",
-                              href: new_property_path(return_to: zakat_report_path), data: { testid: "zakat-add-property" }) %>
-      <%= render DS::Link.new(text: t(".add_vehicle"), variant: "secondary", size: :sm, icon: "plus",
-                              href: new_vehicle_path(return_to: zakat_report_path), data: { testid: "zakat-add-vehicle" }) %>
-    </div>
+    <%= render DS::Link.new(text: t(".add_asset"), variant: "secondary", size: :sm, icon: "plus", href: new_zakat_report_asset_path,
+                            data: { turbo_frame: "drawer", turbo_prefetch: false, testid: "zakat-add-asset" }) %>
   </div>
 
   <div class="rounded-xl bg-container shadow-border-xs">
@@ -22,27 +20,42 @@
       <ul class="divide-y divide-subdued">
         <% lines.each do |line| %>
           <% account = line.account %>
+          <% choice = line.choice %>
+          <% kind = line.kind %>
           <li id="zakat-asset-<%= account.id %>" class="flex flex-wrap items-start justify-between gap-3 p-4" data-testid="zakat-asset-row">
-            <div class="min-w-0 flex-1 space-y-1">
-              <p class="truncate font-medium text-primary"><%= account.name %></p>
-              <p class="flex flex-wrap gap-x-2 text-xs text-secondary">
-                <span><%= t(".types.#{account.accountable_type.underscore}") %></span>
-                <span aria-hidden="true">·</span>
-                <span><%= account.currency %></span>
-                <% if line.choice&.purpose %>
-                  <span aria-hidden="true">·</span>
-                  <span><%= t(".purposes.#{line.choice.purpose}") %></span>
-                <% end %>
-                <% if line.purpose == "trade" && line.reading&.ok? %>
-                  <span aria-hidden="true">·</span>
-                  <span class="privacy-sensitive"><%= t(".valued", date: zakat_gregorian(line.reading.balance_date)) %> <%= zakat_amount(line.reading.balance, account.currency) %></span>
-                  <span aria-hidden="true">·</span>
-                  <span><%= zakat_share_label(line.choice) %></span>
-                <% end %>
-              </p>
+            <div class="flex min-w-0 flex-1 items-start gap-3">
+              <%= icon(zakat_asset_icon(kind), size: "sm", color: "current", class: "mt-0.5 shrink-0 text-secondary") %>
+              <div class="min-w-0 space-y-1">
+                <p class="truncate font-medium text-primary"><%= account.name %></p>
+                <p class="flex flex-wrap gap-x-2 text-xs text-secondary">
+                  <span><%= t(".kinds.#{kind}") %></span>
+                  <% if choice&.purpose %>
+                    <span aria-hidden="true">·</span>
+                    <span><%= t(".purpose_labels.#{zakat_asset_group(kind)}.#{choice.purpose}") %></span>
+                  <% end %>
+                  <% if choice&.metal? && choice.pure_grams %>
+                    <span aria-hidden="true">·</span>
+                    <span class="privacy-sensitive"><%= t(".metal_summary", grams: number_with_precision(choice.metal_grams, precision: 3, strip_insignificant_zeros: true),
+                                                          pure: number_with_precision(choice.pure_grams, precision: 3, strip_insignificant_zeros: true)) %></span>
+                  <% elsif choice&.livestock? && choice.head_count %>
+                    <span aria-hidden="true">·</span>
+                    <span><%= t(".head_count", count: choice.head_count) %></span>
+                  <% end %>
+                  <% if line.counted? && !choice.metal? && line.reading&.ok? %>
+                    <span aria-hidden="true">·</span>
+                    <span class="privacy-sensitive"><%= t(".valued", date: zakat_gregorian(line.reading.balance_date)) %> <%= zakat_amount(line.reading.balance, account.currency) %></span>
+                  <% end %>
+                  <% if line.counted? %>
+                    <span aria-hidden="true">·</span>
+                    <span><%= zakat_share_label(choice) %></span>
+                  <% end %>
+                </p>
+              </div>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-2 text-end">
-              <% if line.excluded? %>
+              <% if line.needs_review? %>
+                <span class="text-sm text-warning" data-testid="zakat-asset-contribution"><%= t(".needs_review") %></span>
+              <% elsif line.excluded? %>
                 <span class="text-sm text-secondary" data-testid="zakat-asset-contribution"><%= t(".not_counted") %></span>
               <% elsif line.counted? %>
                 <span class="text-sm font-medium text-primary privacy-sensitive" data-testid="zakat-asset-contribution"><%= zakat_amount(line.contribution_jod, ZakatAssessment::REPORT_CURRENCY) %></span>

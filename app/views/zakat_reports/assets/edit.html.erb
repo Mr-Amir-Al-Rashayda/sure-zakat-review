@@ -1,9 +1,11 @@
-<%# Property or vehicle details: why it is held, and for stock held for sale
-    the user's share of its value. Only stock held for sale counts; a home,
-    a family car, a rented-out flat or equipment used for work do not. %>
+<%# Asset details: why it is held, the facts its kind needs (a metal's
+    weight, purity and price; a herd's head count), and, when it counts, the
+    user's share of its value. %>
 <% as_of = @assessment.as_of_date %>
+<% kind = @choice.asset_kind || ZakatAccountChoice.kind_for(@account) %>
+<% scope = "zakat_account_choice" %>
 <%= render DS::Dialog.new(variant: :drawer) do |dialog| %>
-  <% dialog.with_header(title: t(".title"), subtitle: "#{@account.name} · #{@account.currency}") %>
+  <% dialog.with_header(title: t(".title"), subtitle: "#{@account.name} · #{t("zakat_reports.assets.kinds.#{kind}")}") %>
   <% dialog.with_body do %>
     <%= styled_form_with model: @choice, url: zakat_report_asset_path(@account), method: :patch,
                          class: "space-y-5", data: { controller: "zakat-form", testid: "zakat-asset-form" } do |f| %>
@@ -17,31 +19,27 @@
         <% end %>
       <% end %>
 
-      <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
-        <p class="text-secondary"><%= t(".value_on", date: zakat_date(as_of)) %></p>
-        <% if @balance %>
-          <p class="font-medium text-primary privacy-sensitive"><%= zakat_amount(@balance, @account.currency) %></p>
-          <p class="text-xs text-secondary"><%= t(".valued_on", date: zakat_gregorian(@reading.balance_date)) %></p>
-        <% else %>
-          <p class="text-primary"><%= t(".no_valuation") %></p>
+      <% if ZakatAccountChoice::METALS.include?(kind) %>
+        <%= render "zakat_reports/assets/metal_fields", form: f, kind: kind %>
+      <% else %>
+        <div class="rounded-lg bg-surface-inset p-3 text-sm space-y-1">
+          <p class="text-secondary"><%= t(".value_on", date: zakat_date(as_of)) %></p>
+          <% if @balance %>
+            <p class="font-medium text-primary privacy-sensitive"><%= zakat_amount(@balance, @account.currency) %></p>
+            <p class="text-xs text-secondary"><%= t(".valued_on", date: zakat_gregorian(@reading.balance_date)) %></p>
+          <% else %>
+            <p class="text-primary"><%= t(".no_valuation") %></p>
+          <% end %>
+        </div>
+        <% if ZakatAccountChoice::LIVESTOCK.include?(kind) %>
+          <%= f.number_field :head_count, label: t("zakat_reports.assets.new.head_count"), min: 1, step: 1, required: true %>
         <% end %>
-      </div>
+      <% end %>
 
-      <fieldset class="space-y-1">
-        <legend class="text-sm font-medium text-primary"><%= t(".purpose_legend") %></legend>
-        <% ZakatAccountChoice::PURPOSES.each do |purpose| %>
-          <label class="flex items-start gap-3 rounded-lg px-2 py-1.5 text-sm text-primary hover:bg-surface-hover">
-            <%= f.radio_button :purpose, purpose, class: "mt-0.5", data: { action: "change->zakat-form#refresh" } %>
-            <span>
-              <span class="block"><%= t(".purposes.#{purpose}.label") %></span>
-              <span class="block text-xs text-secondary"><%= t(".purposes.#{purpose}.hint") %></span>
-            </span>
-          </label>
-        <% end %>
-      </fieldset>
+      <%= render "zakat_reports/assets/purpose_fields", form: f, kind: kind, scope: scope, selected: @choice.purpose %>
 
-      <fieldset class="<%= "hidden" unless @choice.purpose_trade? %> space-y-2" data-zakat-form-target="conditional"
-                data-show-for="zakat_account_choice[purpose]" data-show-value="trade">
+      <fieldset class="<%= "hidden" unless @choice.counted_purpose? %> space-y-2" data-zakat-form-target="conditional"
+                data-show-for="<%= scope %>[purpose]" data-show-value="<%= ZakatAccountChoice::COUNTED_PURPOSES.join(" ") %>">
         <legend class="text-sm font-medium text-primary"><%= t(".share_legend") %></legend>
         <%= render "zakat_reports/shares/fields", form: f, choice: @choice, account: @account, balance: @balance, quote: @quote,
                    preview_url: preview_zakat_report_asset_path(@account) %>

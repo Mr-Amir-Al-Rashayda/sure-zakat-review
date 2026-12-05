@@ -30,8 +30,12 @@ class ZakatAssessment::Evaluation
   # counted: held for sale and read; excluded: personal, rental or operating.
   AssetLine = Data.define(:choice, :account, :reading, :purpose, :share, :owned, :quote, :contribution_jod, :reason) do
     def ok? = reason.nil?
-    def counted? = ok? && purpose == "trade"
-    def excluded? = ok? && purpose.present? && purpose != "trade"
+    def counted? = ok? && ZakatAccountChoice::COUNTED_PURPOSES.include?(purpose)
+    def excluded? = ok? && purpose.present? && !ZakatAccountChoice::COUNTED_PURPOSES.include?(purpose)
+    def kind = ZakatAccountChoice.kind_for(account, choice)
+    # Excluded by its purpose, but the ruling for it is not settled here:
+    # grazing livestock, and jewelry beyond what is customary.
+    def needs_review? = excluded? && (purpose == "grazing" || (purpose == "jewelry" && choice.beyond_custom?))
     def native_currency = account.currency
   end
 
@@ -147,7 +151,7 @@ class ZakatAssessment::Evaluation
     def compute
       snapshot = cash_reader.snapshot
       assets = assessment.eligible_assets.includes(:accountable).alphabetically.to_a
-      trade_assets = assets.select { |account| assessment.choice_for(account)&.purpose_trade? }
+      trade_assets = assets.select { |account| assessment.choice_for(account)&.counted_purpose? }
       @data_status, @stale_accounts = cash_reader.freshness(debt_reader.liability_accounts + trade_assets)
       @undecided_accounts = assessment.undecided_accounts.to_a
       @reasons = []
@@ -225,8 +229,10 @@ class ZakatAssessment::Evaluation
 
       return line.(reason: :purpose_unanswered) if choice&.purpose.nil?
       return line.(reason: :purpose_not_for_date) unless choice.ownership_applies_on?(as_of)
-      # Personal use, rental and operating assets are not Zakat on trade.
-      return line.(reason: nil, purpose: choice.purpose, contribution: BigDecimal("0")) unless choice.purpose_trade?
+      # Personal use, rental, operating assets, customary jewelry and herds
+      # whose ruling is not settled here are not counted.
+      return line.(reason: nil, purpose: choice.purpose, contribution: BigDecimal("0")) unless choice.counted_purpose?
+      return metal_line(account, choice, line) if choice.metal?
 
       reading = cash_reader.read_asset(account, as_of)
       share = choice.share_fraction
@@ -237,7 +243,31 @@ class ZakatAssessment::Evaluation
       reason ||= rate_reason(quote) if owned&.positive?
       contribution = (owned.zero? ? BigDecimal("0") : owned * quote.rate) if reason.nil?
 
-      line.(reason: reason, purpose: "trade", share: share, owned: owned, quote: quote, contribution: contribution)
+      line.(reason: reason, purpose: choice.purpose, share: share, owned: owned, quote: quote, contribution: contribution)
+    end
+
+    # Gold or silver kept as savings or for trade: its pure grams at the
+    # dated price per gram in JOD (gold from the day's published gold price
+    # unless the user gave one; silver from the price the user gave), at the
+    # user's share (Fatawa vol. 6, p. 65; Israa 116, p. 55).
+    def metal_line(account, choice, line)
+      share = choice.share_fraction
+      return line.(reason: :share_unanswered, purpose: choice.purpose) if share.nil?
+      return line.(reason: :metal_details_missing, purpose: choice.purpose) if choice.pure_grams.nil?
+
+      quote = nil
+      price = choice.metal_price_per_gram
+      if price.nil? && choice.kind_gold?
+        quote = rates.quote(ZakatAssessment::Rates::GOLD, on: as_of)
+        reason = rate_reason(quote)
+        return line.(reason: reason, purpose: choice.purpose, share: share, quote: quote) if reason
+
+        price = quote.rate / ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE
+      end
+      return line.(reason: :metal_price_missing, purpose: choice.purpose, share: share) if price.nil?
+
+      owned = choice.pure_grams * share
+      line.(reason: nil, purpose: choice.purpose, share: share, owned: owned, quote: quote, contribution: owned * price)
     end
 
     # --- Debts ------------------------------------------------------------
@@ -269,7 +299,7 @@ class ZakatAssessment::Evaluation
     def evaluate_hawl
       unknown = ZakatAssessment::Policy::Hawl.unknown
       contributors = account_lines.map { |line| [ line.account, line.choice ] } +
-        asset_lines.select { |line| line.choice&.purpose_trade? }.map { |line| [ line.account, line.choice ] }
+        asset_lines.select { |line| line.choice&.counted_purpose? }.map { |line| [ line.account, line.choice ] }
       return unknown if contributors.empty?
 
       accounts = contributors.map(&:first)
@@ -361,7 +391,7 @@ class ZakatAssessment::Evaluation
 
         trade = choice.purpose.present?
         # Stock counts only on days it is held for sale.
-        next BigDecimal("0") if trade && !(choice.purpose_trade? && choice.ownership_applies_on?(day))
+        next BigDecimal("0") if trade && !(choice.counted_purpose? && choice.ownership_applies_on?(day))
 
         share = choice.ownership_applies_on?(day) ? choice.share_fraction : nil
         break nil if share.nil?
@@ -425,7 +455,23 @@ class ZakatAssessment::Evaluation
       if hawl_info && asset_lines.any? { |line| line.counted? && line.choice.ownership_effective_on && line.choice.ownership_effective_on > hawl_info.cycle_start }
         list << :asset_hawl_unconfirmed
       end
+      list << :livestock_needs_review if asset_lines.any? { |line| line.needs_review? && line.purpose == "grazing" }
+      list << :jewelry_needs_review if asset_lines.any? { |line| line.needs_review? && line.purpose == "jewelry" }
+      list << :metal_price_entered if asset_lines.any? { |line| line.counted? && line.choice.metal? && line.choice.metal_price_per_gram }
+      list << :silver_own_nisab if silver_meets_own_nisab?
       list
+    end
+
+    # Silver is counted with the money against the gold-based Nisab; when the
+    # silver alone weighs 595 g pure or more but the total stays below that
+    # Nisab, the silver Nisab (Israa 116, p. 55) is flagged for review.
+    SILVER_NISAB_GRAMS = BigDecimal("595")
+
+    def silver_meets_own_nisab?
+      silver = asset_lines.select { |line| line.counted? && line.choice.kind_silver? }.sum(BigDecimal("0")) { |line| line.owned || 0 }
+      return false if silver < SILVER_NISAB_GRAMS || nisab.amount.nil?
+
+      (known_cash_total + known_trade_total - known_debt_total) < nisab.amount
     end
 
     def overall_status

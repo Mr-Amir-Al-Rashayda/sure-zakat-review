@@ -51,9 +51,15 @@ en:
       hawl_needs_confirmation: Something about your Hawl needs confirming.
       hawl_past_due: Your Hawl completed on %{due_date}; this figure is for a later date.
       view_due_date: View that date
+      livestock_needs_review: Grazing livestock isn't included. No Palestinian ruling on livestock has been cited here yet; review it with a scholar.
+      jewelry_needs_review: Some jewelry is more than is customary; whether it counts needs review with a scholar.
+      metal_price_entered: A metal is valued at a price per gram you entered.
+      silver_own_nisab: Your silver alone reaches its own Nisab (595 g pure) though your total is below the gold-based Nisab; this needs review.
       asset_hawl_unconfirmed: Something held for sale became stock after this Hawl year began, so its Hawl isn't confirmed.
     reasons:
       fallback: Something needs your review.
+      metal_details_missing: Add the weight and purity of %{name}.
+      metal_price_missing: Add a dated price per gram for %{name}.
       no_accounts: No accounts are included in this report.
       selection_needs_review: An account in this report can no longer be used. Review the accounts.
       new_accounts: You have accounts that aren't in this report or left out yet.
@@ -97,6 +103,8 @@ en:
       add_valuation: Add a valuation
     line_reasons:
       fallback: Needs review
+      metal_details_missing: Weight or purity missing
+      metal_price_missing: Price per gram missing
       ownership_unanswered: Share not set
       ownership_not_for_date: Share not set for this date
       details_unanswered: Interest question
@@ -400,7 +408,7 @@ en:
       - Property and vehicles count only when held for sale, at your share of their latest valuation in Sure on or before the date.
       - Debts count only when already due and unpaid on the date, never a loan's whole balance.
       - Unseparated bank interest in your share is left out when you give the amount.
-      - Gold, investments, amounts owed to you and other wealth aren't included.
+      - Investments, amounts owed to you and wealth not listed in Cash or Assets aren't included. Grazing livestock is listed for review only.
       - This is a calculation aid, not a fatwa. For your own case, ask a qualified scholar.
     providers:
       frankfurter_PMA: Palestine Monetary Authority (via Frankfurter)
@@ -496,9 +504,11 @@ en:
       R01: Cash Nisab is valued in gold (85 g of 24-karat gold); the dated figure and its source are shown separately.
       R02: The Hawl is a lunar year; Zakat is 2.5% of the wealth held at its end.
       R03: Debt that is not yet due does not cancel Zakat by itself; only debt due on the date is deducted.
+      R04: Gold and silver kept as savings or for trade count at their pure weight (85 g gold, 595 g silver on their own) and are added to your money; customary jewelry worn is not counted, and jewelry beyond custom needs review.
       R15: For cash, the two ends of the Hawl count; a dip during the year keeps the due date unless the wealth runs out entirely.
       R05: A personal home is excluded, property held for sale is valued at market, and the rented-out asset itself is excluded (its rent is in your cash).
       R06: Equipment used for work is not stock; goods held for sale are valued at market.
+      R07: Livestock held for sale counts once, as goods for sale. No Palestinian ruling on grazing livestock is cited here, so a grazing herd shows Needs review and adds nothing.
     sources:
       S03: Dar al-Ifta / Higher Fatwa Council, Nisab and Zakat al-Fitr announcement for 1447 AH / 2026 (23 Feb 2026)
       S04: Palestinian Dar al-Ifta, fatwa 891 on mixed wealth and due debt
@@ -509,6 +519,7 @@ en:
       S21: Higher Fatwa Council, decision on interest from a riba-based bank (23 Oct 2025)
       S07: Palestinian Dar al-Ifta, Fatawa vol. 6 (1444 AH / 2022), gold, property and trade, pp. 65-68
       S08: Palestinian Dar al-Ifta, fatwa 887 on land held for trade
+      S22: Dar al-Ifta, Israa magazine no. 116 (Ramadan 1435 AH / 2014), "How is gold zakated", p. 55
     shares:
       percent: My share (%)
       amount: Your share (JOD)
@@ -521,43 +532,110 @@ en:
         percent_out_of_range: The percentage must be between 0 and 100.
         not_a_number: Type a number.
     assets:
-      heading: Properties
-      hint: Only property or vehicles held for sale count, at your share of their value.
-      add_property: Add property
-      add_vehicle: Add vehicle
-      types:
-        property: Property
+      heading: Assets
+      hint: Homes, land, vehicles, gold, silver, livestock and more. Only what is held for sale or kept as savings counts, at your share of its dated value.
+      add_asset: Add asset
+      kinds:
+        home: Home or apartment
+        land: Land
         vehicle: Vehicle
-      purposes:
-        personal: Personal use
-        rental: Rented out
-        operating: Used for work
-        trade: Held for sale
+        trade_inventory: Trade inventory
+        gold: Gold
+        silver: Silver
+        sheep_goats: Sheep or goats
+        cattle: Cattle
+        camels: Camels
+        other: Other
+      placeholders:
+        home: Family apartment
+        land: Plot in the village
+        vehicle: Family car
+        trade_inventory: Shop stock
+        gold: Wedding jewelry
+        silver: Silver set
+        sheep_goats: Flock
+        cattle: Cows
+        camels: Camels
+        other: Collection
+      purpose_labels:
+        property:
+          personal: Personal use
+          rental: Rented out
+          operating: Used for work
+          trade: Held for sale
+          saving: Kept as savings
+        metal:
+          jewelry: Jewelry I wear
+          saving: Kept as savings
+          trade: Held for trade
+        livestock:
+          grazing: Grazing herd
+          personal: Fed, kept for the household
+          operating: Working animals
+          trade: Held for sale
+      purpose_hints:
+        property:
+          personal: Where you live, land for your own home, a family car. Not counted, whatever its value (Fatawa vol. 6, pp. 66-67).
+          rental: The property itself isn't counted; rent you receive is counted with your cash once it completes a Hawl (Fatawa vol. 6, p. 67).
+          operating: Business premises, production machines, a work vehicle. Not counted; the stock a business sells is (Fatawa vol. 6, p. 67).
+          trade: Counted at your share of its market value on the report date (Fatawa vol. 6, pp. 66-67).
+          saving: Land or other property kept to save or invest. Counted like goods for sale, at your share of its value (Fatawa vol. 6, p. 66).
+        metal:
+          jewelry: Jewelry worn as is customary, including mahr and wedding gifts. Not counted; Dar al-Ifta prefers this view (Fatawa vol. 6, p. 65).
+          saving: Gold or silver kept for later or for a child. Added to your money and counted (Fatawa vol. 6, p. 65).
+          trade: Bullion or jewelry held to sell. Counted at its value (Fatawa vol. 6, p. 65).
+        livestock:
+          grazing: Animals that graze most of the year. No Palestinian ruling on livestock is cited here yet, so this shows Needs review and adds nothing.
+          personal: Animals you feed, kept for the household. Not counted as a grazing herd; review with a scholar if unsure.
+          operating: Animals used for work. Not counted as a grazing herd; review with a scholar if unsure.
+          trade: Animals bought to sell. Counted once, as goods for sale at their market value (Fatawa vol. 6, p. 67).
       valued: 'Valued %{date}:'
       not_counted: Not counted
+      needs_review: Needs review
+      metal_summary: "%{grams} g, %{pure} g pure"
+      head_count:
+        one: 1 head
+        other: "%{count} head"
       details: Details
       details_label: Details for %{name}
-      none: No properties or vehicles in Sure.
+      none: No assets yet. Add a home, land, gold or anything else you own.
+      form:
+        purpose_legend: Why do you hold it?
+        beyond_custom: It's more than is customary to own
+        beyond_custom_hint: Jewelry beyond what is customary needs review with a scholar; it adds nothing until then.
+        metal_grams: Weight in grams (without stones)
+        metal_purity:
+          gold: Karat
+          silver: Fineness
+        metal_price:
+          gold: Price per gram in JOD (optional)
+          silver: Price per gram in JOD
+        metal_price_on: Date of that price
+        metal_rule:
+          gold: Gold's own Nisab is 85 g of pure gold (Israa 116, p. 55). Gold kept as savings is added to your money and compared with the gold-based Nisab (Fatawa vol. 6, p. 65). Leave the price blank to use the day's published gold price.
+          silver: Silver's own Nisab is 595 g of pure silver (Israa 116, p. 55). It is added to your money and compared with the gold-based Nisab; if your silver alone reaches 595 g while your total does not, the report asks for review.
+      new:
+        title: Add asset
+        subtitle: What would you like to add?
+        errors_title: Please check these details
+        name: Name
+        value: Market value
+        currency: Currency
+        valued_on: Value on
+        metal_value: Value (optional)
+        metal_value_hint: Leave blank to work it out from the weight and price.
+        head_count: Number of animals
+        share_percent: My share (%)
+        change_kind: Choose another type
+        save: Add asset
+      create:
+        added: "%{name} added."
       edit:
-        title: Property details
+        title: Asset details
         errors_title: Please check these details
         value_on: Value on %{date}
         valued_on: From the valuation of %{date}
         no_valuation: No valuation in Sure on or before this date.
-        purpose_legend: Why do you hold it?
-        purposes:
-          personal:
-            label: Personal use
-            hint: Your home, a family car. Not counted.
-          rental:
-            label: Rented out
-            hint: The asset isn't counted; rent you received is in your cash.
-          operating:
-            label: Used for work
-            hint: Equipment, a work vehicle, business premises. Not counted.
-          trade:
-            label: Held for sale
-            hint: Stock you bought to sell. Counted at its market value.
         share_legend: How much of it is yours?
         dated_change: Did this change on a date? (optional)
         effective_on: Applies from (optional)

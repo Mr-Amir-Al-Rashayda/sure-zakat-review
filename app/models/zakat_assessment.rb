@@ -59,7 +59,7 @@ class ZakatAssessment < ApplicationRecord
       user.finance_accounts
         .included_in_reports
         .historical
-        .where(owner_id: user.id, accountable_type: %w[Property Vehicle])
+        .where(owner_id: user.id, accountable_type: %w[Property Vehicle OtherAsset])
     end
 
     # The user's own accounts that hold wealth this method cannot read (linked

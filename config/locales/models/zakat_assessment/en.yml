@@ -1,5 +1,34 @@
 ---
 en:
+  activemodel:
+    attributes:
+      zakat_assessment/new_asset:
+        kind: Type
+        name: Name
+        value: Value
+        currency: Currency
+        valued_on: Value on
+        purpose: Why you hold it
+        share_percent: My share (%)
+        metal_grams: Weight in grams
+        metal_purity: Purity
+        metal_price_per_gram: Price per gram
+        metal_price_on: Date of the price
+        head_count: Number of animals
+    errors:
+      models:
+        zakat_assessment/new_asset:
+          attributes:
+            value:
+              no_gold_price: has no published gold price for that date yet; enter the value or a price per gram
+            valued_on:
+              after_report: can't be after the report date
+            metal_price_on:
+              after_report: can't be after the report date
+            purpose:
+              inclusion: needs an answer
+            metal_purity:
+              inclusion: needs an answer
   activerecord:
     attributes:
       zakat_assessment:
@@ -21,6 +50,11 @@ en:
         interest_status: Unseparated bank interest
         interest_amount: Interest amount
         purpose: Why you hold it
+        metal_grams: Weight in grams
+        metal_purity: Purity
+        metal_price_per_gram: Price per gram
+        metal_price_on: Date of the price
+        head_count: Number of animals
       zakat_debt_item:
         name: Creditor or description
         amount: Amount
@@ -57,6 +91,7 @@ en:
               inclusion: needs an answer
             purpose:
               blank: needs an answer
+              inclusion: isn't one this kind of asset can have
         zakat_debt_item:
           out_of_range: must be between 1900 and 2100
           attributes:

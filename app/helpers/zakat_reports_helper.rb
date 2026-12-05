@@ -4,8 +4,10 @@ module ZakatReportsHelper
     "R01" => %w[S03 S05],
     "R02" => %w[S04 S06],
     "R03" => %w[S04],
+    "R04" => %w[S07 S22],
     "R05" => %w[S07 S08],
     "R06" => %w[S07],
+    "R07" => %w[],
     "R15" => %w[S15 S20]
   }.freeze
 
@@ -18,7 +20,8 @@ module ZakatReportsHelper
     "S08" => "https://www.darifta.ps/fatawa/showfatwa.php?subfatwa=زكاة+الأرض+المعدة+للتجارة",
     "S15" => "https://www.fatawah.net/topic-details/fatwah/189/__",
     "S20" => "https://journals.iugaza.edu.ps/index.php/IUGJSLS/article/download/8649/3652/0#page=17",
-    "S21" => "https://www.darifta.ps/majles/show.php?id=473#page=1"
+    "S21" => "https://www.darifta.ps/majles/show.php?id=473#page=1",
+    "S22" => "https://www.darifta.ps/israamagazine/116/116/files/israa-116.pdf#page=56"
   }.freeze
 
   ZAKAT_PROVIDER_URLS = {
@@ -35,7 +38,7 @@ module ZakatReportsHelper
     review_needed: :amber
   }.freeze
 
-  ASSET_TYPES = %w[Property Vehicle].freeze
+  ASSET_TYPES = %w[Property Vehicle OtherAsset].freeze
 
   # "8,000.000 JOD": the currency's own minor units and its ISO code, never a
   # symbol.
@@ -114,7 +117,7 @@ module ZakatReportsHelper
     case reason.key
     when :ownership_unanswered, :ownership_not_for_date, :share_unanswered
       [ t("zakat_reports.fixes.set_share"), zakat_details_path(subject), drawer ]
-    when :details_unanswered, :interest_amount_missing, :interest_exceeds_share
+    when :details_unanswered, :interest_amount_missing, :interest_exceeds_share, :metal_details_missing, :metal_price_missing
       [ t("zakat_reports.fixes.answer"), zakat_details_path(subject), drawer ]
     when :purpose_unanswered, :purpose_not_for_date
       [ t("zakat_reports.fixes.set_purpose"), zakat_details_path(subject), drawer ]
@@ -200,6 +203,23 @@ module ZakatReportsHelper
     return 0 if value.nil? || scale.nil? || scale.zero?
 
     [ [ (value / scale * 100).to_f, 0 ].max, 100 ].min.round(2)
+  end
+
+  # Which set of purpose labels and rulings an asset kind uses.
+  def zakat_asset_group(kind)
+    if ZakatAccountChoice::METALS.include?(kind) then "metal"
+    elsif ZakatAccountChoice::LIVESTOCK.include?(kind) then "livestock"
+    else "property"
+    end
+  end
+
+  ZAKAT_ASSET_ICONS = {
+    "home" => "home", "land" => "map", "vehicle" => "car", "trade_inventory" => "package", "gold" => "gem", "silver" => "coins",
+    "sheep_goats" => "paw-print", "cattle" => "beef", "camels" => "tent", "other" => "box"
+  }.freeze
+
+  def zakat_asset_icon(kind)
+    ZAKAT_ASSET_ICONS.fetch(kind, "box")
   end
 
   # The eligible base as a percentage of Nisab, cut (not rounded) to one
