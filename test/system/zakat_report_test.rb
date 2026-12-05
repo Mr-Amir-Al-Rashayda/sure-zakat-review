@@ -99,4 +99,27 @@ class ZakatReportTest < ApplicationSystemTestCase
     overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert_operator overflow, :<=, 0, "the report must not scroll sideways on a phone"
   end
+
+  test "Add cash held elsewhere saves through Sure's Add account flow and comes back to the report" do
+    visit zakat_report_path
+    within("#zakat-accounts") { click_on "Add cash held elsewhere", match: :first } # the section header's button
+    within "#modal" do
+      click_on "Cash"
+      click_on "Enter account balance"
+      fill_in "Account name", with: "Cash at home"
+      fill_in "account[balance]", with: "750"
+      find("form [type=submit]").click
+    end
+
+    assert_current_path zakat_report_path
+    within "[data-testid=zakat-new-accounts]" do
+      assert_text "Cash at home"
+      click_on "Add"
+    end
+    within "[data-testid=zakat-account-rows]" do
+      assert_text "Cash at home"
+    end
+    assert_no_selector "[data-testid=zakat-new-accounts]", text: "Cash at home"
+    assert zakat_user.family.accounts.find_by!(name: "Cash at home").manual?
+  end
 end
