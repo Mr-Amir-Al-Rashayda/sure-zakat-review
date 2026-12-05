@@ -25,7 +25,7 @@ const AXIS_BAND = 22;
 const HIJRI_BAND = 18;
 
 // The Zakat report's day-by-day chart: the user's Zakatable wealth (a line
-// with a light wash) against each day's Nisab (a dashed line), on one JOD
+// with a light wash) against each day's Nisab (a smooth line), on one JOD
 // axis. On days below Nisab the shortfall between the two is shaded; the
 // Hawl's start, the report date and
 // its completion are marked; Hijri months run under the Gregorian axis, the
@@ -85,6 +85,21 @@ export default class extends Controller {
       hijri: p.h,
     }));
     if (points.length === 0) return null;
+
+    // The line is drawn through each day's 7-day centred average of the
+    // Nisab, so day-to-day moves in the gold price read as a trend. The
+    // readout and the table keep each day's exact figure.
+    for (const [index, point] of points.entries()) {
+      if (point.nisab == null) {
+        point.nisabLine = null;
+        continue;
+      }
+      const nearby = points
+        .slice(Math.max(0, index - 3), index + 4)
+        .map((p) => p.nisab)
+        .filter((value) => value != null);
+      point.nisabLine = d3.mean(nearby);
+    }
 
     return {
       points,
@@ -229,19 +244,32 @@ export default class extends Controller {
           .y0(plotBottom)
           .y1((p) => y(p.wealth)),
       );
-    // The shortfall: between the wealth line and the Nisab on days with
-    // money below Nisab. A day after such a run closes its last step.
+    // The Nisab as one smooth line (each day's 7-day average, see
+    // _prepare) through the middle of each day, held flat to both ends.
+    const middle = (date) =>
+      x(date) + (x(d3.timeDay.offset(date, 1)) - x(date)) / 2;
+    const nisabPoints = [
+      { px: x(data.points[0].date), nisab: data.points[0].nisabLine },
+      ...data.points.map((p) => ({ px: middle(p.date), nisab: p.nisabLine })),
+      { px: x(points[points.length - 1].date), nisab: last.nisabLine },
+    ];
+    const nisabCurve = d3.curveMonotoneX;
+
+    // The shortfall: between the wealth line and the Nisab line, only on
+    // days the money was really below that day's Nisab (and not all gone).
+    // A day after such a run closes its last step.
     const below = (p) =>
       p != null &&
       p.wealth != null &&
       p.nisab != null &&
       p.wealth > 0 &&
       p.wealth < p.nisab;
+    const clipId = `zakat-shortfall-${Math.random().toString(36).slice(2)}`;
     series
+      .append("clipPath")
+      .attr("id", clipId)
       .append("path")
       .datum(points)
-      .attr("fill", BELOW_COLOR)
-      .attr("fill-opacity", 0.35)
       .attr(
         "d",
         d3
@@ -250,7 +278,23 @@ export default class extends Controller {
           .curve(d3.curveStepAfter)
           .x((p) => x(p.date))
           .y0((p, i) => y(below(p) ? p.wealth : points[i - 1].wealth))
-          .y1((p, i) => y(below(p) ? p.nisab : points[i - 1].nisab)),
+          .y1(0),
+      );
+    series
+      .append("path")
+      .datum(nisabPoints)
+      .attr("clip-path", `url(#${clipId})`)
+      .attr("fill", BELOW_COLOR)
+      .attr("fill-opacity", 0.35)
+      .attr(
+        "d",
+        d3
+          .area()
+          .defined(hasNisab)
+          .curve(nisabCurve)
+          .x((p) => p.px)
+          .y0(plotBottom)
+          .y1((p) => y(p.nisab)),
       );
     series
       .append("path")
@@ -271,19 +315,20 @@ export default class extends Controller {
       );
     series
       .append("path")
-      .datum(points)
+      .datum(nisabPoints)
       .attr("class", "text-primary")
       .attr("fill", "none")
       .attr("stroke", "currentColor")
       .attr("stroke-width", 2)
-      .attr("stroke-dasharray", "6 4")
+      .attr("stroke-linejoin", "round")
+      .attr("stroke-linecap", "round")
       .attr(
         "d",
         d3
           .line()
           .defined(hasNisab)
-          .curve(d3.curveStepAfter)
-          .x((p) => x(p.date))
+          .curve(nisabCurve)
+          .x((p) => p.px)
           .y((p) => y(p.nisab)),
       );
   }
@@ -492,8 +537,8 @@ export default class extends Controller {
         .style("display", point.wealth == null ? "none" : null);
       nisabDot
         .attr("cx", px)
-        .attr("cy", point.nisab == null ? -99 : y(point.nisab))
-        .style("display", point.nisab == null ? "none" : null);
+        .attr("cy", point.nisabLine == null ? -99 : y(point.nisabLine))
+        .style("display", point.nisabLine == null ? "none" : null);
 
       this._fillTooltip(point, data);
       tooltip.classList.remove("hidden");
@@ -575,7 +620,7 @@ export default class extends Controller {
     row(
       point.nisab,
       labels.nisab,
-      "border-t-2 border-dashed border-current text-primary",
+      "h-0.5 rounded-full bg-current text-primary",
     );
 
     if (point.wealth != null && point.nisab != null) {
