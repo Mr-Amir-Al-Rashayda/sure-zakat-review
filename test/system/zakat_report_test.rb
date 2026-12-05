@@ -92,6 +92,12 @@ class ZakatReportTest < ApplicationSystemTestCase
     # The day-by-day chart draws, and the keyboard moves its readout.
     chart = find("[data-zakat-hawl-chart-target=canvas] svg")
     assert_selector "[data-zakat-hawl-chart-target=canvas] svg path", minimum: 3
+    # The report date (solid) and the Hawl's completion (dashed) read apart, each with its date.
+    within("[data-zakat-hawl-chart-target=canvas]") do
+      assert_selector "svg text", text: /\AReport date · \d{1,2} [A-Z][a-z]{2} \d{4}\z/
+      assert_selector "svg text", text: /\AHawl completes · \d{1,2} [A-Z][a-z]{2} \d{4}\z/
+      assert_selector "svg line[stroke-dasharray='4 3']", minimum: 1, visible: :all # a vertical hairline has no width
+    end
     chart.send_keys(:arrow_left)
     within "[data-testid=zakat-hawl-chart]" do
       assert_selector ".chart-tooltip", text: "Your wealth"

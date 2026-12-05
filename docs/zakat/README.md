@@ -465,8 +465,14 @@ the readout and table keep the exact figure), on one JOD axis.
   shaded; a note says that a dip does not restart the Hawl, only reaching
   zero does.
 - The Hawl's start (*Reached Nisab*, or *Hawl year starts* at an
-  anniversary), the report date and the completion are marked; a completion
-  still ahead is dashed.
+  anniversary), the report date and the completion are marked at their true
+  dates, each label with its date (*Report date · 29 Nov 2026*). The report
+  date is a solid line, the completion a lighter dashed one, the start a
+  thin line, so they read apart without colour. The labels sit over their
+  lines in one row when they all fit; otherwise (close dates, a phone) they
+  move together to a compact key above the chart, each with a sample of its
+  line. When the Hawl completes on the report date there is one marker,
+  *Report date · Hawl completes*.
 - The Hijri months run under the Gregorian axis; the months of the Hawl year
   are filled. Their short names show when they fit, full names on hover.
 - It covers a month before the Hawl year up to the later of its end and the

@@ -18,9 +18,14 @@ const BELOW_COLOR = "var(--color-warning)";
 const GRID_COLOR = "var(--color-tertiary)";
 const SURFACE = "var(--color-container)";
 
-// Row positions above the plot for the marker labels (two rows, so labels
-// of close dates do not overlap), and the band of Hijri months below it.
-const LABEL_ROWS = [32, 16];
+// Where the marker labels sit above the plot (one row, each label over its
+// own line), and the band of Hijri months below it. When they don't all
+// fit side by side there, they move to a compact key above the chart
+// (KEY_LINE high per line), each with a sample of its line.
+const LABEL_ROW = 28;
+const KEY_LINE = 16;
+const KEY_SAMPLE = 16;
+const LABEL_FONT_SIZE = 11;
 const AXIS_BAND = 22;
 const HIJRI_BAND = 18;
 
@@ -151,6 +156,8 @@ export default class extends Controller {
       .scaleTime()
       .domain([data.from, d3.timeDay.offset(data.to, 1)])
       .range([margin.left, width - margin.right]);
+    const markerLayout = this._layoutMarkers(data, x, margin, width);
+    margin.top = markerLayout.top;
     const maxValue =
       d3.max(data.points, (p) => Math.max(p.wealth ?? 0, p.nisab ?? 0)) || 1;
     const y = d3
@@ -175,7 +182,7 @@ export default class extends Controller {
 
     this._drawGrid(svg, y, margin, width);
     this._drawSeries(svg, data, x, y, plotBottom);
-    this._drawMarkers(svg, data, x, y, margin, plotBottom, width);
+    this._drawMarkers(svg, data, x, y, plotBottom, markerLayout);
     this._drawAxis(svg, x, plotBottom, compact);
     this._drawHijri(svg, data, x, plotBottom, margin);
     this._drawInteraction(svg, data, x, y, margin, plotBottom, width);
@@ -336,67 +343,150 @@ export default class extends Controller {
       );
   }
 
-  // A hairline per marked date with its label above the plot, on the lower
-  // row unless that would overlap the label before it; a dot where the
-  // wealth line meets the Hawl start and the report date.
-  _drawMarkers(svg, data, x, y, margin, plotBottom, width) {
-    const group = svg.append("g").attr("aria-hidden", "true");
+  // How each marked date is drawn: the report date a solid line, the Hawl's
+  // completion a lighter dashed one, the Hawl's start a thin line; the two
+  // read apart without colour.
+  _markerStyle(kind) {
+    switch (kind) {
+      case "as_of":
+      case "as_of_due":
+        return {
+          className: "text-primary",
+          width: 1.5,
+          dash: null,
+          weight: 600,
+        };
+      case "due":
+        return {
+          className: "text-secondary",
+          width: 1,
+          dash: "4 3",
+          weight: 500,
+        };
+      default:
+        return {
+          className: "text-secondary",
+          width: 1,
+          dash: null,
+          weight: 500,
+        };
+    }
+  }
+
+  // Where the marker labels go. Each label carries its date ("Report date ·
+  // 29 Nov 2026") and sits over its own line, in one row. If any two would
+  // overlap or one would run off the chart, every label moves to a compact
+  // key above the chart instead, and the lines stay at their true dates.
+  _layoutMarkers(data, x, margin, width) {
+    this._measure ||= document.createElement("canvas").getContext("2d");
+    const family = getComputedStyle(this.canvasTarget).fontFamily;
+    const items = [...data.markers]
+      .sort((a, b) => a.date - b.date)
+      .map((marker) => {
+        const style = this._markerStyle(marker.kind);
+        const text = marker.when
+          ? `${marker.label} · ${marker.when}`
+          : marker.label;
+        this._measure.font = `${style.weight} ${LABEL_FONT_SIZE}px ${family}`;
+        return {
+          ...marker,
+          style,
+          text,
+          textWidth: this._measure.measureText(text).width,
+          mx: Math.round(x(marker.date)) + 0.5,
+        };
+      });
+
     const placed = [];
-    const sorted = [...data.markers].sort((a, b) => a.date - b.date);
-
-    for (const marker of sorted) {
-      const mx = Math.round(x(marker.date)) + 0.5;
-      const label = group
-        .append("text")
-        .attr("class", "text-primary")
-        .attr("fill", "currentColor")
-        .attr("font-size", 11)
-        .attr("font-weight", 500)
-        .text(marker.label);
-      const textWidth = label.node().getComputedTextLength();
-
+    let fits = true;
+    for (const item of items) {
       let anchor = "middle";
-      let left = mx - textWidth / 2;
-      // Kept clear of the axis figures on the left.
+      let left = item.mx - item.textWidth / 2;
       if (left < margin.left - 4) {
         anchor = "start";
-        left = mx - 4;
-      } else if (mx + textWidth / 2 > width) {
+        left = item.mx - 4;
+      } else if (item.mx + item.textWidth / 2 > width) {
         anchor = "end";
-        left = Math.min(width, mx + 4) - textWidth;
+        left = Math.min(width, item.mx + 4) - item.textWidth;
       }
-      const right = left + textWidth;
-      const row = LABEL_ROWS.findIndex((_, index) =>
-        placed.every(
-          (p) => p.row !== index || right + 8 < p.left || left - 8 > p.right,
-        ),
+      const right = left + item.textWidth;
+      const clear = placed.every(
+        (p) => right + 12 < p.left || left - 12 > p.right,
       );
-      const rowIndex = row === -1 ? LABEL_ROWS.length - 1 : row;
-      placed.push({ row: rowIndex, left, right });
+      if (!clear || left < 0 || right > width) {
+        fits = false;
+        break;
+      }
+      placed.push({ ...item, anchor, left, right });
+    }
+    if (fits) return { mode: "inline", top: 36, items: placed };
 
-      const textX =
-        anchor === "middle" ? mx : anchor === "start" ? left : left + textWidth;
-      label
-        .attr("x", textX)
-        .attr("y", LABEL_ROWS[rowIndex])
-        .attr("text-anchor", anchor);
+    let cursor = 0;
+    let line = 0;
+    const keyed = items.map((item) => {
+      const itemWidth = KEY_SAMPLE + 6 + item.textWidth;
+      if (cursor > 0 && cursor + itemWidth > width) {
+        line += 1;
+        cursor = 0;
+      }
+      const placedItem = { ...item, kx: cursor, line };
+      cursor += itemWidth + 16;
+      return placedItem;
+    });
+    return { mode: "key", top: (line + 1) * KEY_LINE + 14, items: keyed };
+  }
 
-      const future = marker.date > data.asOf;
-      group
-        .append("line")
-        .attr(
-          "class",
-          marker.kind === "as_of" ? "text-primary" : "text-secondary",
-        )
-        .attr("x1", mx)
-        .attr("x2", mx)
-        .attr("y1", LABEL_ROWS[rowIndex] + 4)
-        .attr("y2", plotBottom)
+  // A line per marked date at its true position, its label above it or in
+  // the key; a dot where the wealth line crosses each marked day.
+  _drawMarkers(svg, data, x, y, plotBottom, layout) {
+    const group = svg.append("g").attr("aria-hidden", "true");
+    const styleLine = (selection, style) =>
+      selection
+        .attr("class", style.className)
         .attr("stroke", "currentColor")
-        .attr("stroke-width", 1)
-        .attr("stroke-dasharray", future ? "3 3" : null);
+        .attr("stroke-width", style.width)
+        .attr("stroke-dasharray", style.dash);
+    const styleText = (selection, style) =>
+      selection
+        .attr("class", style.className)
+        .attr("fill", "currentColor")
+        .attr("font-size", LABEL_FONT_SIZE)
+        .attr("font-weight", style.weight);
 
-      const point = data.points.find((p) => +p.date === +marker.date);
+    for (const item of layout.items) {
+      const style = item.style;
+      if (layout.mode === "inline") {
+        const textX =
+          item.anchor === "middle"
+            ? item.mx
+            : item.anchor === "start"
+              ? item.left
+              : item.right;
+        styleText(group.append("text"), style)
+          .attr("x", textX)
+          .attr("y", LABEL_ROW)
+          .attr("text-anchor", item.anchor)
+          .text(item.text);
+      } else {
+        const baseline = item.line * KEY_LINE + 12;
+        styleLine(group.append("line"), style)
+          .attr("x1", item.kx)
+          .attr("x2", item.kx + KEY_SAMPLE)
+          .attr("y1", baseline - 4)
+          .attr("y2", baseline - 4);
+        styleText(group.append("text"), style)
+          .attr("x", item.kx + KEY_SAMPLE + 6)
+          .attr("y", baseline)
+          .text(item.text);
+      }
+
+      styleLine(group.append("line"), style)
+        .attr("x1", item.mx)
+        .attr("x2", item.mx)
+        .attr("y1", layout.mode === "inline" ? LABEL_ROW + 4 : layout.top - 4)
+        .attr("y2", plotBottom);
+
+      const point = data.points.find((p) => +p.date === +item.date);
       if (point?.wealth != null) {
         group
           .append("circle")

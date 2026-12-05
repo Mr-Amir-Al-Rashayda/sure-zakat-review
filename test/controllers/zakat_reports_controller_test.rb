@@ -148,7 +148,9 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal (AS_OF - HAWL_START).to_i + 1, chart["points"].size
     assert_equal [ 7134.4, 7000.0 ], chart["points"].last.values_at("w", "n")
     assert_equal({ "start" => HAWL_START.iso8601, "due" => AS_OF.iso8601, "days" => 355 }, chart["hawl"])
-    assert_equal [ [ "start", "Reached Nisab" ], [ "as_of", "Report date" ] ], chart["markers"].map { |marker| marker.values_at("kind", "label") }
+    # The Hawl completes on the report date: one marker for both, with its date.
+    assert_equal [ [ "start", "Reached Nisab", "14 Dec 2025" ], [ "as_of_due", "Report date · Hawl completes", "4 Dec 2026" ] ],
+                 chart["markers"].map { |marker| marker.values_at("kind", "label", "when") }
     assert_equal "Jumada al-Akhirah 1447", chart["hijri_months"].first["name"]
     assert_select "[data-testid='zakat-hawl-chart-table'] tbody tr", minimum: 12
     assert_select "[data-testid='zakat-hawl-chart-table'] tbody tr:first-child td", text: /14 December 2025/
@@ -395,6 +397,17 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "0.71", zakat_user.zakat_assessment.reload.rate_overrides.dig("USD", "rate")
   end
 
+  test "a report dated after the Hawl completed marks the completion and the report date apart, each with its date" do
+    seed_quote("USD", on: AS_OF + 3, rate: "0.709")
+    seed_gold_for_nisab(7_000, on: AS_OF + 3, series: false)
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } }, as_of: AS_OF + 3)
+    get zakat_report_path
+
+    chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
+    assert_equal [ [ "start", "Reached Nisab", "14 Dec 2025" ], [ "as_of", "Report date", "7 Dec 2026" ], [ "due", "Hawl completes", "4 Dec 2026" ] ],
+                 chart["markers"].map { |marker| marker.values_at("kind", "label", "when") }
+  end
+
   test "the user cannot set their own Nisab: no threshold page, and the card offers no way to change it" do
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
     get zakat_report_path
@@ -495,7 +508,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#zakat-past-years-browser[data-turbo-action=advance] [data-testid='zakat-year-panel'] [data-testid='zakat-past-year']", 1
     chart = JSON.parse(css_select("[data-testid='zakat-past-year-chart'] [data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
     assert_equal [ AS_OF.iso8601, AS_OF.iso8601 ], [ chart["to"], chart["points"].last["d"] ]
-    assert_equal [ [ "start", "Hawl began" ], [ "due", "Year completed" ] ], chart["markers"].map { |marker| marker.values_at("kind", "label") }
+    assert_equal [ [ "start", "Hawl began", "14 Dec 2025" ], [ "due", "Year completed", "4 Dec 2026" ] ], chart["markers"].map { |marker| marker.values_at("kind", "label", "when") }
 
     post zakat_report_payments_path, params: { zakat_payment: { hawl_end_on: AS_OF.iso8601, amount: 50, paid_on: TODAY.iso8601 } }
     assert_redirected_to zakat_report_past_years_path(year: AS_OF.iso8601, anchor: "zakat-past-years-browser")

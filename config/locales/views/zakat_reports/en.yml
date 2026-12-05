@@ -435,6 +435,7 @@ en:
         anniversary: Hawl year starts
         as_of: Report date
         due: Hawl completes
+        as_of_due: Report date · Hawl completes
       table:
         show: Show the figures as a table
         date: Date

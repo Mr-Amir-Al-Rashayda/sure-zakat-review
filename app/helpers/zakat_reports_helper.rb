@@ -298,8 +298,8 @@ module ZakatReportsHelper
       points: points.map { |point| zakat_hawl_chart_point(point) },
       hawl: { start: year.start.iso8601, due: year.end_on.iso8601, days: (year.end_on - year.start).to_i },
       markers: [
-        { date: year.start.iso8601, kind: "start", label: t("zakat_reports.past_years.chart.started") },
-        { date: year.end_on.iso8601, kind: "due", label: t("zakat_reports.past_years.chart.completed") }
+        zakat_chart_marker(year.start, "start", t("zakat_reports.past_years.chart.started")),
+        zakat_chart_marker(year.end_on, "due", t("zakat_reports.past_years.chart.completed"))
       ],
       hijri_months: zakat_hijri_months(from, year.end_on),
       labels: t("zakat_reports.hawl_chart.js"),
@@ -316,14 +316,32 @@ module ZakatReportsHelper
         n: point.nisab&.round(3)&.to_f, h: zakat_hijri(point.date) }
     end
 
+    # The dates marked on the chart, each with its own short date so the
+    # report date and the Hawl's completion read apart; on the same day they
+    # are one marker.
     def zakat_hawl_chart_markers(info, as_of)
-      markers = [ { date: as_of.iso8601, kind: "as_of", label: t("zakat_reports.hawl_chart.markers.as_of") } ]
-      return markers unless info
-
-      start_label = info.cycle_start == info.start ? :reached : :anniversary
-      markers.unshift({ date: info.cycle_start.iso8601, kind: "start", label: t("zakat_reports.hawl_chart.markers.#{start_label}") })
-      markers << { date: info.due.iso8601, kind: "due", label: t("zakat_reports.hawl_chart.markers.due") } unless info.due == as_of
+      markers = []
+      if info
+        start_label = info.cycle_start == info.start ? :reached : :anniversary
+        markers << zakat_chart_marker(info.cycle_start, "start", t("zakat_reports.hawl_chart.markers.#{start_label}"))
+      end
+      if info&.due == as_of
+        markers << zakat_chart_marker(as_of, "as_of_due", t("zakat_reports.hawl_chart.markers.as_of_due"))
+      else
+        markers << zakat_chart_marker(as_of, "as_of", t("zakat_reports.hawl_chart.markers.as_of"))
+        markers << zakat_chart_marker(info.due, "due", t("zakat_reports.hawl_chart.markers.due")) if info
+      end
       markers
+    end
+
+    def zakat_chart_marker(date, kind, label)
+      { date: date.iso8601, kind: kind, label: label, when: zakat_short_date(date) }
+    end
+
+    # "29 Nov 2026", for labels with little room.
+    def zakat_short_date(date)
+      month = t("zakat_reports.calendar.gregorian_months")[date.month - 1]
+      "#{date.day} #{month[0, 3]} #{date.year}"
     end
 
     # The last day of each month shown, plus the Hawl start, the report date
