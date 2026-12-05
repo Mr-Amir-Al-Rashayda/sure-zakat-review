@@ -131,6 +131,24 @@ class ZakatAssessment::DebtsAndHawlTest < ActiveSupport::TestCase
     assert item.errors.added?(:due_on, :after_assessment)
   end
 
+  test "a debt the user adds counts from its own date: in the report for that date or later, and day by day" do
+    assessment = report
+    debt_on = AS_OF - 4
+    assessment.debt_items.create!(kind: "manual", name: "Loan from a friend", amount: 500, currency: "JOD", due_on: debt_on, share_percent: 100)
+    confirm_debts(assessment)
+    evaluation = evaluate(assessment)
+
+    assert_equal BigDecimal("500"), evaluation.result.debt_total
+    series = evaluation.hawl_series.index_by(&:date)
+    assert_equal BigDecimal("0"), series[debt_on - 1].debts
+    assert_equal BigDecimal("500"), series[debt_on].debts
+    assert_equal BigDecimal("8500"), series[AS_OF].net
+
+    assessment.update!(as_of_date: debt_on - 1)
+    confirm_debts(assessment)
+    assert_equal BigDecimal("0"), evaluate(assessment).result.debt_total
+  end
+
   test "debts of another member are never read into the user's report" do
     member_card = zakat_card("Member's card", owner: users(:family_member))
     shared = zakat_card("Shared card")

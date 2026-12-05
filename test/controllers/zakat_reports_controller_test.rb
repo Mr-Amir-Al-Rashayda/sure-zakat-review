@@ -27,6 +27,24 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", zakat_report_path
   end
 
+  test "the Zakat report can be turned off in Settings and back on, keeping the answers" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+
+    patch user_path(zakat_user), params: { user: { zakat_enabled: "false", redirect_to: "preferences" } }
+    refute zakat_user.reload.zakat_enabled?
+
+    get reports_path
+    assert_select "[data-testid='zakat-report-link']", count: 0
+    get zakat_report_path
+    assert_redirected_to reports_path
+    assert_equal "The Zakat report is turned off. Turn it on in Settings → Preferences.", flash[:alert]
+
+    patch user_path(zakat_user), params: { user: { zakat_enabled: "true", redirect_to: "preferences" } }
+    get zakat_report_path
+    assert_response :success
+    assert_equal 2, zakat_user.zakat_assessment.account_choices.count
+  end
+
   test "the first visit starts a report with every eligible account included and nothing declared" do
     seed_quote("USD", on: TODAY, rate: "0.709")
     seed_gold_for_nisab(7_000, on: TODAY)

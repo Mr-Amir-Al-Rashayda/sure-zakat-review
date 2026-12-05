@@ -70,6 +70,16 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assert_nil choice.interest_amount
   end
 
+  test "every manual cash account of the user counts, whatever its subtype" do
+    wallet = zakat_account("Wallet", opening: 100, subtype: "cash")
+    envelope = zakat_account("Envelope", opening: 50, subtype: nil)
+
+    eligible = ZakatAssessment.eligible_accounts_for(zakat_user)
+    assert_includes eligible, wallet
+    assert_includes eligible, envelope
+    refute_includes ZakatAssessment.unsupported_owned_accounts_for(zakat_user), wallet
+  end
+
   test "a report date in the future is rejected" do
     assessment = ZakatAssessment.new(user: zakat_user, as_of_date: TODAY + 1)
 
