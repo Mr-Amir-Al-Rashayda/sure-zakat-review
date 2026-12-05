@@ -2,8 +2,8 @@ require "test_helper"
 require Rails.root.join("test/support/zakat_test_helper").to_s
 
 # The report's requests: who can read and change what (spec §16), the first
-# report, account details, debts, thresholds, rates, dates and the Hawl, and
-# what the English and Arabic pages show.
+# report, account details, debts, rates, dates and the Hawl, and what the
+# pages show.
 class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
   include ZakatTestHelper
 
@@ -255,17 +255,6 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-reasons']", text: /No accounts are included/
   end
 
-  test "a threshold with no amount or outside its date window is refused, not saved or crashed" do
-    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
-
-    patch zakat_report_threshold_path, params: { zakat_assessment: { nisab_override_basis: "amount", nisab_override_amount: "", nisab_override_on: AS_OF.iso8601, nisab_override_source_title: "Board" } }
-    assert_response :unprocessable_entity
-
-    patch zakat_report_threshold_path, params: { zakat_assessment: { nisab_override_basis: "amount", nisab_override_amount: "7000", nisab_override_on: (AS_OF - 10).iso8601, nisab_override_source_title: "Board" } }
-    assert_response :unprocessable_entity
-    assert_nil zakat_user.zakat_assessment.reload.nisab_override_basis
-  end
-
   test "a corrected completion date is kept with the Hawl year it corrects, and can be dropped again" do
     seed_series("USD", rate: "0.709")
     assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
@@ -334,15 +323,40 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "0.71", zakat_user.zakat_assessment.reload.rate_overrides.dig("USD", "rate")
   end
 
-  test "the user's threshold is validated and saved with its source" do
+  test "the user cannot set their own Nisab: no threshold page, and the card offers no way to change it" do
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    get zakat_report_path
 
-    patch zakat_report_threshold_path, params: { zakat_assessment: { nisab_override_basis: "amount", nisab_override_amount: "7000", nisab_override_on: AS_OF.iso8601 } }
-    assert_response :unprocessable_entity
+    assert_select "[data-testid='zakat-nisab']", text: /Estimated from 85 g of 24k gold/
+    assert_select "a[href*='/reports/zakat/threshold']", count: 0
+    refute_respond_to self, :edit_zakat_report_threshold_path
 
-    patch zakat_report_threshold_path, params: { zakat_assessment: { nisab_override_basis: "amount", nisab_override_amount: "7000", nisab_override_on: AS_OF.iso8601, nisab_override_source_title: "Synthetic test source" } }
-    assert_redirected_to zakat_report_path(anchor: "zakat-nisab")
-    assert_equal BigDecimal("7000"), zakat_user.zakat_assessment.reload.nisab_override_amount
+    get "/reports/zakat/threshold/edit"
+    assert_response :not_found
+  end
+
+  test "sections offer their actions as buttons, and a property or vehicle can be added and come back to the report" do
+    get zakat_report_path
+
+    assert_select "#zakat-accounts a[href=?]", new_depository_path(return_to: zakat_report_path), text: "Add cash held elsewhere"
+    assert_select "#zakat-assets a[href=?]", new_property_path(return_to: zakat_report_path), text: "Add property"
+    assert_select "#zakat-assets a[href=?]", new_vehicle_path(return_to: zakat_report_path), text: "Add vehicle"
+    assert_select "#zakat-debts a[href=?]", new_zakat_report_debt_path, text: "Add other debt due"
+    assert_select "header a[href=?]", edit_zakat_report_date_path, text: "Change date"
+    # None of them is an underlined text link any more.
+    [ new_depository_path(return_to: zakat_report_path), new_zakat_report_debt_path, edit_zakat_report_date_path ].each do |href|
+      assert_select "a.underline[href=?]", href, count: 0
+    end
+  end
+
+  test "each thing to review is its own row with its button, and what is verified so far sits under the list" do
+    zakat_report({ @cash => "all_mine", @usd => {} }, coverage: false)
+    get zakat_report_path
+
+    assert_select "[data-testid='zakat-reasons'] > li[data-testid='zakat-reason'].rounded-lg.bg-surface-inset", minimum: 2
+    assert_select "[data-testid='zakat-reasons'].divide-y", count: 0
+    assert_select "[data-testid='zakat-reason'] a", text: "Review cash coverage"
+    assert_select "[data-testid='zakat-reasons'] ~ [data-testid='zakat-partial']", text: /Verified so far\s+6,000\.000 JOD/
   end
 
   test "the report date can be set in the Hijri calendar and is saved as one date" do

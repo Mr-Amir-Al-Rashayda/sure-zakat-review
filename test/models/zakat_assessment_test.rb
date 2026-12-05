@@ -77,17 +77,6 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assert assessment.errors.added?(:as_of_date, :in_future)
   end
 
-  test "a threshold of the user's own needs an amount or gold price, a past date and a source" do
-    assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
-    assessment.assign_attributes(nisab_override_basis: "amount", nisab_override_amount: 0, nisab_override_source_url: "javascript:alert(1)")
-
-    refute assessment.valid?
-    assert assessment.errors.added?(:nisab_override_amount, :greater_than, count: 0)
-    assert assessment.errors.added?(:nisab_override_on, :blank)
-    assert assessment.errors.added?(:nisab_override_source_title, :blank)
-    assert assessment.errors.added?(:nisab_override_source_url, :invalid)
-  end
-
   test "an entered rate needs a positive rate, a past date and a source" do
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
     assessment.set_rate_override("EGP", rate: 0, on: AS_OF, source_title: "")
@@ -133,15 +122,14 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assert_equal %w[all_mine], assessment.account_choices.select(&:included?).map(&:ownership).uniq
     assert_equal %w[unknown], assessment.account_choices.select(&:included?).map(&:interest_status).uniq
     assert assessment.coverage_confirmed?
-    assert_equal "amount", assessment.nisab_override_basis
-    assert_equal BigDecimal("7000"), assessment.nisab_override_amount
-    assert_equal AS_OF - 2, assessment.nisab_override_on
 
     debt = assessment.debt_items.sole
     assert_equal [ "manual", BigDecimal("120"), "JOD", AS_OF ], [ debt.kind, debt.amount, debt.currency, debt.due_on ]
     assert_equal "legacy", assessment.hawl_start_source
     assert_equal AS_OF, assessment.hawl_due_date
-    # The legacy columns stay as they were.
+    # The threshold typed then is not carried over; the legacy columns stay
+    # as they were.
+    refute ZakatAssessment.column_names.any? { |name| name.start_with?("nisab_override") }
     assert_equal BigDecimal("7000"), assessment[:nisab_amount]
   end
 
@@ -165,7 +153,6 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assessment.reload.upgrade_legacy_inputs!
 
     assert_equal "USD", assessment.reload.debt_items.sole.currency
-    assert_nil assessment.nisab_override_basis
   end
 
   test "a Hawl the earlier version had not confirmed is not carried over; the records decide it" do

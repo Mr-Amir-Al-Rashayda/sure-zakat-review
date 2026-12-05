@@ -161,14 +161,13 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     assert_includes result.conditions, :rate_estimated
   end
 
-  test "an old threshold in USD never becomes the same number in JOD" do
+  test "a threshold saved by the earlier version is never used; the Nisab comes from gold" do
     seed_gold_for_nisab(7_000)
     assessment = fixture_report
-    assessment.update_columns(currency: "USD", nisab_amount: 9_000, inputs_version: 1)
+    assessment.update_columns(currency: "JOD", nisab_amount: 9_000, inputs_version: 1)
     assessment.reload.upgrade_legacy_inputs!
     nisab = evaluate(assessment).nisab
 
-    assert_nil assessment.reload.nisab_override_amount
     assert_equal :gold_estimate, nisab.kind
     assert_equal BigDecimal("7000"), nisab.amount.round(6)
   end
@@ -187,20 +186,15 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     refute_equal :published, outside.kind
   end
 
-  test "without a publication or a gold price the Nisab needs a dated price, and the user's sourced threshold fills it as an estimate" do
+  test "without a publication or a gold price the Nisab waits for a dated gold price, with nothing assumed" do
     ZakatRateQuote.create!(provider: PMA, base: "XAU", quote: "JOD", requested_on: AS_OF, status: "not_found", retrieved_at: Time.current)
     ZakatRateQuote.create!(provider: "frankfurter", base: "XAU", quote: "JOD", requested_on: AS_OF, status: "not_found", retrieved_at: Time.current)
     assessment = fixture_report
     evaluation = evaluate(assessment)
     assert_includes evaluation.reasons.map(&:key), :nisab_missing
-
-    assessment.update!(nisab_override_basis: "gold_price", nisab_override_gold_price: BigDecimal("82.5"), nisab_override_on: AS_OF - 1,
-                       nisab_override_source_title: "Local jeweller board, Ramallah")
-    evaluation = evaluate(assessment)
-    assert_equal :override_gold_price, evaluation.nisab.kind
-    assert evaluation.nisab.estimated?
-    refute_equal :zakat_due, evaluation.result.verdict
-    assert_equal BigDecimal("7012.5"), evaluation.nisab.amount
+    assert_nil evaluation.nisab.amount
+    assert_equal :review_needed, evaluation.result.verdict
+    assert_nil evaluation.result.amount
   end
 
   test "a backdated entry shows updating until the real sync covers it, then recalculates" do
