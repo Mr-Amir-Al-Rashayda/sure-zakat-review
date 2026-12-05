@@ -207,11 +207,11 @@ module ZakatReportsHelper
     [ [ (value / scale * 100).to_f, 0 ].max, 100 ].min.round(2)
   end
 
-  # A Hawl year's payment state: open (no figure to compare with yet),
-  # nothing due, paid, partly paid or unpaid.
+  # A Hawl year's payment state, kept apart from its calculation: paid,
+  # partly paid or unpaid against a known amount due; nil when nothing is
+  # due or the amount is not known yet (the calculation status says why).
   def zakat_payment_status(due, paid)
-    return :open if due.nil?
-    return :nothing_due if due.zero?
+    return nil if due.nil? || !due.positive?
     return :paid if paid >= due
 
     paid.positive? ? :partly_paid : :unpaid

@@ -1,8 +1,9 @@
 require "test_helper"
 require Rails.root.join("test/support/zakat_test_helper").to_s
 
-# Past Hawl years read from the records: every Hijri year completed since the
-# money reached Nisab, each with what was held and its own Zakat.
+# Past Hawl years read from the records, each evaluated as of its own
+# anniversary: its calculation status (never "nothing due" for want of a
+# fact), the debts and rates of that day, and every chain of years.
 class ZakatAssessment::PastYearsTest < ActiveSupport::TestCase
   include ZakatTestHelper
 
@@ -11,27 +12,99 @@ class ZakatAssessment::PastYearsTest < ActiveSupport::TestCase
 
   setup do
     setup_zakat_clock
-    with_test_publication(7_000, from: START - 10)
   end
 
-  test "every Hawl year completed since Nisab was reached is read from the records, newest first" do
-    cash = zakat_account("Cash JOD", opening: 9_000, opened_on: START, sync: false)
+  def cash_from_start(amount = 9_000)
+    zakat_account("Cash JOD", opening: amount, opened_on: START, sync: false)
+  end
+
+  test "every completed year is read from the records, newest first, each with its own status" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
     add_entry(cash, date: HAWL_START + 30, amount: 1_000)
     run_syncs(cash)
     years = evaluate(zakat_report({ cash => "all_mine" })).past_years
 
     assert_equal [ AS_OF, HAWL_START ], years.map(&:end_on)
-    first = years.last
-    assert_equal START, first.start
-    assert_equal [ BigDecimal("9000"), BigDecimal("7000"), BigDecimal("225") ], [ first.wealth, first.nisab, first.due ]
-    assert_equal [ "Cash JOD" ], first.holdings.map { |holding| holding.account.name }
-    assert_equal BigDecimal("200"), years.first.due # 8,000 x 2.5% for the second year
+    first, second = years.last, years.first
+    assert_equal [ START, BigDecimal("9000"), BigDecimal("7000"), BigDecimal("225") ], [ first.start, first.wealth, first.nisab, first.due ]
+    # The records begin on the first year's first day: its Hawl may have begun earlier.
+    assert_equal :estimated, first.status
+    assert_includes first.reasons, :opening_unknown
+    assert_equal [ :due, BigDecimal("200") ], [ second.status, second.due ]
   end
 
-  test "with incomplete records the past years stay empty rather than guessed" do
-    cash = zakat_account("Cash JOD", opening: 9_000, opened_on: START)
-    report = zakat_report({ cash => { share_percent: 100, ownership_effective_on: HAWL_START } }) # no share before HAWL_START
+  test "a year with no Nisab for its last day needs review and has no amount, never nothing due" do
+    seed_series("XAU", rate: gold_per_ounce_for(7_000), from: START - 10, to: START + 3) # no gold price after that
+    cash = cash_from_start
+    run_syncs(cash)
+    years = evaluate(zakat_report({ cash => "all_mine" })).past_years
 
-    assert_empty evaluate(report).past_years
+    assert_equal 2, years.size
+    years.each do |year|
+      assert_equal :needs_review, year.status
+      assert_nil year.due
+      assert_includes year.reasons, :nisab_missing
+    end
+  end
+
+  test "a card bill due and unpaid at an earlier anniversary stays in that year after it is paid" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
+    run_syncs(cash)
+    card = zakat_card("Visa card")
+    add_entry(card, date: Date.new(2025, 11, 2), amount: 100) # billed 5 Nov, due 25 Nov 2025
+    add_entry(card, date: Date.new(2026, 1, 10), amount: -100, name: "Card payment") # paid after the anniversary
+    run_syncs(card)
+    report = zakat_report({ cash => "all_mine" })
+    evaluation = evaluate(report)
+    first, second = evaluation.past_years.last, evaluation.past_years.first
+
+    assert_equal [ "Visa card" ], first.debts.map { |debt| debt.line.name }
+    assert_equal [ BigDecimal("100"), BigDecimal("8900"), BigDecimal("222.5") ], [ first.debts_total, first.base, first.due ]
+    assert_empty second.debts
+    assert_empty evaluation.debt_lines.select { |line| line.status == :due }
+  end
+
+  test "a foreign-currency debt is converted at each anniversary's own rate" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
+    savings = zakat_account("Savings USD", opening: 1_000, currency: "USD", subtype: "savings", opened_on: START)
+    run_syncs(cash)
+    seed_series("USD", rate: "0.70", from: START - 10, to: Date.new(2026, 6, 1))
+    seed_series("USD", rate: "0.72", from: Date.new(2026, 6, 2), to: TODAY)
+    seed_quote("USD", on: AS_OF, rate: "0.72")
+    report = zakat_report({ cash => "all_mine", savings => "all_mine" })
+    report.debt_items.create!(kind: "manual", name: "Loan from a friend", amount: 100, currency: "USD", due_on: START + 100, share_percent: 100)
+    years = evaluate(report).past_years
+
+    assert_equal BigDecimal("70"), years.last.debts.sole.owed_jod
+    assert_equal BigDecimal("72"), years.first.debts.sole.owed_jod
+  end
+
+  test "a year completed before a later depletion is kept" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
+    add_entry(cash, date: HAWL_START + 30, amount: 9_000) # all gone
+    add_entry(cash, date: HAWL_START + 60, amount: -9_000) # back, a new Hawl begins
+    run_syncs(cash)
+    evaluation = evaluate(zakat_report({ cash => "all_mine" }))
+
+    assert_equal HAWL_START + 60, evaluation.hawl_info.start
+    assert_equal [ HAWL_START ], evaluation.past_years.map(&:end_on)
+    assert_equal BigDecimal("225"), evaluation.past_years.sole.due
+  end
+
+  test "a Hawl that begins right after days the records cannot value has an unknown opening, not a zero" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
+    run_syncs(cash)
+    report = zakat_report({ cash => { share_percent: 100, ownership_effective_on: HAWL_START } })
+
+    year = evaluate(report).past_years.sole
+
+    assert_equal [ HAWL_START, AS_OF ], [ year.start, year.end_on ]
+    assert_includes year.reasons, :opening_unknown
+    assert_equal :estimated, year.status
   end
 end

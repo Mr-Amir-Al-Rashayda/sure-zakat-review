@@ -17,6 +17,14 @@ class ZakatPastYear < ApplicationRecord
     [ wealth - debts, BigDecimal("0") ].max
   end
 
+  # Its calculation state: always an estimate, below Nisab, or open for
+  # review while there is no Nisab to compare with.
+  def status
+    return :needs_review if nisab.nil?
+
+    base >= nisab ? :estimated : :below_nisab
+  end
+
   # Zakat due by this estimate, or nil while there is no Nisab to compare with.
   def due
     return nil if nisab.nil?

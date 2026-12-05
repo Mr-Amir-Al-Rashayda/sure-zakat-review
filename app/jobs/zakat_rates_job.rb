@@ -18,6 +18,8 @@ class ZakatRatesJob < ApplicationJob
     changed = false
     begin
       evaluation = assessment.evaluation
+      # Past Hawl years ask for rates on their own anniversaries too.
+      evaluation.past_years
       source = ZakatAssessment::RateSource.default
 
       evaluation.missing_quotes.uniq.first(MAX_REQUESTS).each do |base, on|

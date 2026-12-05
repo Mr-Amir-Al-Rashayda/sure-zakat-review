@@ -15,7 +15,7 @@
     <h2 id="zakat-record-years" class="text-base font-medium text-primary"><%= t(".from_records") %></h2>
     <% if @years.any? %>
       <% @years.each do |year| %>
-        <%= render "zakat_reports/past_years/year", year: year, payments: @payments.fetch(year.end_on, []), currency: currency %>
+        <%= render "zakat_reports/past_years/year", year: year, payments: @payments.fetch(year.end_on, []), estimate: @year_estimates[year.end_on], currency: currency %>
       <% end %>
     <% else %>
       <%= render DS::Card.new do %>

@@ -1,7 +1,24 @@
-<%# locals: (status:) %>
-<% tones = { paid: "bg-green-500/10 text-success", partly_paid: "bg-warning/15 text-warning", unpaid: "bg-warning/15 text-warning",
-             nothing_due: "bg-surface-inset text-secondary", open: "bg-warning/15 text-warning" } %>
-<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium <%= tones.fetch(status) %>" data-testid="zakat-payment-status">
-  <%= icon(status == :paid ? "circle-check" : (status == :nothing_due ? "circle-minus" : "circle-alert"), size: "sm", color: "current") %>
-  <%= t("zakat_reports.past_years.status.#{status}") %>
-</span>
+<%# locals: (calculation:, payment:, paid:, currency:) %>
+<%# Two separate states: what the calculation says for the year (Due,
+    Estimated, Below Nisab, Needs review) and, only when an amount is known
+    to be due, whether it was paid. %>
+<% calc_tones = { due: "bg-blue-500/10 text-blue-600 theme-dark:text-blue-400", estimated: "bg-warning/15 text-warning",
+                  below_nisab: "bg-surface-inset text-secondary", needs_review: "bg-warning/15 text-warning" } %>
+<% calc_icons = { due: "hand-coins", estimated: "calculator", below_nisab: "circle-minus", needs_review: "circle-alert" } %>
+<div class="flex flex-wrap items-center gap-2">
+  <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium <%= calc_tones.fetch(calculation) %>" data-testid="zakat-calculation-status">
+    <%= icon(calc_icons.fetch(calculation), size: "sm", color: "current") %>
+    <%= t("zakat_reports.past_years.calculation_status.#{calculation}") %>
+  </span>
+  <% if payment %>
+    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium <%= payment == :paid ? "bg-green-500/10 text-success" : "bg-warning/15 text-warning" %>"
+          data-testid="zakat-payment-status">
+      <%= icon(payment == :paid ? "circle-check" : "circle-alert", size: "sm", color: "current") %>
+      <%= t("zakat_reports.past_years.status.#{payment}") %>
+    </span>
+  <% elsif paid.positive? %>
+    <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-inset px-2.5 py-1 text-xs font-medium text-secondary" data-testid="zakat-payment-status">
+      <%= t("zakat_reports.past_years.status.paid_so_far", amount: zakat_amount_text(paid, currency)) %>
+    </span>
+  <% end %>
+</div>

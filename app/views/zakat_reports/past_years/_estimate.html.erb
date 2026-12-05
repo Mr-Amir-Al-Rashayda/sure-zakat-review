@@ -1,29 +1,14 @@
 <%# locals: (estimate:, payments:, currency:) %>
+<%# A year before the records, from the user's documented estimate. %>
 <% paid = payments.sum(&:amount) %>
-<% status = zakat_payment_status(estimate.due, paid) %>
-<%= render DS::Card.new(class: "gap-4 scroll-mt-20", id: "estimate-#{estimate.hawl_end_on.iso8601}", data: { testid: "zakat-estimated-year" }) do %>
+<%= render DS::Card.new(class: "gap-4 scroll-mt-20", id: "estimate-#{estimate.hawl_end_on.iso8601}", data: { testid: "zakat-estimated-year", status: estimate.status }) do %>
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div class="space-y-0.5">
-      <h3 class="flex flex-wrap items-center gap-2 text-base font-medium text-primary">
-        <%= t("zakat_reports.past_years.year.title", date: zakat_gregorian(estimate.hawl_end_on)) %>
-        <span class="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"><%= t("zakat_reports.past_years.estimate.badge") %></span>
-      </h3>
+      <h3 class="text-base font-medium text-primary"><%= t("zakat_reports.past_years.year.title", date: zakat_gregorian(estimate.hawl_end_on)) %></h3>
       <p class="text-xs text-secondary"><%= zakat_hijri(estimate.hawl_end_on) %></p>
     </div>
-    <%= render "zakat_reports/past_years/status", status: status %>
+    <%= render "zakat_reports/past_years/status", calculation: estimate.status, payment: zakat_payment_status(estimate.due, paid), paid: paid, currency: currency %>
   </div>
-  <p class="text-sm text-secondary"><span class="text-primary"><%= t("zakat_reports.past_years.estimate.basis") %></span> <%= estimate.basis %></p>
-  <dl class="rounded-lg bg-surface-inset text-sm">
-    <% [ [ :wealth, estimate.wealth ], [ :debts_total, -estimate.debts ], [ :base, estimate.base ], [ :nisab, estimate.nisab ], [ :due, estimate.due ] ].each do |key, amount| %>
-      <div class="flex items-center justify-between gap-3 px-3 py-1.5">
-        <dt class="text-secondary"><%= t("zakat_reports.past_years.year.lines.#{key}") %></dt>
-        <dd class="font-medium text-primary privacy-sensitive"><%= amount.nil? ? t("zakat_reports.past_years.estimate.open") : zakat_amount(amount, currency) %></dd>
-      </div>
-    <% end %>
-  </dl>
+  <%= render "zakat_reports/past_years/estimate_figures", estimate: estimate, currency: currency %>
   <%= render "zakat_reports/past_years/payments", end_on: estimate.hawl_end_on, payments: payments, due: estimate.due, paid: paid, currency: currency %>
-  <div class="flex justify-end">
-    <%= render DS::Button.new(text: t("zakat_reports.past_years.estimate.remove"), variant: :ghost, size: :sm, href: zakat_report_past_year_estimate_path(estimate), method: :delete,
-                              confirm: CustomConfirm.for_resource_deletion(t("zakat_reports.past_years.estimate.remove_subject"))) %>
-  </div>
 <% end %>

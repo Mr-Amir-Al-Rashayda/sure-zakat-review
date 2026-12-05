@@ -349,18 +349,34 @@ en:
         nisab_gold_estimate: Nisab estimated from 85 g of 24k gold that day
         nisab_published: Nisab as published for that date
         gold: "%{price} per gram of gold"
+        pure_grams: "%{grams} g pure"
+        not_worked_out: Not worked out
+        partial: This year is partial, so no amount is shown. Enter a documented estimate for it.
+        add_estimate: Enter an estimate for this year
       estimate:
         badge: Estimate
+        yours: Your estimate for this year
         basis: 'Based on:'
         open: Open for review
         remove: Remove estimate
         remove_subject: this estimate
+      calculation_status:
+        due: Due
+        estimated: Estimated
+        below_nisab: Below Nisab
+        needs_review: Needs review
       status:
         paid: Paid
         partly_paid: Partly paid
         unpaid: Unpaid
-        nothing_due: Nothing due
-        open: Open for review
+        paid_so_far: "Paid so far: %{amount}"
+      reasons:
+        opening_unknown: Your records start on this year's first day, so the Hawl may have begun earlier.
+        records_incomplete: Some days in this year can't be valued from your records.
+        rate_missing: An exchange rate for the year's last day is missing.
+        debt_review: A debt due on the year's last day needs your review on the Zakat page.
+        nisab_missing: There is no Nisab for the year's last day (no published figure and no gold price).
+        gold_nisab: The Nisab for that day is estimated from the price of gold.
       payments:
         heading: Payments
         paid: "Paid: %{amount}"
