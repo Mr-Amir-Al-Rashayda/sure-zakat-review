@@ -34,7 +34,7 @@ research's rule and only widens what Sure reads or asks.
 | Research P0 (§) | V2 | Why it is still within the rule |
 |---|---|---|
 | One currency only; mixed currencies blocked (§7.1, §13) | Every account keeps its own currency; each eligible amount is converted to **JOD** at a dated quote, summed unrounded, then compared and rounded once | Conversion is a separate, dated, traceable step (§4 below); a missing, stale or later-dated rate never counts, and never becomes 1 |
-| The user enters the Nisab (§5.2) | Official publication when its own context covers the date; otherwise **85 g × a dated 24k gold price in JOD** from the Palestine Monetary Authority; or the user's sourced figure | R01/S05 define the Nisab by 85 g of gold. A gold-based figure is labelled an estimate and keeps the result an estimate (§5.2's "estimated Nisab" row) |
+| The user enters the Nisab (§5.2) | Official publication when its own context covers the date; otherwise **85 g × a dated 24k gold price in JOD** from the Palestine Monetary Authority. The user cannot set their own figure | R01/S05 define the Nisab by 85 g of gold. A gold-based figure is labelled an estimate and keeps the result an estimate (§5.2's "estimated Nisab" row) |
 | The user enters the Hawl start and the Gregorian date of the lunar anniversary (§6.2) | **Sure takes the Hawl from its dated records**: it starts the first day the user's recorded money (and anything held for sale) reached that day's Nisab, after the last day it was all gone, and completes one Hijri year later (§6). The user only corrects the local Hijri calendar | R02, R15: lunar year, the two ends count, total depletion restarts it. Sure's entries carry the date the money entered the account, so the records are the evidence |
 | Full ownership confirmed for the whole report (§7.1) | A dated share per account, typed as a percentage **or** as an amount in JOD (the other is worked out on the server) | §7.1 already points to a dated real share for partial ownership; sharing in Sure is never ownership |
 | Restricted funds or mixed interest → review (§7.1) | Money that isn't the user's is excluded through their share; unseparated interest in their share is left out when they give the amount | S21 separates principal from explicit interest; §7.1 separates money held for others, which the share now carries |
@@ -163,12 +163,10 @@ unsupported, 404, network error) is tested with a stubbed provider.
    85 g of 24k gold**, with the quote date and publisher under Calculation
    details. XAU is fine gold and is taken as 24-karat. The result stays
    **Estimated Zakat** even when everything else is confirmed.
-3. **The user's own** dated JOD amount or dated price per gram of 24k gold,
-   with a source, used only when no publication covers the date, and only for
-   a report date on or up to 5 days after its own date. Always an estimate.
-
-If none is usable the report says **Nisab needs a dated price** and offers
-the sourced form; the partial figures stay visible. A synthetic, stubbed or
+The user cannot set their own threshold or gold price, and gold is excluded
+from hand-entered rates, so the Nisab always comes from one of these two.
+If neither is usable the report says no dated gold price is available yet and
+shows no amount; the partial figures stay visible. A synthetic, stubbed or
 legacy figure is never shown as published.
 
 ---
@@ -244,8 +242,10 @@ later records move the start, the calculated date applies again.
 ## 6a. Properties and vehicles (R05, R06)
 
 The **Properties** section lists the user's own properties and vehicles in
-Sure (any currency; share grants never bring another member's in). For each,
-the user says why they hold it, from a date if it changed:
+Sure (any currency; share grants never bring another member's in).
+**Add property** and **Add vehicle** open Sure's own forms and come back to
+the report. For each, the user says why they hold it, from a date if it
+changed:
 
 | Purpose | Counted? |
 |---|---|
@@ -281,7 +281,7 @@ and goods held for sale (pink) side by side, debts due hatched off the end
 of the bar (they are deducted), and the Nisab marked. Then the figures
 (Zakatable wealth, Nisab, above or short of Nisab by) and how the Nisab was
 set: `85 g × <price per gram> = <Nisab>` for a gold-based figure, otherwise
-the published figure or the user's own.
+the published figure. There is no way to change it from the card.
 
 **Hawl card.** How far the report date is through the Hijri year (Day N of
 354 or 355), a progress bar, a status badge (In progress, Completes today,
@@ -291,7 +291,8 @@ where each came from.
 **Your wealth against Nisab, day by day.** A line chart drawn from the same
 day-by-day series the Hawl is read from (`Evaluation#hawl_series`): the
 user's share of cash and goods for sale in JOD at each day's rates (blue)
-against that day's Nisab (dashed), on one JOD axis.
+against that day's Nisab, drawn as a smooth line (each day's 7-day average;
+the readout and table keep the exact figure), on one JOD axis.
 
 - On days with money below Nisab the shortfall between the two lines is
   shaded; a note says that a dip does not restart the Hawl, only reaching
@@ -398,12 +399,12 @@ Zakat = 2.5% × base, rounded once, half up, to 3 decimals (JOD)
 
 The comparison with Nisab uses the unrounded base: **Above Nisab** when
 greater, **At Nisab** when equal (equality meets it), **Below Nisab**, or
-**Comparison unavailable**. Against an estimated threshold it says so.
+**Comparison unavailable**. Against an estimated Nisab it says so.
 
 | State | When (first match wins) |
 |---|---|
 | **Updating balances** | a sync or a rate/gold fetch is under way |
-| **Review needed** | anything missing, unknown or behind; the reasons are listed with their fixes, and the verified part is shown as "Verified so far" |
+| **Review needed** | anything missing, unknown or behind; each reason is its own tinted row with its fix button on the right (under the message on a narrow screen), and the verified part is a quiet "Verified so far" footer under the list |
 | **Below Nisab** | base below the Nisab (qualified if the Nisab is estimated) |
 | **Hawl in progress** | the report date is before the Hawl completes |
 | **Estimated Zakat** | the Nisab is estimated, a rate is from an earlier day or entered by the user, or the Hawl is unknown, unconfirmed or already past |
@@ -440,10 +441,8 @@ existing reports `inputs_version = 1`. On their next read,
   and accounts**: "confirmed" ownership becomes All mine on each account,
   interest answers apply per account, "complete"
   coverage becomes a coverage confirmation;
-- turns a threshold **in JOD** into the user's dated threshold with its
-  source (it then applies only near its own date); a threshold in another
-  currency is **never** read as JOD and stays in the legacy columns, and the
-  report points to setting a JOD threshold;
+- does **not** carry over a threshold the user typed: it stays untouched in
+  the legacy columns, and the Nisab comes from the publication or gold (§5);
 - turns a confirmed debt into a debt **in its original currency**, due on the
   saved date; the debts confirmation carries over only if Sure has no
   liability of its own to suggest for that date;
@@ -459,12 +458,12 @@ existing reports `inputs_version = 1`. On their next read,
 
 | Piece | Files |
 |---|---|
-| Report, choices, debts, quotes | `app/models/zakat_assessment.rb`, `zakat_account_choice.rb`, `zakat_debt_item.rb`, `zakat_rate_quote.rb`; migrations `20261204120000`, `20261205090000` |
+| Report, choices, debts, quotes | `app/models/zakat_assessment.rb`, `zakat_account_choice.rb`, `zakat_debt_item.rb`, `zakat_rate_quote.rb`; migrations `20261204120000`, `20261205090000`, `20261205140000` (purpose), `20261205160000` (drops the user's own Nisab threshold) |
 | Calculation | `app/models/zakat_assessment/policy.rb` (pure), `evaluation.rb` (one snapshot, one path) |
 | Readers | `cash_reader.rb`, `debt_reader.rb`, `rates.rb`, `rate_source.rb`, `nisab.rb`, `hijri.rb`, `date_input.rb`, `legacy_upgrade.rb` |
 | Rates job | `app/jobs/zakat_rates_job.rb`; `app/models/provider/frankfurter.rb` (`dataset:`) |
 | Freshness | `app/models/account/balance_revisions.rb`, `entry.rb`, `balance/materializer.rb`, `account/syncer.rb`, `transaction_import.rb` |
-| UI | `app/controllers/zakat_reports_controller.rb`, `app/controllers/zakat_reports/*` (accounts, assets, debts, debt decisions, threshold, rates, Hawl, date, date preview), `app/controllers/concerns/zakat_share_input.rb`, `app/views/zakat_reports/**`, `app/helpers/zakat_reports_helper.rb`, `app/javascript/controllers/zakat_{form,date,preview,share,hawl_chart}_controller.js` |
+| UI | `app/controllers/zakat_reports_controller.rb`, `app/controllers/zakat_reports/*` (accounts, assets, debts, debt decisions, rates, Hawl, date, date preview), `app/controllers/concerns/zakat_share_input.rb`, `app/views/zakat_reports/**`, `app/helpers/zakat_reports_helper.rb`, `app/javascript/controllers/zakat_{form,date,preview,share,hawl_chart}_controller.js` |
 | Copy (English only) | `config/locales/views/zakat_reports/en.yml`, `config/locales/models/zakat_assessment/en.yml` |
 | Demo data | `app/models/demo/zakat_generator.rb`, `lib/tasks/zakat_demo.rake` |
 
