@@ -218,12 +218,18 @@ module ZakatReportsHelper
   }.freeze
 
   def zakat_wealth_parts(evaluation)
-    counted = evaluation.asset_lines.select { |line| line.counted? && line.held }
-    assets_known = evaluation.asset_lines.all?(&:ok?)
+    metals, others = evaluation.asset_lines.partition { |line| line.choice&.metal? }
+    # A category is unknown only while one of its own assets is; one with no
+    # asset that could count (no gold or silver at all) is left out.
+    part = ->(lines) do
+      next nil unless lines.all?(&:ok?)
+
+      lines.select { |line| line.counted? && line.held }.sum(BigDecimal("0"), &:contribution_jod)
+    end
     amounts = {
       cash: (evaluation.account_lines.all?(&:ok?) ? evaluation.known_cash_total : nil),
-      metals: (assets_known ? counted.select { |line| line.choice.metal? }.sum(BigDecimal("0"), &:contribution_jod) : nil),
-      held: (assets_known ? counted.reject { |line| line.choice.metal? }.sum(BigDecimal("0"), &:contribution_jod) : nil)
+      metals: part.(metals),
+      held: part.(others)
     }
     amounts.filter_map do |key, amount|
       next if amount&.zero? && key != :cash

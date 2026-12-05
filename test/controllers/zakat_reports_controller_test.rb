@@ -396,6 +396,16 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "0.71", zakat_user.zakat_assessment.reload.rate_overrides.dig("USD", "rate")
   end
 
+  test "the Nisab card marks only a category with an unanswered asset as not known, and leaves out one with nothing in it" do
+    zakat_asset("Land plot", value: 2_000) # its purpose isn't answered yet
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
+    get zakat_report_path
+
+    assert_select "[data-testid='zakat-nisab-part-cash']", text: /Cash\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-nisab-part-held']", text: /Assets held for sale\s+Not known yet/
+    assert_select "[data-testid='zakat-nisab-part-metals']", 0 # no gold or silver at all
+  end
+
   test "How this was calculated starts with the arithmetic, dates it, and keeps inputs and sources behind a disclosure" do
     seed_quote("USD", on: AS_OF + 3, rate: "0.709")
     seed_gold_for_nisab(7_000, on: AS_OF + 3, series: false)
