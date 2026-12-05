@@ -29,17 +29,11 @@
           · <%= zakat_gregorian(nisab.publication.published_on) %>
         <% when :gold_estimate %>
           <%= t(".gold_estimate") %><% if nisab.gold_quote&.quoted_on %> · <%= zakat_gregorian(nisab.gold_quote.quoted_on) %><% end %>
-        <% when :override_amount, :override_gold_price %>
-          <%= t(".override", source: @assessment.nisab_override_source_title) %> · <%= zakat_gregorian(@assessment.nisab_override_on) %>
         <% else %>
           <%= t(".needs_price") %>
         <% end %>
       </p>
     </div>
-    <% unless nisab.published? %>
-      <%= render DS::Link.new(text: (nisab.ready? ? t(".edit_threshold") : t(".set_threshold")), href: edit_zakat_report_threshold_path,
-                              variant: "ghost", size: :sm, data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
-    <% end %>
   </div>
 
   <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
@@ -143,10 +137,10 @@
         <div class="space-y-0.5 text-xs text-secondary" data-testid="zakat-nisab-formula">
           <p class="font-medium text-primary"><%= t(".formula.heading") %></p>
           <p>
-            <% if nisab.gold_price_per_gram && %i[gold_estimate override_gold_price].include?(nisab.kind) %>
+            <% if nisab.gold_price_per_gram && nisab.kind == :gold_estimate %>
               <%= t(".formula.gold", price: zakat_amount_text(nisab.gold_price_per_gram, currency), amount: zakat_amount_text(nisab.amount, currency)) %>
             <% else %>
-              <%= t(".formula.#{nisab.published? ? :published : :override_amount}") %>
+              <%= t(".formula.published") %>
             <% end %>
           </p>
         </div>

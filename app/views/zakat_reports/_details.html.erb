@@ -61,23 +61,11 @@
                    grams_per_ounce: ZakatAssessment::Nisab::GRAMS_PER_TROY_OUNCE.to_s("F"),
                    date: zakat_gregorian(nisab.gold_quote.quoted_on),
                    provider: zakat_provider_name(nisab.gold_quote.provider)) %></p>
-        <% when :override_amount %>
-          <p><%= t(".nisab_override_amount", date: zakat_gregorian(@assessment.nisab_override_on)) %>
-             <%= zakat_external_link(@assessment.nisab_override_source_title, @assessment.nisab_override_source_url) %></p>
-        <% when :override_gold_price %>
-          <p><%= t(".nisab_override_gold", grams: ZakatAssessment::Nisab::GOLD_GRAMS,
-                   price: zakat_amount_text(nisab.gold_price_per_gram, ZakatAssessment::REPORT_CURRENCY),
-                   date: zakat_gregorian(@assessment.nisab_override_on)) %>
-             <%= zakat_external_link(@assessment.nisab_override_source_title, @assessment.nisab_override_source_url) %></p>
         <% else %>
           <p><%= t(".nisab_missing") %></p>
         <% end %>
         <% if nisab.kind != :published %>
           <p class="text-xs"><%= t(".nisab_reference") %></p>
-        <% end %>
-        <% legacy_amount = @assessment[:nisab_amount] %>
-        <% if legacy_amount.present? && @assessment[:currency].present? && @assessment[:currency] != ZakatAssessment::REPORT_CURRENCY %>
-          <p class="text-xs text-warning"><%= t(".legacy_threshold", amount: zakat_amount_text(legacy_amount, @assessment[:currency])) %></p>
         <% end %>
       </section>
 

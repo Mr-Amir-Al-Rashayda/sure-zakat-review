@@ -505,7 +505,6 @@ Rails.application.routes.draw do
     end
     resources :debts, only: %i[new create edit update destroy]
     resource :debt_decision, only: %i[edit update]
-    resource :threshold, only: %i[edit update destroy]
     resources :rates, only: %i[edit update destroy], param: :currency
     resource :hawl, only: %i[edit update]
     resource :date, only: %i[edit update]

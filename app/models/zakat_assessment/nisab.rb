@@ -6,10 +6,9 @@
 # 2. Otherwise an estimate: 85 g of 24-karat gold at a dated JOD gold price.
 #    The price is the Palestine Monetary Authority's published gold quote
 #    (XAU, one troy ounce of fine gold) for the date, converted to grams.
-# 3. Or the user's own dated threshold or gold price with its source, when
-#    no publication applies. It stays an estimate.
 #
-# A synthetic or estimated value is never shown as published.
+# The user cannot set their own threshold or gold price. A synthetic or
+# estimated value is never shown as published.
 class ZakatAssessment::Nisab
   GOLD_GRAMS = 85
   GRAMS_PER_TROY_OUNCE = BigDecimal("31.1034768")
@@ -39,7 +38,7 @@ class ZakatAssessment::Nisab
   ].freeze
 
   # status :ready, :pending (gold price on its way) or :missing.
-  # kind :published, :gold_estimate, :override_amount or :override_gold_price.
+  # kind :published or :gold_estimate.
   Result = Data.define(:status, :kind, :amount, :publication, :gold_quote, :gold_price_per_gram, :on) do
     def ready? = status == :ready
     def published? = kind == :published
@@ -70,15 +69,6 @@ class ZakatAssessment::Nisab
       return result(:ready, :published, publication.amount, on, publication: publication)
     end
 
-    if override_applies_on?(on)
-      if assessment.nisab_override_basis == "amount"
-        return result(:ready, :override_amount, BigDecimal(assessment.nisab_override_amount.to_s), on)
-      else
-        price = BigDecimal(assessment.nisab_override_gold_price.to_s)
-        return result(:ready, :override_gold_price, self.class.from_gold_price_per_gram(price), on, gold_price_per_gram: price)
-      end
-    end
-
     gold = rates.quote(ZakatAssessment::Rates::GOLD, on: on)
     if gold.usable?
       per_gram = gold.rate / GRAMS_PER_TROY_OUNCE
@@ -88,15 +78,6 @@ class ZakatAssessment::Nisab
     else
       result(:missing, nil, nil, on, gold_quote: gold)
     end
-  end
-
-  # The user's threshold or gold price is dated; it serves a report date on
-  # or up to MAX_QUOTE_AGE_DAYS after that date, like any other quote.
-  def override_applies_on?(on)
-    value = assessment.nisab_override_basis == "amount" ? assessment.nisab_override_amount : assessment.nisab_override_gold_price
-    ZakatAssessment::NISAB_OVERRIDE_BASES.include?(assessment.nisab_override_basis) && value.to_d.positive? &&
-      assessment.nisab_override_on.present? &&
-      assessment.nisab_override_on.between?(on - ZakatAssessment::Rates::MAX_QUOTE_AGE_DAYS, on)
   end
 
   private

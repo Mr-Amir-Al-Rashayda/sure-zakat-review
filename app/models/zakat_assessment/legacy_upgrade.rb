@@ -8,9 +8,9 @@
 #     selected stay out. Accounts no longer eligible are dropped.
 #   - "All cash is mine" becomes "All mine" on each selected account;
 #     restricted-funds and interest answers apply to each selected account.
-#   - A threshold in JOD becomes the user's dated threshold with its source;
-#     one in another currency is kept untouched in the legacy columns and is
-#     never read as JOD (the report asks for a JOD threshold instead).
+#   - A threshold the user typed is not carried over: the Nisab always comes
+#     from the official publication or the gold price. It stays untouched in
+#     the legacy columns.
 #   - A confirmed debt becomes a debt in its original currency, due on the
 #     saved date. The debts confirmation carries over only when Sure has no
 #     liability of its own to suggest for that date.
@@ -47,7 +47,6 @@ class ZakatAssessment::LegacyUpgrade
       assessment.coverage_confirmed_account_ids = assessment.account_choices.select(&:included?).map(&:account_id)
     end
 
-    upgrade_nisab
     upgrade_debts(scope_current)
     upgrade_hawl(scope_current)
   end
@@ -61,17 +60,6 @@ class ZakatAssessment::LegacyUpgrade
         scope["as_of"] == assessment.as_of_date&.iso8601 &&
         Array(scope["account_ids"]).sort == Array(assessment[:account_ids]).map(&:to_s).sort &&
         scope["currency"] == assessment[:currency]
-    end
-
-    def upgrade_nisab
-      return if assessment[:nisab_amount].blank? || assessment.nisab_override_basis.present?
-      return unless assessment[:currency] == ZakatAssessment::REPORT_CURRENCY
-
-      assessment.nisab_override_basis = "amount"
-      assessment.nisab_override_amount = assessment[:nisab_amount]
-      assessment.nisab_override_on = assessment[:nisab_source_date] || assessment.as_of_date
-      assessment.nisab_override_source_title = assessment[:nisab_source_title].presence || I18n.t("zakat_reports.legacy.nisab_source", default: "Threshold from your earlier setup")
-      assessment.nisab_override_source_url = assessment[:nisab_source_url]
     end
 
     def upgrade_debts(scope_current)

@@ -135,8 +135,6 @@ module ZakatReportsHelper
       [ t("zakat_reports.fixes.review_debt"), edit_zakat_report_debt_decision_path(account_id: subject.account.id, due_on: subject.due_on.iso8601), drawer ]
     when :debts_unconfirmed, :debts_changed
       [ t("zakat_reports.fixes.review_debts"), "#zakat-debts", {} ]
-    when :nisab_missing
-      [ t("zakat_reports.fixes.set_nisab"), edit_zakat_report_threshold_path, drawer ]
     when :balances_behind
       [ t("zakat_reports.fixes.sync"), "#zakat-sync", {} ]
     end

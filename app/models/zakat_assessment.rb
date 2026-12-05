@@ -3,7 +3,7 @@
 # The record holds only what the user decided or stated: the report date,
 # which accounts are in it and how much of each is theirs
 # (ZakatAccountChoice), their decisions about debts (ZakatDebtItem), dated
-# confirmations, the Hawl dates and any sourced threshold or rate they
+# confirmations, the Hawl dates and any sourced exchange rate they
 # entered. Balances, rates, the Nisab, debts from Sure and every result are
 # derived on read by ZakatAssessment::Evaluation, so nothing here goes stale
 # when the ledger changes.
@@ -15,11 +15,10 @@ class ZakatAssessment < ApplicationRecord
   INPUTS_VERSION = 2
   REPORT_CURRENCY = "JOD".freeze
   SUPPORTED_SUBTYPES = %w[checking savings].freeze
-  NISAB_OVERRIDE_BASES = %w[amount gold_price].freeze
   # Dates the report can show in both calendars (Hijri 1317–1528 AH); a
   # mistyped year is rejected instead of breaking every page.
   SUPPORTED_DATES = Date.new(1900, 1, 1)..Date.new(2100, 12, 31)
-  DATE_ATTRIBUTES = %i[as_of_date hawl_start_date hawl_due_date hawl_restart_date hawl_restart_due_date nisab_override_on].freeze
+  DATE_ATTRIBUTES = %i[as_of_date hawl_start_date hawl_due_date hawl_restart_date hawl_restart_due_date].freeze
 
   belongs_to :user
   has_many :account_choices, class_name: "ZakatAccountChoice", dependent: :delete_all
@@ -27,11 +26,9 @@ class ZakatAssessment < ApplicationRecord
 
   enum :hawl_depletion_status, { not_depleted: "not_depleted", depleted: "depleted", unknown: "unknown" }, prefix: :hawl, validate: { allow_nil: true }
 
-  normalizes :nisab_override_source_title, :nisab_override_source_url, with: ->(value) { value.to_s.strip.presence }
-
   before_validation :clear_inapplicable_inputs
   # V2 reports are in JOD. A record saved under V1 keeps its own currency here,
-  # which is what its legacy threshold and debt were entered in.
+  # which is what its legacy debt was entered in.
   before_validation { self.currency ||= REPORT_CURRENCY }
 
   validates :as_of_date, presence: true
@@ -40,7 +37,6 @@ class ZakatAssessment < ApplicationRecord
   validate :as_of_date_not_in_future
   validate :dates_in_supported_range
   validate :hawl_dates_in_order
-  validate :nisab_override_complete
   validate :rate_overrides_well_formed
 
   class << self
@@ -194,9 +190,9 @@ class ZakatAssessment < ApplicationRecord
   end
 
   # Converts a record saved before per-account choices, debts in their own
-  # currency and dated thresholds (inputs_version 1). Nothing it said is
-  # widened: answers carry over only for the date and accounts they were
-  # given for, a threshold or debt keeps its own currency, and the legacy
+  # currency (inputs_version 1). Nothing it said is widened: answers carry
+  # over only for the date and accounts they were given for, a debt keeps its
+  # own currency, a typed threshold is not carried over, and the legacy
   # columns stay as they were.
   def upgrade_legacy_inputs!
     return if inputs_version >= INPUTS_VERSION
@@ -214,18 +210,6 @@ class ZakatAssessment < ApplicationRecord
       unless hawl_depleted?
         self.hawl_restart_date = nil
         self.hawl_restart_due_date = nil
-      end
-
-      case nisab_override_basis
-      when "amount" then self.nisab_override_gold_price = nil
-      when "gold_price" then self.nisab_override_amount = nil
-      when nil, ""
-        self.nisab_override_basis = nil
-        self.nisab_override_amount = nil
-        self.nisab_override_gold_price = nil
-        self.nisab_override_on = nil
-        self.nisab_override_source_title = nil
-        self.nisab_override_source_url = nil
       end
     end
 
@@ -264,31 +248,6 @@ class ZakatAssessment < ApplicationRecord
       if hawl_restart_date && hawl_restart_due_date && hawl_restart_due_date <= hawl_restart_date
         errors.add(:hawl_restart_due_date, :not_after_start)
       end
-    end
-
-    def nisab_override_complete
-      return if nisab_override_basis.blank?
-
-      unless NISAB_OVERRIDE_BASES.include?(nisab_override_basis)
-        errors.add(:nisab_override_basis, :inclusion)
-        return
-      end
-
-      if nisab_override_basis == "amount"
-        errors.add(:nisab_override_amount, :greater_than, count: 0) unless nisab_override_amount.to_d.positive?
-      else
-        errors.add(:nisab_override_gold_price, :greater_than, count: 0) unless nisab_override_gold_price.to_d.positive?
-      end
-
-      if nisab_override_on.blank?
-        errors.add(:nisab_override_on, :blank)
-      elsif nisab_override_on > local_today
-        errors.add(:nisab_override_on, :in_future)
-      end
-
-      errors.add(:nisab_override_source_title, :blank) if nisab_override_source_title.blank?
-      errors.add(:nisab_override_source_title, :too_long, count: 255) if nisab_override_source_title.to_s.length > 255
-      errors.add(:nisab_override_source_url, :invalid) unless web_link?(nisab_override_source_url)
     end
 
     def rate_overrides_well_formed

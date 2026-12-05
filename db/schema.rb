@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3235,19 +3235,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.string "hawl_start_source"
     t.jsonb "hawl_start_evidence"
     t.date "hawl_continuity_confirmed_through"
-    t.string "nisab_override_basis"
-    t.decimal "nisab_override_amount", precision: 19, scale: 4
-    t.decimal "nisab_override_gold_price", precision: 19, scale: 6
-    t.date "nisab_override_on"
-    t.string "nisab_override_source_title"
-    t.string "nisab_override_source_url"
     t.jsonb "rate_overrides", default: {}, null: false
     t.index ["user_id"], name: "index_zakat_assessments_on_user_id", unique: true
     t.check_constraint "debt_amount IS NULL OR debt_amount > 0::numeric", name: "zakat_debt_amount_positive"
     t.check_constraint "hijri_offset_days >= '-2'::integer AND hijri_offset_days <= 2", name: "chk_zakat_assessments_hijri_offset"
     t.check_constraint "nisab_amount IS NULL OR nisab_amount > 0::numeric", name: "zakat_nisab_amount_positive"
-    t.check_constraint "nisab_override_amount IS NULL OR nisab_override_amount > 0::numeric", name: "chk_zakat_assessments_nisab_override_amount"
-    t.check_constraint "nisab_override_gold_price IS NULL OR nisab_override_gold_price > 0::numeric", name: "chk_zakat_assessments_nisab_override_gold_price"
   end
 
   create_table "zakat_debt_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

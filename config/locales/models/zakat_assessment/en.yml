@@ -10,12 +10,6 @@ en:
         hawl_depletion_status: Whether all cash ran out
         hawl_restart_date: Date Nisab was reached again
         hawl_restart_due_date: Completion date of the new Hawl
-        nisab_override_basis: Threshold basis
-        nisab_override_amount: Nisab amount (JOD)
-        nisab_override_gold_price: Price per gram of 24k gold (JOD)
-        nisab_override_on: Threshold date
-        nisab_override_source_title: Source
-        nisab_override_source_url: Source link
         rate_overrides: Entered rates
       zakat_account_choice:
         included: Included
@@ -49,11 +43,6 @@ en:
               after_as_of: must be on or before the assessment date
             hawl_restart_due_date:
               not_after_start: must be after the date Nisab was reached again
-            nisab_override_on:
-              in_future: can't be in the future
-              outside_window: "must be the assessment date or up to %{days} days before it"
-            nisab_override_source_url:
-              invalid: must be a web link starting with http:// or https://
             rate_overrides:
               invalid: need a positive rate, a past date and a source
         zakat_account_choice:

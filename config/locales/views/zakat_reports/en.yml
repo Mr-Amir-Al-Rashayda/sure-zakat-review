@@ -41,7 +41,7 @@ en:
       more_items:
         one: 1 more item is listed below.
         other: "%{count} more items are listed below."
-      known_so_far: 'Verified so far:'
+      known_so_far: Verified so far
       sync_account: Sync %{name}
     conditions:
       nisab_estimated: The Nisab is %{nisab}, not an official published figure.
@@ -74,7 +74,7 @@ en:
       debt_review: Check what was due and unpaid on %{name}.
       debts_unconfirmed: Confirm your debts due on %{date}.
       debts_changed: Your debts changed since you confirmed them. Confirm them again.
-      nisab_missing: Nisab needs a dated price for %{date}.
+      nisab_missing: No dated gold price is available for %{date} yet, so the Nisab can't be set.
       balances_behind: Some balances are behind and no update is running.
       interest_exceeds_share: The interest entered for %{name} is more than your share of it.
       purpose_unanswered: Say why you hold %{name}.
@@ -89,7 +89,6 @@ en:
       review_coverage: Review cash coverage
       review_debt: Review debt
       review_debts: Review debts
-      set_nisab: Set threshold
       sync: Sync accounts
       set_share: Set share
       answer: Answer
@@ -242,23 +241,18 @@ en:
       kinds:
         published: the published figure
         gold_estimate: estimated from the price of gold
-        override_amount: your own dated threshold
-        override_gold_price: estimated from your gold price
       publishers:
         dar_al_ifta_1447: Palestinian Dar al-Ifta
     nisab_comparison:
       heading: Nisab
       gold_estimate: Estimated from 85 g of 24k gold
-      override: Your threshold · %{source}
       needs_price: Nisab needs a dated price
       pending: Getting the gold price…
-      edit_threshold: Review threshold
-      set_threshold: Set threshold
       above: Above Nisab
       at: At Nisab
       below: Below Nisab
       unavailable: Comparison unavailable
-      estimated_qualifier: Compared with an estimated threshold.
+      estimated_qualifier: Compared with an estimated Nisab.
       eligible_cash: Your Zakatable wealth
       threshold: Nisab
       of_nisab: of Nisab
@@ -274,7 +268,6 @@ en:
         heading: How the Nisab is set
         gold: 85 g × %{price} per gram of 24k gold = %{amount}
         published: The published figure for this date
-        override_amount: The amount you set
     hawl_timeline:
       heading: Hawl
       correct: Correct dates
@@ -388,12 +381,9 @@ en:
       publication_link: Publication
       decision_link: Council decision
       nisab_gold: "%{grams} g × %{price} per gram. The gram price is the gold quote of %{ounce} per troy ounce ÷ %{grams_per_ounce} g, published %{date} by %{provider}."
-      nisab_override_amount: 'Your own threshold, dated %{date}:'
-      nisab_override_gold: "%{grams} g × %{price} per gram, your price dated %{date}:"
-      nisab_missing: No published figure covers this date and no dated gold price is available. Set a threshold with its source.
+      nisab_missing: No published figure covers this date and no dated gold price is available yet.
       nisab_pending: Getting the gold price for this date.
       nisab_reference: The Palestinian announcement of 23 Feb 2026 (7,000 JOD) applies to its own season only; it isn't a figure for every date in 2026.
-      legacy_threshold: Your earlier threshold (%{amount}) wasn't in JOD and isn't converted. Set a JOD threshold if you want to use your own.
       hawl_heading: Hawl and Hijri dates
       hijri_convention: 'The Hawl is taken from the dates Sure records money entering your accounts: it starts on the first day your share of cash (and of anything held for sale) reached that day''s Nisab, after the last day it was all gone, and completes on the same Hijri day a year later. A dip below Nisab with some money left doesn''t reset it. Hijri dates use the tabular Islamic calendar (islamic-civil); local moon sighting can differ by a day or two, which you can correct.'
       hijri_offset:
@@ -448,30 +438,6 @@ en:
         dhu_al_qidah: Dhu al-Qi'dah
         dhu_al_hijjah: Dhu al-Hijjah
       hijri_format: "%{day} %{month} %{year} AH"
-    thresholds:
-      edit:
-        title: Nisab threshold
-        current_gold: 'Sure''s estimate: %{amount}, from the gold price published %{date}.'
-        published: An official figure covers this date, so it is used.
-        missing: No dated gold price is available for %{date}.
-        estimate_note: Your own threshold is used only when no official figure covers the date, and the result stays an estimate.
-        errors_title: Please check the threshold
-        basis: Set it from
-        bases:
-          amount: A JOD amount
-          gold_price: A price per gram of 24k gold
-        amount: Nisab amount (JOD)
-        gold_price: Price per gram of 24k gold (JOD)
-        date: Date of the amount or price
-        date_hint: On the assessment date or up to %{days} days before it.
-        source_title: Source
-        source_url: Source link (optional)
-        save: Save threshold
-        remove: Stop using my threshold
-      update:
-        saved: Threshold saved.
-      destroy:
-        removed: Your threshold is no longer used.
     rates:
       edit:
         title: "%{currency} rate"
@@ -522,7 +488,6 @@ en:
       update:
         saved: Assessment date changed.
     legacy:
-      nisab_source: Threshold from your earlier setup
       debt_name: Debt from your earlier setup
     rules:
       R01: Cash Nisab is valued in gold (85 g of 24-karat gold); the dated figure and its source are shown separately.
@@ -555,6 +520,8 @@ en:
     assets:
       heading: Properties
       hint: Only property or vehicles held for sale count, at your share of their value.
+      add_property: Add property
+      add_vehicle: Add vehicle
       types:
         property: Property
         vehicle: Vehicle
