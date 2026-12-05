@@ -8,12 +8,20 @@ module ZakatReportScoped
   included do
     # The Zakat pages are English only, whatever locale is asked for.
     around_action :use_english
+    before_action :require_zakat_enabled
     before_action :set_zakat_assessment
   end
 
   private
     def use_english(&action)
       I18n.with_locale(:en, &action)
+    end
+
+    # Turned off in Settings > Preferences: nothing is read or started.
+    def require_zakat_enabled
+      return if Current.user.zakat_enabled?
+
+      redirect_to reports_path, alert: t("zakat_reports.disabled")
     end
 
     def set_zakat_assessment

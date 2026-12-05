@@ -774,6 +774,18 @@ class User < ApplicationRecord
     with_locked_preferences { |prefs| prefs["show_balance_updates"] = shown }
   end
 
+  # Whether Reports → Zakat is shown. On unless turned off in Settings >
+  # Preferences; turning it off keeps the user's answers.
+  def zakat_enabled?
+    preferences&.dig("zakat_enabled") != false
+  end
+
+  # @param value [Boolean, String] a form value such as "true" or "false"
+  def update_zakat_enabled(value)
+    enabled = ActiveModel::Type::Boolean.new.cast(value) == true
+    with_locked_preferences { |prefs| prefs["zakat_enabled"] = enabled }
+  end
+
   MANUAL_ACCOUNT_ORDER_LIMIT = 500
 
   # Drag-and-drop order of accounts per account group, keyed by accountable

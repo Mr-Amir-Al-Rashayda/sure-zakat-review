@@ -44,6 +44,15 @@
               checked: @user.show_balance_updates?, checked_value: "true", unchecked_value: "false",
               "aria-labelledby": "show_balance_updates_label", data: { auto_submit_form_target: "auto" }) %>
       </div>
+      <div class="flex items-center justify-between gap-4">
+        <div class="space-y-1">
+          <p class="text-sm" id="zakat_enabled_label"><%= t(".zakat_enabled") %></p>
+          <p class="text-secondary text-sm"><%= t(".zakat_enabled_hint") %></p>
+        </div>
+        <%= render DS::Toggle.new(id: "user_zakat_enabled", name: "user[zakat_enabled]",
+              checked: @user.zakat_enabled?, checked_value: "true", unchecked_value: "false",
+              "aria-labelledby": "zakat_enabled_label", data: { auto_submit_form_target: "auto", testid: "zakat-enabled-toggle" }) %>
+      </div>
     <% end %>
   </div>
 <% end %>

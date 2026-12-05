@@ -2,6 +2,7 @@
 en:
   zakat_reports:
     title: Zakat
+    disabled: The Zakat report is turned off. Turn it on in Settings → Preferences.
     common:
       unavailable: Not available yet
     show:

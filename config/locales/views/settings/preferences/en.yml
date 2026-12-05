@@ -5,6 +5,8 @@ en:
       show:
         show_balance_updates: Synced balance updates
         show_balance_updates_hint: Always list the daily balances that bank syncing records in the activity of linked accounts
+        zakat_enabled: Zakat report
+        zakat_enabled_hint: Show Reports → Zakat. Turn it off to hide it; your answers are kept for when you turn it back on.
         country: Country
         currency: Currency
         date_format: Date format
