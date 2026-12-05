@@ -95,6 +95,27 @@ class ZakatAssessment::PastYearsTest < ActiveSupport::TestCase
     assert_equal BigDecimal("225"), evaluation.past_years.sole.due
   end
 
+  test "a year in which a grazing herd was held needs review before any amount" do
+    with_test_publication(7_000, from: START - 10)
+    cash = cash_from_start
+    run_syncs(cash)
+    report = zakat_report({ cash => "all_mine" })
+    herd = ZakatAssessment::NewAsset.new(kind: "sheep_goats", name: "Flock", purpose: "grazing", head_count: 45, value: 9_000,
+                                         currency: "JOD", valued_on: START, share_percent: 100)
+    herd.assessment = report
+    herd.user = zakat_user
+    travel 1.second
+    perform_enqueued_jobs(only: SyncJob) { assert herd.save, herd.errors.full_messages.to_sentence }
+
+    years = evaluate(report).past_years
+
+    assert_equal 2, years.size
+    years.each do |year|
+      assert_equal [ :needs_review, nil ], [ year.status, year.due ]
+      assert_includes year.reasons, :asset_review
+    end
+  end
+
   test "a Hawl that begins right after days the records cannot value has an unknown opening, not a zero" do
     with_test_publication(7_000, from: START - 10)
     cash = cash_from_start

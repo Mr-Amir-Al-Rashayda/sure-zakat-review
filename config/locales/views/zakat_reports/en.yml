@@ -51,10 +51,7 @@ en:
       hawl_needs_confirmation: Something about your Hawl needs confirming.
       hawl_past_due: Your Hawl completed on %{due_date}; this figure is for a later date.
       view_due_date: View that date
-      livestock_needs_review: Grazing livestock isn't included. No Palestinian ruling on livestock has been cited here yet; review it with a scholar.
-      jewelry_needs_review: Some jewelry is more than is customary; whether it counts needs review with a scholar.
       metal_price_entered: A metal is valued at a price per gram you entered.
-      silver_own_nisab: Your silver alone reaches its own Nisab (595 g pure) though your total is below the gold-based Nisab; this needs review.
       asset_hawl_unconfirmed: Something held for sale became stock after this Hawl year began, so its Hawl isn't confirmed.
     reasons:
       fallback: Something needs your review.
@@ -88,6 +85,9 @@ en:
       purpose_not_for_date: The purpose of %{name} starts after this date.
       missing_valuation: "%{name} has no valuation in Sure on or before %{date}."
       share_unanswered: Set how much of %{name} is yours.
+      livestock_needs_review: "%{name} is a grazing herd. This release doesn't apply the head-count schedules for grazing livestock, so it needs review with a scholar before Sure gives a result."
+      jewelry_needs_review: "%{name} is jewelry beyond what is customary. Whether it counts needs review with a scholar before Sure gives a result."
+      silver_own_nisab: "Your silver, with %{name}, reaches its own Nisab of 595 g pure while your total is below the gold-based Nisab. Which Nisab applies needs review before Sure gives a result."
     fixes:
       add_balance: Add a balance
       open_account: Open account
@@ -101,6 +101,7 @@ en:
       answer: Answer
       set_purpose: Set purpose
       add_valuation: Add a valuation
+      review_asset: Review asset
     line_reasons:
       fallback: Needs review
       metal_details_missing: Weight or purity missing
@@ -377,6 +378,8 @@ en:
         debt_review: A debt due on the year's last day needs your review on the Zakat page.
         nisab_missing: There is no Nisab for the year's last day (no published figure and no gold price).
         gold_nisab: The Nisab for that day is estimated from the price of gold.
+        asset_review: A grazing herd or jewelry beyond what is customary was held this year; its ruling needs review.
+        silver_own_nisab: Your silver reached its own Nisab of 595 g pure while the total was below the gold-based Nisab; which Nisab applies needs review.
       payments:
         heading: Payments
         paid: "Paid: %{amount}"

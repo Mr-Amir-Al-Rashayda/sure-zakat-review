@@ -397,6 +397,24 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "a grazing herd comes before the headline: Review needed names the herd and opens its details" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    travel 1.second
+    perform_enqueued_jobs(only: SyncJob) do
+      post zakat_report_assets_path, params: { zakat_assessment_new_asset: {
+        kind: "sheep_goats", name: "Hill flock", valued_on: AS_OF.iso8601, purpose: "grazing", share_percent: 100, head_count: 45, value: 9_000, currency: "JOD"
+      } }
+    end
+    flock = zakat_user.family.accounts.find_by!(name: "Hill flock")
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-result'][data-verdict='review_needed']"
+    assert_select "[data-testid='zakat-reason']", text: /Hill flock is a grazing herd/ do
+      assert_select "a[href=?][data-turbo-frame=drawer]", edit_zakat_report_asset_path(flock), text: "Review asset"
+    end
+    assert_select "#zakat-asset-#{flock.id} [data-testid='zakat-asset-contribution']", text: "Needs review"
+  end
+
   test "past years list each completed year with its payments kept apart, and earlier years take a labelled estimate" do
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
     get zakat_report_path

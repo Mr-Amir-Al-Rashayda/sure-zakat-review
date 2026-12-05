@@ -31,6 +31,11 @@ class ZakatAssessment::AssetsTest < ActiveSupport::TestCase
     evaluation.asset_lines.find { |line| line.account == account }
   end
 
+  # The reasons that name an asset, as [key, asset name].
+  def asset_reviews(evaluation)
+    evaluation.reasons.select { |reason| ZakatAssessment::Evaluation::CATEGORY_REVIEWS.include?(reason.key) }.map { |reason| [ reason.key, reason.subject.name ] }
+  end
+
   test "gold kept as savings counts its pure grams at the day's gold price; customary jewelry does not" do
     saved = add("gold", purpose: "saving", metal_grams: 120, metal_purity: "0.875")
     worn = add("gold", purpose: "jewelry", metal_grams: 60, metal_purity: "0.75")
@@ -41,41 +46,51 @@ class ZakatAssessment::AssetsTest < ActiveSupport::TestCase
     assert line_for(evaluation, worn).excluded?
     refute line_for(evaluation, worn).needs_review?
     assert_in_delta (9_000 + 105 * GOLD_PER_GRAM).to_f, evaluation.result.base.to_f, 0.001
+    # One valuation for the report and its chart: the chart's point for the
+    # report date values the gold the same way, not at its saved value.
+    assert_in_delta evaluation.result.cash_total.to_f, evaluation.hawl_series.find { |point| point.date == AS_OF }.wealth.to_f, 0.001
   end
 
-  test "jewelry beyond what is customary needs review and adds nothing" do
+  test "jewelry beyond what is customary comes before the headline, named, and adds nothing" do
     much = add("gold", purpose: "jewelry", metal_grams: 900, metal_purity: "0.875", beyond_custom: true)
     evaluation = evaluate(@report)
 
     assert line_for(evaluation, much).needs_review?
-    assert_includes evaluation.result.conditions, :jewelry_needs_review
-    assert_equal BigDecimal("9000"), evaluation.result.base
+    assert_equal [ [ :jewelry_needs_review, "gold asset" ] ], asset_reviews(evaluation)
+    assert_equal :review_needed, evaluation.result.verdict
+    assert_equal BigDecimal("9000"), evaluation.result.cash_total
   end
 
-  test "silver is valued at the user's dated price and checked against its own 595 g Nisab on both sides of it" do
+  test "silver at its own 595 g Nisab comes before a Below Nisab headline, named, on both sides of the threshold" do
     @report = zakat_report({ @cash => { share_percent: 1 } }) # 90 JOD of cash, far below the gold-based Nisab
     silver = add("silver", purpose: "saving", metal_grams: 600, metal_purity: "0.999", metal_price_per_gram: "0.6", metal_price_on: AS_OF)
     evaluation = evaluate(@report)
 
     assert_in_delta 599.4 * 0.6, line_for(evaluation, silver).contribution_jod.to_f, 0.0001
-    assert_includes evaluation.result.conditions, :silver_own_nisab
-    assert_includes evaluation.result.conditions, :metal_price_entered
+    assert_operator evaluation.result.cash_total, :<, evaluation.result.nisab_amount # the gold-based comparison alone says Below Nisab
+    assert_equal :review_needed, evaluation.result.verdict
+    assert_equal [ [ :silver_own_nisab, "silver asset" ] ], asset_reviews(evaluation)
 
     @report.reload.choice_for(silver).update!(metal_grams: 595) # 594.405 g pure: just under
-    refute_includes evaluate(@report).result.conditions, :silver_own_nisab
+    under = evaluate(@report)
+    assert_empty asset_reviews(under)
+    assert_equal :below_nisab, under.result.verdict
+    assert_includes under.result.conditions, :metal_price_entered
+
     @report.reload.choice_for(silver).update!(metal_grams: 596, metal_purity: 1) # 596 g pure: over
-    assert_includes evaluate(@report).result.conditions, :silver_own_nisab
+    assert_equal :review_needed, evaluate(@report).result.verdict
   end
 
-  test "a grazing herd needs review and adds nothing; a herd held for sale counts once, at its value" do
+  test "a grazing herd comes before the headline, named, and adds nothing; a herd held for sale counts once, at its value" do
     grazing = add("sheep_goats", purpose: "grazing", head_count: 45, value: 9_000, currency: "JOD")
     for_sale = add("cattle", purpose: "trade", head_count: 4, value: 6_000, currency: "JOD")
     evaluation = evaluate(@report)
 
     assert line_for(evaluation, grazing).needs_review?
-    assert_includes evaluation.result.conditions, :livestock_needs_review
+    assert_equal [ [ :livestock_needs_review, "sheep_goats asset" ] ], asset_reviews(evaluation)
+    assert_equal :review_needed, evaluation.result.verdict
     assert_equal BigDecimal("6000"), line_for(evaluation, for_sale).contribution_jod
-    assert_equal BigDecimal("15000"), evaluation.result.base
+    assert_equal BigDecimal("15000"), evaluation.result.cash_total
   end
 
   test "each kind takes only its own purposes and the facts it needs" do

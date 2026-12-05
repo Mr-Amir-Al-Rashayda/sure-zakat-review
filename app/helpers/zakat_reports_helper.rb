@@ -123,6 +123,8 @@ module ZakatReportsHelper
       [ t("zakat_reports.fixes.answer"), zakat_details_path(subject), drawer ]
     when :purpose_unanswered, :purpose_not_for_date
       [ t("zakat_reports.fixes.set_purpose"), zakat_details_path(subject), drawer ]
+    when :livestock_needs_review, :jewelry_needs_review, :silver_own_nisab
+      [ t("zakat_reports.fixes.review_asset"), zakat_details_path(subject), drawer ]
     when :missing_valuation
       [ t("zakat_reports.fixes.add_valuation"), new_valuation_path(account_id: subject.id), { data: { turbo_frame: "modal" } } ]
     when :no_balance_basis, :missing_balance, :unproven_basis

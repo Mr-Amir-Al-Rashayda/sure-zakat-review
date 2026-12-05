@@ -21,6 +21,8 @@
 # asset, a debt, the Nisab...) so the report can show the fix next to it.
 class ZakatAssessment::Evaluation
   Reason = Data.define(:key, :subject)
+  # Reasons that name an asset whose category rule is not settled here.
+  CATEGORY_REVIEWS = %i[livestock_needs_review jewelry_needs_review silver_own_nisab].freeze
 
   AccountLine = Data.define(:choice, :account, :reading, :share, :owned, :interest, :eligible, :quote, :eligible_jod, :reason) do
     def ok? = reason.nil?
@@ -86,6 +88,10 @@ class ZakatAssessment::Evaluation
   end
   Holding = Data.define(:account, :native, :jod, :grams)
   PastDebt = Data.define(:line, :owed_jod)
+
+  # What leaves a past year's amount unknown: a missing fact, or a category
+  # rule this release does not settle.
+  PAST_YEAR_BLOCKING = %i[records_incomplete rate_missing debt_review nisab_missing asset_review silver_own_nisab].freeze
 
   # Every Hawl year completed on or before the report date, newest first,
   # in every chain the records show: a chain starts the first day the money
@@ -505,6 +511,9 @@ class ZakatAssessment::Evaluation
         end
       end
       reasons << :rate_missing if holdings.any? { |holding| holding.jod.nil? }
+      choices = inputs[:contributors].to_h
+      silver_grams = holdings.sum(BigDecimal("0")) { |holding| holding.grams && choices[holding.account].kind_silver? ? holding.grams : 0 }
+      reasons << :asset_review if asset_lines.any? { |line| line.needs_review? && line.account.start_date < end_on }
 
       # Debts as Sure reads them on the anniversary itself, at that day's rate.
       debts = debt_reader.lines(as_of: end_on).filter_map do |line|
@@ -523,8 +532,9 @@ class ZakatAssessment::Evaluation
       base = wealth && [ wealth - debts_total, BigDecimal("0") ].max
       kind = ZakatAssessment::Nisab.publication_for(end_on) ? :published : :gold_estimate
       reasons << :gold_nisab if kind == :gold_estimate && nisab
+      reasons << :silver_own_nisab if silver_grams >= SILVER_NISAB_GRAMS && base && nisab && base < nisab
 
-      status = if base.nil? || (reasons & %i[records_incomplete rate_missing debt_review nisab_missing]).any? then :needs_review
+      status = if base.nil? || (reasons & PAST_YEAR_BLOCKING).any? then :needs_review
       elsif base < nisab then :below_nisab
       elsif (reasons & %i[gold_nisab opening_unknown]).any? then :estimated
       else :due
@@ -583,6 +593,14 @@ class ZakatAssessment::Evaluation
       asset_lines.reject(&:ok?).each do |line|
         add(line.reason, line.account) unless %i[rate_pending balance_not_current].include?(line.reason)
       end
+      # A category rule this release does not settle comes before any
+      # verdict, named on its asset: a grazing herd, jewelry beyond what is
+      # customary, and silver that reaches its own Nisab while the total is
+      # below the gold-based one.
+      asset_lines.select(&:needs_review?).each do |line|
+        add(line.purpose == "grazing" ? :livestock_needs_review : :jewelry_needs_review, line.account)
+      end
+      silver_review_lines.each { |line| add(:silver_own_nisab, line.account) }
 
       add(:coverage_unconfirmed, :coverage) unless assessment.coverage_confirmed?
 
@@ -611,23 +629,21 @@ class ZakatAssessment::Evaluation
       if hawl_info && asset_lines.any? { |line| line.counted? && line.choice.ownership_effective_on && line.choice.ownership_effective_on > hawl_info.cycle_start }
         list << :asset_hawl_unconfirmed
       end
-      list << :livestock_needs_review if asset_lines.any? { |line| line.needs_review? && line.purpose == "grazing" }
-      list << :jewelry_needs_review if asset_lines.any? { |line| line.needs_review? && line.purpose == "jewelry" }
       list << :metal_price_entered if asset_lines.any? { |line| line.counted? && line.choice.metal? && line.choice.metal_price_per_gram }
-      list << :silver_own_nisab if silver_meets_own_nisab?
       list
     end
 
     # Silver is counted with the money against the gold-based Nisab; when the
     # silver alone weighs 595 g pure or more but the total stays below that
-    # Nisab, the silver Nisab (Israa 116, p. 55) is flagged for review.
+    # Nisab, which Nisab applies (Israa 116, p. 55) needs review.
     SILVER_NISAB_GRAMS = BigDecimal("595")
 
-    def silver_meets_own_nisab?
-      silver = asset_lines.select { |line| line.counted? && line.choice.kind_silver? }.sum(BigDecimal("0")) { |line| line.owned || 0 }
-      return false if silver < SILVER_NISAB_GRAMS || nisab.amount.nil?
+    def silver_review_lines
+      lines = asset_lines.select { |line| line.counted? && line.choice.kind_silver? }
+      silver = lines.sum(BigDecimal("0")) { |line| line.owned || 0 }
+      return [] if silver < SILVER_NISAB_GRAMS || nisab.amount.nil?
 
-      (known_cash_total + known_trade_total - known_debt_total) < nisab.amount
+      (known_cash_total + known_trade_total - known_debt_total) < nisab.amount ? lines : []
     end
 
     def overall_status
