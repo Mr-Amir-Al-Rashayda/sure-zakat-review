@@ -397,6 +397,33 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "past years list each completed year with its payments kept apart, and earlier years take a labelled estimate" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    get zakat_report_path
+    assert_select "a[href=?]", zakat_report_past_years_path, text: "Review past years"
+
+    get zakat_report_past_years_path
+    assert_response :success
+    assert_select "[data-testid='zakat-past-year']", 1
+    assert_select "[data-testid='zakat-past-year-due']", text: /220\.900 JOD/ # (6,000 + 2,836) x 2.5%
+    assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Unpaid/
+
+    post zakat_report_payments_path, params: { zakat_payment: { hawl_end_on: AS_OF.iso8601, amount: 50, paid_on: TODAY.iso8601 } }
+    follow_redirect!
+    assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Partly paid/
+
+    post zakat_report_past_year_estimates_path, params: { zakat_past_year: { hawl_end_on: (HAWL_START - 10).iso8601, wealth: 8_000, basis: "Savings book" } }
+    follow_redirect!
+    assert_select "[data-testid='zakat-estimated-year']", text: /Estimate/
+    assert_select "[data-testid='zakat-estimated-year'] [data-testid='zakat-payment-status']", text: /Open for review/
+
+    other = ZakatAssessment.create!(user: users(:family_admin), as_of_date: AS_OF)
+    payment = other.payments.create!(hawl_end_on: AS_OF, amount: 10, paid_on: AS_OF)
+    delete zakat_report_payment_path(payment)
+    assert_response :not_found
+    assert ZakatPayment.exists?(payment.id)
+  end
+
   test "each thing to review is its own row with its button, and what is verified so far sits under the list" do
     zakat_report({ @cash => "all_mine", @usd => {} }, coverage: false)
     get zakat_report_path
