@@ -24,13 +24,13 @@
     <%= render "zakat_reports/empty" %>
   <% else %>
     <%= render "zakat_reports/result", evaluation: evaluation, result: result %>
+    <%= render "zakat_reports/explanation", evaluation: evaluation, result: result %>
     <div class="grid gap-6 @3xl:grid-cols-2">
       <%= render "zakat_reports/nisab_comparison", evaluation: evaluation, result: result %>
       <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>
     </div>
     <% chart = zakat_hawl_chart(evaluation) %>
     <%= render "zakat_reports/hawl_chart", chart: chart if chart %>
-    <%= render "zakat_reports/breakdown", evaluation: evaluation, result: result %>
     <%= render "zakat_reports/accounts", evaluation: evaluation %>
     <%= render "zakat_reports/assets", evaluation: evaluation %>
     <%= render "zakat_reports/debts", evaluation: evaluation %>

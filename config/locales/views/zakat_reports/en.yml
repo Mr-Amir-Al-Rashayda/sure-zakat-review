@@ -280,7 +280,6 @@ en:
         published: The published figure for this date
     hawl_timeline:
       heading: Hawl
-      correct: Correct dates
       past_years: Review past years
       start: Start
       assessment: Report date
@@ -380,7 +379,20 @@ en:
         gold_nisab: The Nisab for that day is estimated from the price of gold.
         asset_review: A grazing herd or jewelry beyond what is customary was held this year; its ruling needs review.
         silver_own_nisab: Your silver reached its own Nisab of 595 g pure while the total was below the gold-based Nisab; which Nisab applies needs review.
+      chart:
+        heading: Your wealth against Nisab that year
+        started: Hawl began
+        completed: Year completed
+        aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
+      overview:
+        heading: Zakat due and paid, by year
+        due: Due
+        paid: Paid
+        year: Year to %{date}
+        not_worked_out: Not worked out
+        none_due: No Zakat due
       payments:
+        progress: "%{percent}% paid"
         heading: Payments
         paid: "Paid: %{amount}"
         remaining: "Remaining: %{amount}"
@@ -446,18 +458,88 @@ en:
         debts: Debts due
         day_of_hawl: Day %{day} of %{days} of the Hawl
         hijri: Hijri
-    breakdown:
-      heading: How the amount is worked out
-      steps:
-        cash: Your cash share
-        trade: Trade assets
-        debt: Debt due
-        base: Eligible base
-        zakat: Zakat at 2.5%
-      no_zakat:
-        below_nisab: None (below Nisab)
-        hawl_in_progress: Not yet (Hawl in progress)
-      not_yet: Not yet
+    explanation:
+      heading: How we got this amount
+      unknown: not known yet
+      not_worked_out: not worked out yet
+      plus: plus
+      minus: minus
+      equals: equals
+      no_amount:
+        review_needed: no amount yet
+        updating: updating
+        below_nisab: no Zakat due on this date
+        hawl_in_progress: not due yet
+      terms:
+        cash: cash
+        assets: assets held for resale or savings
+        debt: eligible debt due and unpaid
+      nisab:
+        above: Above Nisab
+        at: At Nisab
+        below: Below Nisab
+        unavailable: Nisab comparison not available yet
+        threshold: "Threshold:"
+        published: Published by Dar al-Ifta on %{date}
+        estimated: Estimated from 85 g of 24k gold at the price of %{date}
+      hawl:
+        complete: Hawl complete
+        past_due: Hawl completed
+        in_progress: Hawl in progress, completes
+        unknown: Hawl not known yet
+        days_left:
+          one: 1 day left
+          other: "%{count} days left"
+      formula:
+        below_nisab: The amount is below the Nisab, so no Zakat is due on this date.
+        hawl_in_progress: Zakat becomes due when the Hawl completes on %{date}.
+        updating: The amount is worked out once balances finish updating.
+        review_needed: The amount is worked out once the items above are answered.
+      why_estimated: Why it's an estimate
+      counted:
+        show: See what counted
+        cash: Cash
+        assets: Assets
+        debts: Debts
+        none: Nothing here.
+    explanation_item:
+      unknown: Not known yet
+      not_counted: Not counted
+      needs_review: Needs review
+      not_deducted: Not deducted
+      share:
+        all: All of this is yours.
+        none: None of this is yours.
+        partly: You own %{percent} of this.
+      balance: "Balance on %{date}: %{amount}"
+      balance_carried: "Last balance before this date, on %{date}: %{amount}"
+      interest: "%{amount} of bank interest is left out."
+      rate: "%{rate} · %{source}, %{date}"
+      rate_earlier: (an earlier day's rate)
+      rate_entered: a rate you entered
+      valuation: "Your valuation in Sure: %{amount} on %{date}"
+      metal: "%{grams} g pure × %{price} per gram, the %{source}"
+      metal_price_entered: price you entered for %{date}
+      metal_price_gold: gold price of %{date}
+      purposes:
+        trade: Included because you hold it for resale.
+        saving: Included because you keep it as savings.
+        personal: Excluded because you use it personally.
+        rental: Excluded because you rent it out; the rent is counted in your cash.
+        operating: Excluded because you use it for work.
+        jewelry: Excluded because it is jewelry you wear, within what is customary.
+        grazing: A grazing herd. It isn't added and needs review with a scholar.
+        jewelry_review: Jewelry beyond what is customary. It isn't added and needs review with a scholar.
+      debt_due: Due on %{date} and unpaid on the report date.
+      debt_due_undated: Due and unpaid on the report date.
+      debt_share: Your share is %{percent}.
+      debt_review: Needs your review before it can be deducted.
+      debt_not_due: Not due by the report date, so it isn't deducted.
+      debt_paid: Paid, so it isn't deducted.
+      debt_excluded: Left out by you, so it isn't deducted.
+      debt_pending: Still being read.
+      from_sure: From Sure.
+      added_by_you: Added by you.
     details:
       heading: Calculation details
       rates_heading: Exchange rates and gold price
@@ -712,7 +794,8 @@ en:
         subtitle: What would you like to add?
         errors_title: Please check these details
         name: Name
-        value: Market value
+        value: Your estimated price
+        value_hint: What you think it would sell for on this date. Sure never estimates the price for you; this figure is yours.
         currency: Currency
         valued_on: Value on
         metal_value: Value (optional)

@@ -11,6 +11,14 @@
     <p class="text-sm text-secondary"><%= t(".intro") %></p>
   </header>
 
+  <% overview = @years.map do |year|
+       estimate = @year_estimates[year.end_on]
+       [ year.end_on, (estimate ? estimate.due : year.due), (estimate ? estimate.status : year.status), "year-#{year.end_on.iso8601}" ]
+     end + @estimates.map { |estimate| [ estimate.hawl_end_on, estimate.due, estimate.status, "estimate-#{estimate.hawl_end_on.iso8601}" ] } %>
+  <% if overview.any? %>
+    <%= render "zakat_reports/past_years/overview", rows: overview.sort_by(&:first).reverse, payments: @payments, currency: currency %>
+  <% end %>
+
   <section class="space-y-4" aria-labelledby="zakat-record-years">
     <h2 id="zakat-record-years" class="text-base font-medium text-primary"><%= t(".from_records") %></h2>
     <% if @years.any? %>

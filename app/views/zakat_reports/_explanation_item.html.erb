@@ -1,0 +1,102 @@
+<%# locals: (group:, line:, currency:) %>
+<%# One item under "See what counted": what it is, in plain sentences why it
+    counts or not, its own currency and dated value or rate, and its JOD
+    contribution (or what is missing, with the fix). %>
+<% as_of = @assessment.as_of_date %>
+<% account = line.account %>
+<% name = group == :debts ? line.name : account.name %>
+<% native = group == :debts ? line.currency : account.currency %>
+<% notes = [] %>
+<% fix = nil %>
+<% share_note = ->(fraction) do
+     next nil if fraction.nil?
+     if fraction >= 1 then t(".share.all")
+     elsif fraction.zero? then t(".share.none")
+     else t(".share.partly", percent: zakat_percent(fraction))
+     end
+   end %>
+<% rate_note = ->(quote) do
+     next nil if quote.nil? || !quote.usable? || quote.base == currency
+     source = quote.provider ? zakat_provider_name(quote.provider) : t(".rate_entered")
+     rate = "1 #{quote.base} = #{number_with_precision(quote.rate, precision: 6, strip_insignificant_zeros: true, delimiter: ",")} #{currency}"
+     note = t(".rate", rate: rate, source: source, date: zakat_gregorian(quote.quoted_on || quote.requested_on))
+     quote.status == :prior ? "#{note} #{t(".rate_earlier")}" : note
+   end %>
+
+<% case group %>
+<% when :cash %>
+  <% reading = line.reading %>
+  <% if reading&.ok? %>
+    <% notes << t(reading.carried_forward?(as_of) ? ".balance_carried" : ".balance", date: zakat_gregorian(reading.balance_date), amount: zakat_amount_text(reading.balance, native)) %>
+  <% end %>
+  <% notes << share_note.(line.share) %>
+  <% notes << t(".interest", amount: zakat_amount_text(line.interest.to_d, native)) if line.ok? && line.interest.to_d.positive? %>
+  <% notes << rate_note.(line.quote) if line.ok? %>
+  <% value = line.ok? ? zakat_amount(line.eligible_jod, currency) : nil %>
+  <% fix = ZakatAssessment::Evaluation::Reason.new(key: line.reason, subject: account) unless line.ok? || %i[rate_pending balance_not_current].include?(line.reason) %>
+<% when :assets %>
+  <% choice = line.choice %>
+  <% if line.needs_review? %>
+    <% notes << t(line.purpose == "grazing" ? ".purposes.grazing" : ".purposes.jewelry_review") %>
+  <% elsif line.purpose.present? %>
+    <% notes << t(".purposes.#{line.purpose}") %>
+  <% end %>
+  <% if line.counted? %>
+    <% notes << share_note.(line.share) %>
+    <% if choice.metal? %>
+      <% price = line.owned.positive? ? line.contribution_jod / line.owned : nil %>
+      <% source = choice.metal_price_per_gram ? t(".metal_price_entered", date: zakat_gregorian(choice.metal_price_on)) : t(".metal_price_gold", date: zakat_gregorian(line.quote.quoted_on || line.quote.requested_on)) %>
+      <% notes << t(".metal", grams: number_with_precision(line.owned, precision: 3, strip_insignificant_zeros: true), price: (price ? zakat_amount_text(price, currency) : t(".unknown")), source: source) %>
+    <% elsif line.reading.respond_to?(:balance) && line.reading.balance %>
+      <% notes << t(".valuation", amount: zakat_amount_text(line.reading.balance, native), date: zakat_gregorian(line.reading.balance_date)) %>
+    <% end %>
+    <% notes << rate_note.(line.quote) unless choice.metal? %>
+  <% end %>
+  <% value = if line.counted? then zakat_amount(line.contribution_jod, currency)
+             elsif line.excluded? then tag.span(t(line.needs_review? ? ".needs_review" : ".not_counted"), class: line.needs_review? ? "text-warning" : "text-secondary")
+             end %>
+  <% if !line.ok? && !%i[rate_pending balance_not_current].include?(line.reason) %>
+    <% fix = ZakatAssessment::Evaluation::Reason.new(key: line.reason, subject: account) %>
+  <% elsif line.needs_review? %>
+    <% fix = ZakatAssessment::Evaluation::Reason.new(key: line.purpose == "grazing" ? :livestock_needs_review : :jewelry_needs_review, subject: account) %>
+  <% end %>
+<% when :debts %>
+  <% case line.status %>
+  <% when :due %>
+    <% notes << (line.due_on ? t(".debt_due", date: zakat_gregorian(line.due_on)) : t(".debt_due_undated")) %>
+    <% notes << t(".debt_share", percent: zakat_percent(line.share)) if line.share && line.share < 1 %>
+    <% notes << rate_note.(line.quote) %>
+    <% value = line.owed_jod ? zakat_amount(line.owed_jod, currency, negative: true) : nil %>
+    <% if line.owed_jod.nil? && line.quote && !line.quote.pending? %>
+      <% fix = ZakatAssessment::Evaluation::Reason.new(key: :"rate_#{line.quote.status}", subject: line) %>
+    <% end %>
+  <% when :review %>
+    <% notes << t(".debt_review") %>
+    <% fix = ZakatAssessment::Evaluation::Reason.new(key: :debt_review, subject: line) %>
+  <% else %>
+    <% notes << t(".debt_#{line.status}", default: t(".debt_not_due")) %>
+    <% value = tag.span(t(".not_deducted"), class: "text-secondary") %>
+  <% end %>
+  <% notes << t(line.kind == :manual ? ".added_by_you" : ".from_sure") %>
+<% end %>
+
+<li class="flex flex-col gap-1.5 py-2.5 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-4" data-testid="zakat-explain-item">
+  <div class="min-w-0 space-y-0.5">
+    <p class="text-sm font-medium text-primary">
+      <%= name %> <span class="text-xs font-normal text-secondary"><%= native %></span>
+    </p>
+    <ul class="space-y-0.5 text-xs text-secondary privacy-sensitive">
+      <% notes.compact.each do |note| %>
+        <li><%= note %></li>
+      <% end %>
+    </ul>
+  </div>
+  <div class="flex shrink-0 flex-wrap items-center gap-2 text-sm @lg:flex-col @lg:items-end">
+    <% if value %>
+      <span class="font-medium text-primary privacy-sensitive" data-testid="zakat-explain-contribution"><%= value %></span>
+    <% else %>
+      <span class="font-medium text-warning" data-testid="zakat-explain-contribution"><%= t(".unknown") %></span>
+    <% end %>
+    <%= zakat_fix_button(fix) if fix %>
+  </div>
+</li>

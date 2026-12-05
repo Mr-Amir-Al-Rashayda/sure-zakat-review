@@ -7,6 +7,16 @@
       <% if due&.positive? && paid < due %> · <%= t("zakat_reports.past_years.payments.remaining", amount: zakat_amount_text(due - paid, currency)) %><% end %>
     </span>
   </div>
+  <% if due&.positive? %>
+    <% percent = [ (paid * 100 / due).floor, 100 ].min %>
+    <div class="space-y-1" data-testid="zakat-payment-progress">
+      <div class="h-2 rounded-full bg-surface-inset" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= percent %>"
+           aria-valuetext="<%= t("zakat_reports.past_years.payments.progress", percent: percent) %>">
+        <div class="h-2 rounded-full bg-green-600" style="width: <%= percent %>%"></div>
+      </div>
+      <p class="text-xs text-secondary"><%= t("zakat_reports.past_years.payments.progress", percent: percent) %></p>
+    </div>
+  <% end %>
   <% if payments.any? %>
     <ul class="space-y-1 text-sm">
       <% payments.each do |payment| %>

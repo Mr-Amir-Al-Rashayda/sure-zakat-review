@@ -281,6 +281,35 @@ module ZakatReportsHelper
     HawlChart.new(data: data, rows: zakat_hawl_chart_rows(points, info, as_of))
   end
 
+  # The same day-by-day chart for one completed Hawl year on Review past
+  # years: from two weeks before it began to its anniversary, with its start
+  # and completion marked. nil when the records hold no day of it.
+  def zakat_past_year_chart(evaluation, year)
+    series = evaluation.hawl_series
+    return nil if series.empty?
+
+    from = [ year.start - 14, series.first.date ].max
+    points = series.select { |point| point.date.between?(from, year.end_on) }
+    return nil if points.empty?
+
+    data = {
+      currency: ZakatAssessment::REPORT_CURRENCY,
+      from: from.iso8601, to: year.end_on.iso8601, as_of: year.end_on.iso8601,
+      points: points.map { |point| zakat_hawl_chart_point(point) },
+      hawl: { start: year.start.iso8601, due: year.end_on.iso8601, days: (year.end_on - year.start).to_i },
+      markers: [
+        { date: year.start.iso8601, kind: "start", label: t("zakat_reports.past_years.chart.started") },
+        { date: year.end_on.iso8601, kind: "due", label: t("zakat_reports.past_years.chart.completed") }
+      ],
+      hijri_months: zakat_hijri_months(from, year.end_on),
+      labels: t("zakat_reports.hawl_chart.js"),
+      aria: t("zakat_reports.past_years.chart.aria", from: zakat_gregorian(from), to: zakat_gregorian(year.end_on))
+    }
+    month_ends = points.group_by { |point| [ point.date.year, point.date.month ] }.values.map(&:last)
+    rows = (month_ends + points.select { |point| [ year.start, year.end_on ].include?(point.date) }).uniq(&:date).sort_by(&:date)
+    HawlChart.new(data: data, rows: rows)
+  end
+
   private
     def zakat_hawl_chart_point(point)
       { d: point.date.iso8601, w: point.net&.round(3)&.to_f, b: point.debts.round(3).to_f,

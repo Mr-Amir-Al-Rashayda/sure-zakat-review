@@ -88,6 +88,42 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
+  test "How we got this amount shows each term, the Nisab, the Hawl, the formula and why each item counts or not" do
+    land = zakat_asset("Land for sale", value: 2_000)
+    car = zakat_asset("Family car", value: 9_000, type: "Vehicle")
+    report = zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
+    report.account_choices.create!(account: land, included: false, purpose: "trade", share_percent: 50)
+    report.account_choices.create!(account: car, included: false, purpose: "personal")
+    get zakat_report_path
+
+    assert_select "#zakat-result + #zakat-explanation" # directly below the result
+    assert_select "[data-testid='zakat-explain-headline']", text: /Estimated Zakat ·\s+203\.360 JOD/
+    assert_select "[data-testid='zakat-explain-base']",
+                  text: /7,134\.400 JOD\s+cash.+1,000\.000 JOD\s+assets held for resale or savings.+0\.000 JOD\s+eligible debt due and unpaid.+8,134\.400 JOD/m
+    assert_select "[data-testid='zakat-explain-nisab']", text: /Above Nisab\s+·\s+Threshold:\s+7,000\.000 JOD\s+Estimated from 85 g of 24k gold/
+    assert_select "[data-testid='zakat-explain-hawl']", text: /Hawl complete\s+·\s+4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
+    assert_select "[data-testid='zakat-explain-formula']", text: /8,134\.400 JOD\s+× 2\.5% =\s+203\.360 JOD/
+    assert_select "#zakat-explanation [data-testid='zakat-conditions']", text: /estimated/
+
+    items = css_select("[data-testid='zakat-explain-item']").map { |item| item.text.squish }
+    assert items.any? { |item| item.start_with?("Savings USD USD") && item.include?("You own 40% of this.") && item.include?("1 USD = 0.709 JOD") && item.end_with?("1,134.400 JOD") }, items.inspect
+    assert items.any? { |item| item.start_with?("Land for sale JOD") && item.include?("Included because you hold it for resale. You own 50% of this.") && item.end_with?("1,000.000 JOD") }, items.inspect
+    assert items.any? { |item| item.start_with?("Family car JOD") && item.include?("Excluded because you use it personally.") && item.end_with?("Not counted") }, items.inspect
+  end
+
+  test "How we got this amount keeps an unknown term apart from zero and puts the fix on its item" do
+    zakat_report({ @cash => "all_mine", @usd => { share_percent: nil } })
+    get zakat_report_path
+
+    assert_select "[data-testid='zakat-explain-headline']", text: /Review needed ·\s+no amount yet/
+    assert_select "[data-testid='zakat-explain-base']", text: /not known yet\s+cash.+not worked out yet/m
+    assert_select "[data-testid='zakat-explain-formula']", text: /once the items above are answered/
+    assert_select "[data-testid='zakat-explain-item']", text: /Savings USD/ do
+      assert_select "[data-testid='zakat-explain-contribution']", text: "Not known yet"
+      assert_select "a[href=?]", edit_zakat_report_account_path(@usd), text: "Set share"
+    end
+  end
+
   test "the Nisab card and the day-by-day chart show how far the base is from Nisab over the Hawl year" do
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path
@@ -97,6 +133,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-nisab-difference']", text: /Above Nisab by\s+134\.400 JOD/
     assert_select "[data-testid='zakat-nisab-formula']", text: /85 g × 82\.353 JOD per gram of 24k gold = 7,000\.000 JOD/
     assert_select "[data-testid='zakat-hawl-progress']", text: /Day 355\s+of 355 days/
+    assert_select "#zakat-hawl a[href=?]", edit_zakat_report_hawl_path, count: 0 # no "Correct dates" button
 
     chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
     assert_equal HAWL_START.iso8601, chart["points"].first["d"]
@@ -379,6 +416,9 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='zakat_assessment_new_asset[metal_grams]']"
     assert_select "input[name='zakat_assessment_new_asset[head_count]']", count: 0
     assert_select "input[type=radio][name='zakat_assessment_new_asset[purpose]']", 3
+    get new_zakat_report_asset_path(kind: "land")
+    assert_select "label", text: /Your estimated price/
+    assert_select "[data-testid='zakat-asset-value-hint']", text: /Sure never estimates the price for you/
     get new_zakat_report_asset_path(kind: "camels")
     assert_select "input[name='zakat_assessment_new_asset[head_count]']"
     assert_select "input[name='zakat_assessment_new_asset[metal_grams]']", count: 0
@@ -426,10 +466,18 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-past-year-due']", text: /220\.900 JOD/ # (6,000 + 2,836) x 2.5%
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-calculation-status']", text: /Estimated/ # gold-based Nisab
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Unpaid/
+    assert_select "[data-testid='zakat-past-years-overview'] [data-testid='zakat-overview-row']", 1 do
+      assert_select "a[href=?]", "#year-#{AS_OF.iso8601}"
+      assert_select "*", text: /220\.900 JOD/
+    end
+    chart = JSON.parse(css_select("[data-testid='zakat-past-year-chart'] [data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
+    assert_equal [ AS_OF.iso8601, AS_OF.iso8601 ], [ chart["to"], chart["points"].last["d"] ]
+    assert_equal [ [ "start", "Hawl began" ], [ "due", "Year completed" ] ], chart["markers"].map { |marker| marker.values_at("kind", "label") }
 
     post zakat_report_payments_path, params: { zakat_payment: { hawl_end_on: AS_OF.iso8601, amount: 50, paid_on: TODAY.iso8601 } }
     follow_redirect!
     assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-status']", text: /Partly paid/
+    assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-payment-progress'] [role=progressbar][aria-valuenow='22']" # 50 of 220.900
 
     post zakat_report_past_year_estimates_path, params: { zakat_past_year: { hawl_end_on: (HAWL_START - 10).iso8601, wealth: 8_000, basis: "Savings book" } }
     follow_redirect!
