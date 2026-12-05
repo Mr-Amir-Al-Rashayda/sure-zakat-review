@@ -172,18 +172,34 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     assert_equal BigDecimal("7000"), nisab.amount.round(6)
   end
 
-  test "the published figure applies only inside its own season" do
-    publication = ZakatAssessment::Nisab::PUBLICATIONS.first
+  test "in Ramadan 1447 the Nisab follows the gold price like every other day; the announcement is shown for reference" do
+    announcement = ZakatAssessment::Nisab::PUBLICATIONS.first
+    ramadan = Date.new(2026, 3, 1)
+    seed_quote("XAU", on: ramadan, rate: gold_per_ounce_for(9_000))
+    seed_gold_for_nisab(7_000, series: false)
+    assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: ramadan)
+    rates = ZakatAssessment::Rates.new(assessment, today: TODAY)
+
+    inside = ZakatAssessment::Nisab.new(assessment, rates: rates).resolve(on: ramadan)
+    outside = ZakatAssessment::Nisab.new(assessment, rates: rates).resolve(on: AS_OF)
+
+    assert announcement.reference?
+    assert_nil ZakatAssessment::Nisab.publication_for(ramadan)
+    assert_equal [ :gold_estimate, BigDecimal("9000"), announcement ], [ inside.kind, inside.amount.round(6), inside.reference ]
+    assert_equal [ :gold_estimate, BigDecimal("7000"), nil ], [ outside.kind, outside.amount.round(6), outside.reference ]
+
+    # The day-by-day series takes the same gold price on a Ramadan day: no flat 7,000.
+    evaluation = evaluate(fixture_report)
+    assert_equal BigDecimal("9000"), evaluation.send(:nisab_on, ramadan, { ramadan => gold_per_ounce_for(9_000) }).round(6)
+  end
+
+  test "an official figure set up to be used as the Nisab still applies inside its own season" do
+    with_test_publication(7_000, from: Date.new(2026, 2, 23), to: Date.new(2026, 3, 19))
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: Date.new(2026, 3, 1))
     rates = ZakatAssessment::Rates.new(assessment, today: TODAY)
 
     inside = ZakatAssessment::Nisab.new(assessment, rates: rates).resolve(on: Date.new(2026, 3, 1))
-    outside = ZakatAssessment::Nisab.new(assessment, rates: rates).resolve(on: Date.new(2026, 12, 4))
-
-    assert_equal :published, inside.kind
-    assert_equal BigDecimal("7000"), inside.amount
-    assert_equal publication, inside.publication
-    refute_equal :published, outside.kind
+    assert_equal [ :published, BigDecimal("7000") ], [ inside.kind, inside.amount ]
   end
 
   test "without a publication or a gold price the Nisab waits for a dated gold price, with nothing assumed" do

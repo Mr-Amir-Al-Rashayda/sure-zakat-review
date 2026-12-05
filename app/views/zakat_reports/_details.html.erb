@@ -170,7 +170,7 @@
           <p><%= t(".nisab_missing") %></p>
         <% end %>
         <% if nisab.kind != :published %>
-          <p class="text-xs"><%= t(".nisab_reference") %></p>
+          <p class="text-xs" data-testid="zakat-details-nisab-reference"><%= t(".nisab_reference") %></p>
         <% end %>
       </section>
 

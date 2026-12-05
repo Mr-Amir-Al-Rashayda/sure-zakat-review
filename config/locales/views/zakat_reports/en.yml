@@ -288,6 +288,7 @@ en:
         published: Published by Dar al-Ifta
         pending: Getting the gold price…
         missing: No dated gold price for this date yet.
+        reference: Dar al-Ifta announced %{amount} for this season; shown for reference, the Nisab here follows the gold price
     hawl_timeline:
       heading: Hawl
       start: Start
@@ -610,7 +611,7 @@ en:
       nisab_gold: "%{grams} g × %{price} per gram. The gram price is the gold quote of %{ounce} per troy ounce ÷ %{grams_per_ounce} g, published %{date} by %{provider}."
       nisab_missing: No published figure covers this date and no dated gold price is available yet.
       nisab_pending: Getting the gold price for this date.
-      nisab_reference: The Palestinian announcement of 23 Feb 2026 (7,000 JOD) applies to its own season only; it isn't a figure for every date in 2026.
+      nisab_reference: Dar al-Ifta's announcement of 23 Feb 2026 (7,000 JOD, for Ramadan 1447) is shown for reference only. The Nisab follows the day's gold price on every date, Ramadan included, so it never switches to a fixed figure for a few weeks and back.
       hawl_heading: Hawl and Hijri dates
       hijri_convention: 'The Hawl is taken from the dates Sure records money entering your accounts: it starts on the first day your share of cash (and of anything held for sale) reached that day''s Nisab, after the last day it was all gone, and completes on the same Hijri day a year later. A dip below Nisab with some money left doesn''t reset it. Hijri dates use the tabular Islamic calendar (islamic-civil); local moon sighting can differ by a day or two, which you can correct.'
       hijri_offset:

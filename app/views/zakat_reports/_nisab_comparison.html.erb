@@ -128,4 +128,10 @@
       <%= t(".source.missing") %>
     <% end %>
   </p>
+  <% if nisab.reference %>
+    <p class="-mt-2 text-xs text-secondary" data-testid="zakat-nisab-reference">
+      <%= t(".source.reference", amount: zakat_amount_text(nisab.reference.amount, nisab.reference.currency)) %>
+      · <%= zakat_external_link(zakat_short_date(nisab.reference.published_on), nisab.reference.url) %>
+    </p>
+  <% end %>
 <% end %>

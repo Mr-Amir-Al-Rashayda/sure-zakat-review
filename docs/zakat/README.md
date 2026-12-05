@@ -67,11 +67,15 @@ published Ministry algorithm was found, so none is claimed.
 and fidya for Ramadan 1447. It adopted **7,000 JOD** (85 g × ≈83 JOD/g) and
 allows adjustment as gold prices change. Publication date and applicability
 are separate facts, and one announcement is not a figure for every date in
-2026. Sure therefore treats it as applying from its publication to the end of
-Ramadan 1447 (**23 Feb – 19 Mar 2026**) and shows it there as
-"Palestinian Dar al-Ifta · 23 Feb 2026" with the official link. On every
-other date the Nisab is estimated from gold. This window is a product
-decision documented here, not a ruling.
+2026. Using it only for its season (23 Feb – 19 Mar 2026) made the Nisab
+flat at 7,000 JOD through Ramadan and jump back to the gold estimate (about
+9,700–10,200 JOD then) on either side, so Sure does not use it as the
+Nisab: **the Nisab is estimated from the day's gold price on every date,
+Ramadan included**. For a report date in that season the Nisab card and
+*See inputs and sources* show the announcement for reference, with its
+official link. The code still supports an official figure used as the
+Nisab for its own season (`Publication#role` `:nisab`); the 1447 entry is
+`:reference`. This is a product decision documented here, not a ruling.
 
 ---
 
@@ -631,7 +635,7 @@ Estimated Zakat · 356.194 JOD
 | **Below Nisab** | base below the Nisab (qualified if the Nisab is estimated) |
 | **Hawl in progress** | the report date is before the Hawl completes |
 | **Estimated Zakat** | the Nisab is estimated, a rate is from an earlier day or entered by the user, or the Hawl is unknown, unconfirmed or already past |
-| **Zakat due** | otherwise: published Nisab, Hawl completes on the date, every input confirmed |
+| **Zakat due** | otherwise: a published Nisab used for the date, Hawl completes on the date, every input confirmed (with the Nisab now always from gold, results are Estimated until an official figure is set up to be used) |
 
 Arithmetic fixture (tests only, with a test-only published 7,000 JOD):
 `6,000 JOD + 40% × 4,000 USD × 0.709 = 7,134.400 JOD`; minus a 100.000 JOD
