@@ -20,7 +20,11 @@ bin/rails demo_data:zakat_history         # optional: 2020-to-today household hi
 
 `WITH_REPORT=1` creates the report dated **29 November 2026** with every
 share and purpose answered and cash coverage confirmed; only the debts are
-left to confirm on screen. Accounts added by hand to `zakat@example.com`
+left to confirm on screen. It also records what the user told the report
+about earlier years: the Zakat paid for the Old savings account's two Hawl
+years (190 JOD in full, then 100 of 220 JOD), and two years before any
+record as their own documented estimates (December 2022, below Nisab;
+December 2021, with no Nisab figure). Accounts added by hand to `zakat@example.com`
 since seeding (any other manual cash account or asset) are part of the
 report too and will show as review rows: delete them, or leave them out on
 the report, before presenting.
@@ -58,6 +62,7 @@ What the generator creates (family "Zakat demo family", timezone Asia/Hebron):
 | Family car (vehicle) | Demo User | JOD | 9,000 since 20 Nov 2025 | Personal use |
 | Visa card (credit card, statement day 5, due day 25) | Demo User | JOD | 100 "Pharmacy" 20 Oct 2026 → billed 5 Nov, due 25 Nov, unpaid | Suggested as a debt |
 | Partner savings (savings) | Demo Partner, **shared with Demo User, full control** | JOD | 5,000 | Never part of Demo User's report |
+| Old savings account (savings) | Demo User | JOD | 6,500 on 15 Jan 2023; +1,100 15 Jun 2023; −190 "Zakat paid" 10 Jan 2024; +1,390 1 May 2024; −100 "Zakat paid (part)" 5 Jan 2025; −8,700 "Home renovation" 1 Sep 2025 → 0 | 100% mine; empty on the report date, so it adds nothing today |
 
 ## Five minutes
 
@@ -68,10 +73,11 @@ What the generator creates (family "Zakat demo family", timezone Asia/Hebron):
 | 0:40 | Open **See what counted** and explain two rows | **Family savings**: "You own 40% of this", 4,000 USD, *1 USD = 0.709 JOD · Palestine Monetary Authority, 29 November 2026*, **1,134.400 JOD**. **Land plot for sale**: "Included because you hold it for resale. You own 50% of this.", your valuation of 14,000 JOD on 1 October 2026, **7,000.000 JOD**; the home and car say "Excluded because you use it personally." |
 | 1:20 | **The backdated change** (second tab) | Current account → new transaction: expense **2,000 JOD**, "Rent (backdated)", dated **15 October 2026** (or import the CSV). Say: this happened six weeks ago and was only recorded today. |
 | 1:50 | Back on the report | **Updating balances** while Sure rebuilds the account's history; the page updates by itself. Then **Estimated Zakat 306.194 JOD**, and **How we got this amount** reads *5,347.750 JOD cash + 7,000.000 − 100.000 = 12,247.750 JOD × 2.5%*. Nothing has to be answered again. |
-| 2:30 | Hawl card and **Your wealth against Nisab, day by day** | Hawl **started 20 November 2025** (first balance recorded in Sure) and **completed 10 November 2026**, one Hijri year later. The chart now steps down on 15 October and stays above Nisab, so the Hawl is not broken. Hover or use the arrow keys for any day's figures in both calendars. |
+| 2:30 | Hawl card and **Your wealth against Nisab, day by day** | Hawl **started 20 November 2025** (*Reached Nisab*: the Old savings account was emptied on 1 September, so a new Hawl began) and **completed 10 November 2026**, one Hijri year later. The chart now steps down on 15 October and stays above Nisab, so the Hawl is not broken. Hover or use the arrow keys for any day's figures in both calendars. |
 | 3:10 | Open **Calculation details** | Rates and their dates, the gold formula, the Hijri convention, and rules R01–R16 with their sources (livestock cites Decision 193/1 and Fatwa 803, S24/S25). |
-| 3:40 | **Review past years** (in the Hawl card) | **Zakat due and paid, by year** shows the year's due bar and an empty paid bar. The year **20 November 2025 → 10 November 2026** has its own wealth-against-Nisab chart (*Hawl began* to *Year completed*, the 15 October step visible): calculation **Estimated** (the records begin on its first day, and the Nisab is gold-based) and, separately, payment **Unpaid**. Holdings and debts are as of 10 November: the card bill wasn't due until 25 November, so no debt. Nisab that day **7,994.572 JOD**; Zakat **308.989 JOD**, already 50 JOD lower because of the backdated withdrawal (it was 358.989). |
-| 4:20 | Record a payment | Green **Record payment**: 308.989 JOD, today → the payment status turns **Paid**, the paid bar fills to 100%, and the overview's green bar matches the blue one. (100 JOD instead shows **Partly paid**, 32% paid, 208.989 remaining.) Close: a year missing a fact says **Needs review** and offers a documented estimate; it never says nothing is due. |
+| 3:40 | **Review past years** (in the Hawl card) | **Zakat due and paid, by year** shows the year's due bar and an empty paid bar. The year **20 November 2025 → 10 November 2026** has its own wealth-against-Nisab chart (*Hawl began* to *Year completed*, the 15 October step visible): calculation **Estimated** (the Nisab is gold-based) and, separately, payment **Unpaid**. Holdings and debts are as of 10 November: the card bill wasn't due until 25 November, so no debt. Nisab that day **7,994.572 JOD**; Zakat **308.989 JOD**, already 50 JOD lower because of the backdated withdrawal (it was 358.989). |
+| 4:10 | Scroll the older years | Kept although the money ran out in between: **4 January 2024** (records begin on its first day) Estimated, 190.000 JOD, **Paid**; **24 December 2024** Estimated, 220.000 JOD, **Partly paid**, 120.000 remaining. Each has its own chart; the Zakat paid in January 2024 shows as a small step down. Under *Years before your records*: **20 December 2022** **Below Nisab** (3,200 against 3,490, no Zakat due) and **30 December 2021** **Needs review** (no Nisab figure, so *Not worked out*). |
+| 4:30 | Record a payment | Green **Record payment**: 308.989 JOD, today → the payment status turns **Paid**, the paid bar fills to 100%, and the overview's green bar matches the blue one. (100 JOD instead shows **Partly paid**, 32% paid, 208.989 remaining.) Close: a year missing a fact says **Needs review** and offers a documented estimate; it never says nothing is due. |
 
 Backup, if there is time: **Add asset** → *Gold*, 120 g, 21k, *Kept as
 savings* adds 105 g pure × that day's gold price; **Add cash held
@@ -89,6 +95,10 @@ From a dry run on the seeded data with the cached quotes (all in JOD):
 | Report, 29 Nov 2026, after the 15 Oct withdrawal | 5,347.750 | 7,000.000 | 100.000 | 12,247.750 | 7,078.943 | Estimated Zakat 306.194 |
 | Past year to 10 Nov 2026, seeded | 7,359.540 | 7,000.000 | 0.000 | 14,359.540 | 7,994.572 | Estimated, 358.989 |
 | Past year to 10 Nov 2026, after the withdrawal | 5,359.540 | 7,000.000 | 0.000 | 12,359.540 | 7,994.572 | Estimated, 308.989 (the same as the report moved to 10 Nov with **View that date**) |
+| Past year to 24 Dec 2024 | 8,800.000 | 0.000 | 0.000 | 8,800.000 | 5,072.484 | Estimated, 220.000; 100.000 paid → Partly paid |
+| Past year to 4 Jan 2024 | 7,600.000 | 0.000 | 0.000 | 7,600.000 | 3,964.137 | Estimated, 190.000; 190.000 paid → Paid |
+| Estimate to 20 Dec 2022 | 3,200.000 | | 0.000 | 3,200.000 | 3,490.000 (given) | Below Nisab, no Zakat due |
+| Estimate to 30 Dec 2021 | 5,000.000 | | 0.000 | 5,000.000 | none given | Needs review, not worked out |
 
 Figures depend on the published quotes for each date; a later report date
 uses later quotes.
@@ -110,7 +120,7 @@ uses later quotes.
 
 | Check | Result |
 |---|---|
-| Zakat model, controller and request tests, with the demo generator test | 154 runs, 6,817 assertions, 0 failures, 0 errors, 0 skips |
+| Zakat model, controller and request tests, with the demo generator test | 155 runs, 6,828 assertions, 0 failures, 0 errors, 0 skips |
 | Zakat system tests (browser journey, charts, phone width; Add cash held elsewhere saved through Sure's Add account flow and back on the report) | 2 runs, 34 assertions, 0 failures, 0 errors, 0 skips |
 | Full Rails suite (`PARALLEL_WORKERS=3`) | 20,404 runs, 128,930 assertions, 0 failures, 0 errors, 9 skips, last run at `778ebaca0`; not rerun since, as asked: only the tests related to each change |
 | RuboCop, erb_lint, Biome, Brakeman | RuboCop: 3,807 files, no offenses; erb_lint: no errors in `app/views/zakat_reports`; Biome: the five Zakat controllers are clean (20 upstream controllers this branch doesn't touch have formatter notes); Brakeman: 0 security warnings |

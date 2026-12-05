@@ -18,7 +18,7 @@
   <ul class="space-y-4">
     <% rows.each do |end_on, due, status, anchor| %>
       <% paid = paid_for.(end_on) %>
-      <li class="grid gap-2 @md:grid-cols-[11rem_1fr] @md:items-center" data-testid="zakat-overview-row">
+      <li class="grid gap-2 @md:grid-cols-[14rem_1fr] @md:items-center" data-testid="zakat-overview-row">
         <div class="min-w-0">
           <a href="#<%= anchor %>" class="text-sm font-medium text-primary hover:underline"><%= t("zakat_reports.past_years.overview.year", date: zakat_gregorian(end_on)) %></a>
           <p class="text-xs text-secondary"><%= t("zakat_reports.past_years.calculation_status.#{status}") %></p>
