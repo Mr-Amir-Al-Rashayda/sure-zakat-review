@@ -597,7 +597,7 @@ en:
       R15: For cash, the two ends of the Hawl count; a dip during the year keeps the due date unless the wealth runs out entirely.
       R05: A personal home is excluded, property held for sale is valued at market, and the rented-out asset itself is excluded (its rent is in your cash).
       R06: Equipment used for work is not stock; goods held for sale are valued at market.
-      R07: Livestock held for sale counts once, as goods for sale. No Palestinian ruling on grazing livestock is cited here, so a grazing herd shows Needs review and adds nothing.
+      R07: Livestock held for sale counts once, as goods for sale, at its value. This release doesn't apply the head-count schedules for grazing livestock yet, so a grazing herd adds nothing and needs review with a scholar.
       R16: Zakat stays due for each past year that met the conditions; where the records are incomplete, use your best-supported estimate of when Nisab was reached and what was held, label it, and keep payments apart.
     sources:
       S03: Dar al-Ifta / Higher Fatwa Council, Nisab and Zakat al-Fitr announcement for 1447 AH / 2026 (23 Feb 2026)
@@ -611,6 +611,8 @@ en:
       S08: Palestinian Dar al-Ifta, fatwa 887 on land held for trade
       S22: Dar al-Ifta, Israa magazine no. 116 (Ramadan 1435 AH / 2014), "How is gold zakated", p. 55
       S23: Islamweb, fatwa 228949 on Zakat unpaid for several years (supplementary guidance, not a Palestinian body)
+      S24: Palestinian Dar al-Ifta / Higher Fatwa Council, Decision 193/1 on the Zakat of livestock (no online copy linked)
+      S25: Palestinian Dar al-Ifta, fatwa 803 on the Zakat of livestock (no online copy linked)
     shares:
       percent: My share (%)
       amount: Your share (JOD)

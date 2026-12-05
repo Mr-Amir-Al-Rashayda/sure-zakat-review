@@ -57,6 +57,7 @@ answer is given the report shows **Review needed** with a button to give it.
 | **Palestine Monetary Authority** (via Frankfurter) | Central bank; dated middle rates | Exchange rates into JOD and the JOD gold price (§4) — data, not a ruling |
 | Dar al-Ifta, Fatawa vol. 6, pp. 65–69 (S07) and Israa magazine no. 116, p. 55 (S22) | Official Palestinian publications | Gold and jewelry, land, homes, rentals, shops and equipment; the 85 g gold and 595 g silver thresholds (§6a, §6b) |
 | Islamweb, fatwa 228949 (S23) | Supplementary, not a Palestinian body | Estimating past years when records are incomplete (§6c) |
+| Dar al-Ifta / Higher Fatwa Council, Decision 193/1 (S24) and Fatwa 803 (S25) | Official Palestinian publications, cited from the team's references (no online copy linked) | Livestock: trade herds by value, grazing herds sent to review (§6b) |
 
 The Ministry of Awqaf runs the Zakat fund and services (S01, S02); no
 published Ministry algorithm was found, so none is claimed.
@@ -299,34 +300,39 @@ purpose, the owner's share and a dated price per gram:
   the money Nisab "is valued by gold or silver" (Israa 116, p. 55, S22). The
   cash Nisab stays gold-based (R01). When the user's silver alone reaches
   595 g pure while the total stays below the gold-based Nisab, the result is
-  flagged for review rather than decided either way.
+  **Review needed**, naming each silver asset, never a green Below Nisab: the
+  unsettled silver rule comes before the headline.
 - Customary jewelry is not counted (p. 65). Jewelry the user marks as beyond
-  what is customary shows **Needs review** and adds nothing; the Fatwa Bank
-  item 189 (S15) discusses excessive jewelry, but no Palestinian threshold
-  for it is cited, so the app does not decide it.
+  what is customary adds nothing and makes the result **Review needed**,
+  naming that piece; the Fatwa Bank item 189 (S15) discusses excessive
+  jewelry, but no Palestinian threshold for it is cited, so the app does not
+  decide it.
 
-**Livestock.** The brief named a Higher Fatwa Council Decision 193/1 and a
-Dar al-Ifta Fatwa 803 for livestock; neither was found in the linked
-documents (Israa 116, p. 56 is the gold and silver ruling above; Fatawa
-vol. 6, pp. 65–69 cover gold, land, homes, rentals and shops) or on
-darifta.ps. Without a verified Palestinian source the app does not apply any
-head-count schedule:
+**Livestock (S24, S25).** The Palestinian Dar al-Ifta publishes Higher Fatwa
+Council **Decision 193/1** and **Fatwa 803** on the Zakat of livestock. Both
+are cited here as references supplied by the team; no online copy is linked,
+and this build does not reproduce their schedules. This release:
 
-- a herd **held for sale** counts once, as goods for sale at its market
-  value (it is never also counted as livestock);
-- a **grazing** herd shows **Needs review**, adds nothing, and makes the
-  result an estimate with that reason; animals in it are recorded (count and
-  value) so a scholar can review them;
-- fed animals kept for the household and working animals are not counted as
-  a grazing herd, and their hint says to review with a scholar if unsure.
+- counts a herd **held for sale** once, as goods for sale at its market
+  value (never also as livestock);
+- sends a **grazing** herd to review: it adds nothing and makes the result
+  **Review needed**, naming the herd, with its count and value recorded for a
+  scholar. A past year in which a grazing herd was held is **Needs review**
+  too;
+- does not count fed animals kept for the household or working animals as a
+  grazing herd; their hint says to review with a scholar if unsure.
+
+Automated head-count schedules (the Nisab and what is due for each species
+and age class) come later, once the applicable tables and their edge cases
+have their own tests.
 
 ---
 
 ## 6c. Past Hawl years (R16)
 
 **Review past years** (in the Hawl card) lists every Hijri Hawl year
-completed on or before the report date since the money last reached Nisab,
-newest first. Zakat stays due for each year that met the conditions, even if
+completed on or before the report date, newest first, in every chain the
+records show: a year completed before a later total depletion is kept. Zakat stays due for each year that met the conditions, even if
 it was not paid then; ignorance removes the sin, not the obligation, and
 Zakat does not lapse with time (Dar al-Ifta fatwa 889, S06).
 
@@ -336,17 +342,32 @@ view. Each shows:
 
 - its start and end in both calendars;
 - what was held at its end (each account and counted asset, in its own
-  currency and in JOD at that day's rate);
-- the debts due by then (each from its own date);
+  currency and in JOD at that day's rate; gold and silver by pure grams at
+  that day's price, as in the report and the chart);
+- the debts as Sure reads them on the anniversary itself, converted at that
+  day's rate, so a bill due and unpaid then stays in that year after it is
+  paid;
 - that day's Nisab (published or estimated from gold, with the gold price per
   gram) and rates;
 - the calculation (wealth − debts = base; Zakat at 2.5% when the base is at
   least the Nisab);
-- the payment status.
+- its **calculation status**, and separately its **payment status**.
+
+**Calculation status** is one of:
+
+| Status | When |
+|---|---|
+| **Due** | Every fact is known and the base is at least a published Nisab |
+| **Estimated** | As Due, but the Nisab is estimated from gold or the records start on the year's first day (the opening is unknown, not a verified zero) |
+| **Below Nisab** | Every fact is known and the base is below that day's Nisab |
+| **Needs review** | A fact is missing (no Nisab for that day, a day the records can't value, a missing rate, a debt to review) or a category rule is unsettled (silver at its own Nisab, a grazing herd, jewelry beyond custom). No amount is worked out, and **never** Nothing due |
+
+A year that needs review offers **Add your estimate for this year**: the
+user's documented estimate then leads for that year, labelled as theirs.
 
 **Payments** the user confirms are recorded per year (`ZakatPayment`: amount
-in JOD, date, note) and kept apart from what was due: a year shows Paid,
-Partly paid (with what remains), Unpaid or Nothing due.
+in JOD, date, note) and kept apart from the calculation: Paid, Partly paid
+(with what remains) or Unpaid, shown only when an amount is known to be due.
 
 **Years before the records.** Where the records in Sure don't reach back,
 the user can add an **estimate** for a Hawl year (`ZakatPastYear`): its end
@@ -355,7 +376,7 @@ supports the estimate. This follows Islamweb fatwa 228949 (S23, supplementary
 guidance, not a Palestinian body): when unsure, investigate when Nisab was
 reached and how much was held, and pay what gives a strong presumption of
 discharge. Estimates are always labelled **Estimate**, show their basis, and
-a year without a Nisab figure stays **Open for review**.
+a year without a Nisab figure stays **Needs review**.
 
 ---
 
@@ -592,15 +613,13 @@ always carry ISO codes with the currency's own decimals (`8,000.000 JOD`,
 - **Linked or provider accounts**, investments, crypto, receivables and
   unpaid salaries are not read; owned accounts of those kinds are listed as
   "not covered by this method".
-- **Livestock**: no verified Palestinian source; grazing herds are Needs
-  review only (§6b).
-- **Metals in the Hawl history**: the day-by-day series values a metal at
-  its value in Sure (set when it is added), not at each day's gold price.
-- **Past years** follow one chain of Hawl years, since the money last
-  reached Nisab after being all gone; an earlier chain needs estimates. The
-  debts in a past year are those still listed as due on the report date,
-  each from its own date, so a debt paid off before then is not shown for
-  the year it was due.
+- **Livestock**: head-count schedules are not applied yet; grazing herds
+  are Review needed only (§6b, S24, S25).
+- **The chart's debt line** uses the debts listed on the report date, each
+  from its own date, at the report date's rate. Each past year reads its own
+  anniversary's debts and rates (§6c), so where a bill was paid between an
+  anniversary and the report date, the chart and that year's card can
+  differ for that day; the card is the figure for the year.
 - **English only**: the Zakat pages are always English. JOD is shown across
   Sure with the Latin symbol **JD** (`config/currencies.yml`) instead of the
   Arabic-script symbol; the Zakat screens always use the ISO code.

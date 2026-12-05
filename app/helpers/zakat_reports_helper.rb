@@ -7,7 +7,7 @@ module ZakatReportsHelper
     "R04" => %w[S07 S22],
     "R05" => %w[S07 S08],
     "R06" => %w[S07],
-    "R07" => %w[],
+    "R07" => %w[S24 S25],
     "R15" => %w[S15 S20],
     "R16" => %w[S06 S23]
   }.freeze
@@ -186,9 +186,12 @@ module ZakatReportsHelper
     t("zakat_reports.accounts.share.partly", percent: zakat_percent(fraction))
   end
 
+  # A source with no online copy linked (S24, S25) is named as plain text.
   def zakat_source_link(source_id)
-    link_to t("zakat_reports.sources.#{source_id}"), ZAKAT_SOURCE_URLS.fetch(source_id),
-            target: "_blank", rel: "noopener noreferrer", class: "underline text-link"
+    url = ZAKAT_SOURCE_URLS[source_id]
+    return t("zakat_reports.sources.#{source_id}") if url.nil?
+
+    link_to t("zakat_reports.sources.#{source_id}"), url, target: "_blank", rel: "noopener noreferrer", class: "underline text-link"
   end
 
   # Only http(s) links that passed validation are rendered as links.
