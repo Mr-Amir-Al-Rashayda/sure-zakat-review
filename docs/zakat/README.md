@@ -241,6 +241,22 @@ no button to change them. The only Hawl inputs are the local Hijri
 correction and an optional corrected completion date, reached only from a
 result that asks to review the Hawl, and kept with the Hawl year they
 correct: if later records move the start, the calculated date applies again.
+A corrected completion date is that year's end everywhere: the report, the
+chart and **Review past years**, where the year first appears on the
+corrected day (corrected from 4 to 5 December, it is a past year from 5
+December). Payments already recorded for the year move with it, and back if
+the correction is removed; a payment whose year is not listed on the report
+date is still shown, under *Payments for a year not listed now*.
+
+**Bank interest and the Hawl.** The day-by-day series counts only the
+owner's eligible cash: their share less the bank interest entered for the
+account (S21), as the report does. Example: an opening balance of 8,000 JOD
+that includes 2,000 JOD of interest is 6,000 JOD of eligible cash, below a
+7,000 JOD Nisab, so the Hawl starts only on the day a later deposit takes
+eligible cash to 7,000 JOD or more. Sure knows the interest amount as of the
+report date, not when it was received, so it is taken out of every day; if
+it arrived later, the Hawl may have started earlier. The result says so
+under *Why it's an estimate*, and each past year notes it.
 
 ---
 
@@ -262,7 +278,7 @@ form shows only that kind's purposes, each with its ruling:
 |---|---|---|
 | Personal use | home, land for one's own home, vehicle, other | No: "no Zakat in a home lived in, whatever its value" (Fatawa vol. 6, p. 66); house, furniture and vehicle are basic needs (p. 67) |
 | Rented out | home, land, vehicle | No: the asset itself is excluded; rent received is counted with the cash once it completes a Hawl (p. 67) |
-| Used for work | vehicle, working animals | No: premises, production machines and equipment are not zakatable; the stock a business sells is (p. 67) |
+| Used for work | home or other building (a shop, office or workshop), land, vehicle, other, working animals | No: premises, production machines and equipment are not zakatable; the stock a business sells is (p. 67). Property held for resale still counts under *Held for sale* |
 | Held for sale / trade inventory | every kind | Yes: the user's share of its **latest valuation in Sure on or before the report date**, in JOD at that date's rate (pp. 66–67, S08) |
 | Kept as savings | land, gold, silver, other | Yes, like goods for sale: land kept to save or invest (p. 66); gold saved for later or for a child joins the rest of one's money (p. 65) |
 | Jewelry worn | gold, silver | No: customary jewelry, including mahr and wedding gifts, is not zakatable, the majority view Dar al-Ifta prefers (p. 65). Jewelry marked as beyond custom shows **Needs review** |
@@ -312,6 +328,15 @@ purpose, the owner's share and a dated price per gram:
   595 g pure while the total stays below the gold-based Nisab, the result is
   **Review needed**, naming each silver asset, never a green Below Nisab: the
   unsettled silver rule comes before the headline.
+- **Dated holding and price.** Gold or silver counts from its first
+  valuation in Sure (the *Value on* date it was added with): a report dated
+  before that leaves it out (*Not held on this date*), never as review. A
+  price per gram the user entered counts only on or after its own date, so a
+  November price is never used for October; for an earlier date gold takes
+  that day's published gold price, and silver, which has no price feed,
+  needs a price valid on that date (**Review needed**, naming the asset).
+  The report, the day-by-day chart and past years value it the same way and
+  show the price date.
 - Customary jewelry is not counted (p. 65). Jewelry the user marks as beyond
   what is customary adds nothing and makes the result **Review needed**,
   naming that piece; the Fatwa Bank item 189 (S15) discusses excessive
@@ -340,7 +365,7 @@ have their own tests.
 
 ## 6c. Past Hawl years (R16)
 
-**Review past years** (in the Hawl card) lists every Hijri Hawl year
+**Review past years** (beside *Your wealth against Nisab, day by day*, or in that section's empty state when there is no chart) lists every Hijri Hawl year
 completed on or before the report date, newest first, in every chain the
 records show: a year completed before a later total depletion is kept. Zakat stays due for each year that met the conditions, even if
 it was not paid then; ignorance removes the sin, not the obligation, and
@@ -414,14 +439,16 @@ the card; it opens by itself when a partial year asks for an estimate.
 Three visuals sit under the result. Every figure in them is also written
 out (or in a table), so none is only readable from a chart.
 
-**Nisab card.** The eligible base as a percentage of the Nisab, cut (not
-rounded) to one decimal so a base just under Nisab never reads 100%, with an
-Above / At / Below Nisab badge. Under it, one bar on one scale: cash (blue)
-and goods held for sale (pink) side by side, debts due hatched off the end
-of the bar (they are deducted), and the Nisab marked. Then the figures
-(Zakatable wealth, Nisab, above or short of Nisab by) and how the Nisab was
-set: `85 g × <price per gram> = <Nisab>` for a gold-based figure, otherwise
-the published figure. There is no way to change it from the card.
+**Nisab card.** One plain sentence first: *You're 7,168.807 JOD above
+Nisab.* (or *short of Nisab*, *exactly at the Nisab, which meets it*, or why
+there is nothing to compare yet). Then two labelled horizontal bars on the
+same scale, **Your eligible wealth** and **Nisab threshold**, each with its
+JOD amount written beside it and the Nisab marked on the wealth bar, so the
+comparison reads without colour and on a phone; an unknown figure says *Not
+known yet* instead of drawing a bar. One supporting line gives the basis:
+`Nisab = 85 g of 24k gold × <price per gram>, the gold price of <date>` and
+that it is an estimate, or the published figure with its publisher and
+date. There is no way to change it from the card.
 
 **Hawl card.** How far the report date is through the Hijri year (Day N of
 354 or 355), a progress bar, a status badge (In progress, Completes today,
