@@ -1,0 +1,29 @@
+<%# locals: (form:, kind:, scope:, selected:) %>
+<%# Why the asset is held, with only the purposes its kind can have, each
+    saying whether it counts and which ruling says so. Jewelry can be marked
+    as more than is customary, which sends it for review. %>
+<% group = zakat_asset_group(kind) %>
+<fieldset class="space-y-1">
+  <legend class="text-sm font-medium text-primary"><%= t("zakat_reports.assets.form.purpose_legend") %></legend>
+  <% ZakatAccountChoice::PURPOSES_BY_KIND.fetch(kind).each do |purpose| %>
+    <label class="flex items-start gap-3 rounded-lg px-2 py-1.5 text-sm text-primary hover:bg-surface-hover">
+      <%= form.radio_button :purpose, purpose, class: "mt-0.5", data: { action: "change->zakat-form#refresh" } %>
+      <span>
+        <span class="block"><%= t("zakat_reports.assets.purpose_labels.#{group}.#{purpose}") %></span>
+        <span class="block text-xs text-secondary"><%= t("zakat_reports.assets.purpose_hints.#{group}.#{purpose}") %></span>
+      </span>
+    </label>
+  <% end %>
+</fieldset>
+<% if ZakatAccountChoice::METALS.include?(kind) %>
+  <div class="<%= "hidden" unless selected == "jewelry" %>" data-zakat-form-target="conditional" data-show-for="<%= scope %>[purpose]" data-show-value="jewelry">
+    <label class="flex items-start gap-2 px-2 text-sm text-primary">
+      <%= hidden_field_tag "#{scope}[beyond_custom]", "0", id: nil %>
+      <%= check_box_tag "#{scope}[beyond_custom]", "1", form.object.beyond_custom, class: "checkbox checkbox--light mt-0.5" %>
+      <span>
+        <span class="block"><%= t("zakat_reports.assets.form.beyond_custom") %></span>
+        <span class="block text-xs text-secondary"><%= t("zakat_reports.assets.form.beyond_custom_hint") %></span>
+      </span>
+    </label>
+  </div>
+<% end %>

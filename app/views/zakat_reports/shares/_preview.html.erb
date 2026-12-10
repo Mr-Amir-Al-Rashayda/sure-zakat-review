@@ -1,0 +1,4 @@
+<%# locals: (share:, account:, balance:, quote:) %>
+<%= turbo_frame_tag "zakat_share_preview" do %>
+  <%= render "zakat_reports/shares/result", share: share, account: account, balance: balance, quote: quote %>
+<% end %>

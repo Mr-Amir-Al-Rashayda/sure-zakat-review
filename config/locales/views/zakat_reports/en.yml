@@ -1,0 +1,829 @@
+---
+en:
+  zakat_reports:
+    title: Zakat
+    disabled: The Zakat report is turned off. Turn it on in Settings → Preferences.
+    common:
+      unavailable: Not available yet
+    show:
+      change_date: Change date
+      review_details: Review details
+      update_accounts: Update accounts
+    update:
+      coverage_confirmed: Cash coverage confirmed for this date.
+      debts_confirmed: Debts confirmed for this date.
+      changed_since_shown: Something changed since the page was shown. Review it and confirm again.
+    empty:
+      heading: No cash accounts to include yet
+      body: Zakat here covers cash in your own manual checking and savings accounts, in any currency. Add one and come back to see your report.
+      add_account: Add a cash account
+    verdicts:
+      zakat_due:
+        label: Zakat due
+        body: Due on %{date} under this method, from your recorded cash.
+      estimated:
+        label: Estimated Zakat
+        body: An estimate, not a final amount. What makes it an estimate is listed below.
+      hawl_in_progress:
+        label: Hawl in progress
+        body: Your lunar year completes on %{due_date}. Nothing is due before then.
+      below_nisab:
+        label: Below Nisab
+        body: Your eligible cash is below Nisab on this date, so no Zakat is due on it.
+        body_estimated: Your eligible cash is below the estimated Nisab on this date, so no Zakat is due on it.
+      updating:
+        label: Updating balances
+        body: Sure is still building balances for a recent change. This page updates by itself when they are ready.
+        body_rates: Getting the exchange rates and gold price for this date. This page updates by itself when they arrive.
+      review_needed:
+        label: Review needed
+        body: A few details are missing before Sure can calculate. Nothing is assumed in the meantime.
+    result:
+      more_items:
+        one: 1 more item is listed below.
+        other: "%{count} more items are listed below."
+      known_so_far: Verified so far
+      sync_account: Sync %{name}
+    conditions:
+      nisab_estimated: The Nisab is %{nisab}, not an official published figure.
+      rate_estimated: A currency rate is from an earlier day or was entered by you.
+      hawl_unknown: Sure can't yet tell from your records when your money reached Nisab.
+      hawl_needs_confirmation: Something about your Hawl needs confirming.
+      hawl_past_due: Your Hawl completed on %{due_date}; this figure is for a later date.
+      view_due_date: View that date
+      metal_price_entered: A metal is valued at a price per gram you entered.
+      interest_history_unknown: Bank interest is taken out of your cash on every day of the Hawl, because Sure only knows today's amount, not when it was received. If it arrived later, your Hawl may have started earlier; review the interest in the account's details.
+      asset_hawl_unconfirmed: Something held for sale became stock after this Hawl year began, so its Hawl isn't confirmed.
+    reasons:
+      fallback: Something needs your review.
+      metal_details_missing: Add the weight and purity of %{name}.
+      metal_price_missing: Add a dated price per gram for %{name}.
+      metal_price_after_date: The price per gram for %{name} is dated after %{date}. Add a price that was valid on that date.
+      no_accounts: No accounts are included in this report.
+      selection_needs_review: An account in this report can no longer be used. Review the accounts.
+      new_accounts: You have accounts that aren't in this report or left out yet.
+      transfer_gap: Money was between two of these accounts on this date, so the day isn't complete.
+      ownership_unanswered: Set how much of %{name} is yours.
+      ownership_not_for_date: Your share of %{name} starts after this date. Confirm it for %{date}.
+      details_unanswered: Answer the bank interest question for %{name}.
+      interest_amount_missing: Enter the interest amount in %{name}.
+      no_balance_basis: "%{name} has no starting balance on or before %{date}."
+      missing_balance: "%{name} has no stored balance for this date yet."
+      unproven_basis: "%{name}'s balance history doesn't start from its recorded balance."
+      unreflected_activity: "%{name} has activity after its last stored balance."
+      foreign_currency_activity: "%{name} has entries in another currency, and Sure can't show which rate they used."
+      negative_balance: "%{name} is overdrawn on this date."
+      rate_unsupported: No provider quotes %{currency} to JOD.
+      rate_unavailable: The %{currency} to JOD rate for this date couldn't be fetched.
+      rate_stale: The latest %{currency} to JOD rate is too old for this date.
+      coverage_unconfirmed: Confirm whether all your cash on %{date} is in these accounts.
+      debt_review: Check what was due and unpaid on %{name}.
+      debts_unconfirmed: Confirm your debts due on %{date}.
+      debts_changed: Your debts changed since you confirmed them. Confirm them again.
+      nisab_missing: No dated gold price is available for %{date} yet, so the Nisab can't be set.
+      balances_behind: Some balances are behind and no update is running.
+      interest_exceeds_share: The interest entered for %{name} is more than your share of it.
+      purpose_unanswered: Say why you hold %{name}.
+      purpose_not_for_date: The purpose of %{name} starts after this date.
+      missing_valuation: "%{name} has no valuation in Sure on or before %{date}."
+      share_unanswered: Set how much of %{name} is yours.
+      livestock_needs_review: "%{name} is a grazing herd. This release doesn't apply the head-count schedules for grazing livestock, so it needs review with a scholar before Sure gives a result."
+      jewelry_needs_review: "%{name} is jewelry beyond what is customary. Whether it counts needs review with a scholar before Sure gives a result."
+      silver_own_nisab: "Your silver, with %{name}, reaches its own Nisab of 595 g pure while your total is below the gold-based Nisab. Which Nisab applies needs review before Sure gives a result."
+    fixes:
+      add_balance: Add a balance
+      open_account: Open account
+      enter_rate: Enter %{currency} rate
+      review_accounts: Review accounts
+      review_coverage: Review cash coverage
+      review_debt: Review debt
+      review_debts: Review debts
+      sync: Sync accounts
+      set_share: Set share
+      answer: Answer
+      set_purpose: Set purpose
+      add_valuation: Add a valuation
+      review_asset: Review asset
+    line_reasons:
+      fallback: Needs review
+      metal_details_missing: Weight or purity missing
+      metal_price_missing: Price per gram missing
+      metal_price_after_date: Price dated after this date
+      ownership_unanswered: Share not set
+      ownership_not_for_date: Share not set for this date
+      details_unanswered: Interest question
+      interest_amount_missing: Interest amount needed
+      no_balance_basis: No starting balance
+      missing_balance: Balance not built yet
+      unproven_basis: Balance history needs checking
+      unreflected_activity: Balance not updated yet
+      foreign_currency_activity: Entries in another currency
+      negative_balance: Overdrawn
+      rate_pending: Getting rate…
+      balance_not_current: Balance updating
+      rate_unsupported: No rate for this currency
+      rate_unavailable: Rate not available
+      rate_stale: Rate too old
+      interest_exceeds_share: Check the interest
+      purpose_unanswered: Purpose not set
+      purpose_not_for_date: Purpose not set for this date
+      missing_valuation: No valuation
+      share_unanswered: Share not set
+    accounts:
+      heading: Cash
+      add_cash: Add cash held elsewhere
+      include_label: Include %{name} in this report
+      details_label: Account details for %{name}
+      balance_on: "%{date}:"
+      balance_carried: 'Last balance %{date}:'
+      adjusted: "%{amount} of interest left out"
+      none_included: No accounts are included. Add one below.
+      new_heading: New accounts not in this report
+      add: Add
+      leave_out: Leave out
+      add_back: Add back
+      excluded_heading:
+        one: 1 account left out
+        other: "%{count} accounts left out"
+      coverage_confirmed: You confirmed all your cash on %{date} is in these accounts.
+      coverage_question: Is all the cash you held on %{date} in these accounts?
+      coverage_confirm: Yes, it's all here
+      unsupported:
+        one: 'Not covered by this method: %{names}.'
+        other: 'Not covered by this method: %{names}.'
+      share:
+        unanswered: Share not confirmed
+        not_for_date: Share not set for this date
+        partly: "%{percent} yours"
+        all_mine: All yours
+        none_mine: None is yours
+        not_sure: Share not known
+      edit:
+        title: Account details
+        errors_title: Please check these details
+        balance_on: Balance on %{date}
+        balance_unknown: Include the account to see its balance on this date.
+        included: Include this account in the report for %{date}
+        open_account: Open account
+        save: Save
+        interest:
+          legend: Does it hold bank interest you haven't separated?
+          hint: Interest isn't counted as your wealth. Enter it if you know the amount.
+          amount: Interest within your share (%{currency})
+          amount_hint: Only the part inside your own share.
+        answers:
+          none: 'No'
+          present: 'Yes'
+        share_legend: How much of this account is yours?
+        share_hint: Type a percentage or an amount in JOD; the other is worked out for you. Being able to see an account in Sure doesn't make its money yours.
+        dated_change: Did this change on a date? (optional)
+        effective_on: Applies from (optional)
+        effective_on_hint: Leave blank if this was true on every date. Earlier dates will ask again.
+      update:
+        saved: "%{name} updated."
+    debts:
+      heading: Debts due on %{date}
+      add_other: Add other debt due
+      share: "%{percent} yours"
+      sources:
+        record: From Sure · due %{due}
+        corrected: Corrected by you · due %{due}
+        resolved: Entered by you
+        review: Liability in Sure
+        manual: Added by you · due %{due}
+      review_reasons:
+        card_cycle_missing: Sure doesn't know this card's statement and due dates. Enter any amount that was due and unpaid.
+        card_unreadable: Sure can't read this card's statement for the date. Enter any amount that was due and unpaid.
+        card_earlier_bill: An earlier bill on this card may still have been unpaid. Enter any amount that was due and unpaid.
+        due_part_unknown: Sure records what is owed here, not what had fallen due. Enter any installment due and unpaid on %{date}, or confirm nothing was.
+        balances_updating: Balances are updating.
+      pending: Balances are updating.
+      rate_needed: Rate needed
+      excluded: Left out
+      change: Change
+      resolve: Review
+      none_listed: No debts are listed for this date.
+      quiet:
+        paid: "%{name}: paid, nothing due."
+        not_due: "%{name}: next bill due %{date}, not due yet."
+      confirmed: You confirmed these are all your debts due on %{date}.
+      changed: Your debts changed since you confirmed them. Are these all your debts due on %{date}?
+      question: Are these all your debts that were due and unpaid on %{date}?
+      confirm: Yes, that's all
+      form:
+        errors_title: Please check this debt
+        intro: A debt that was due and still unpaid on %{date}. Not a loan's whole balance, and not a future payment.
+        name: Creditor or description
+        amount: Amount
+        currency: Currency (ISO code)
+        due_on: Date of the debt
+        due_on_hint: It is deducted from this date on, in the report for this date or any later one and in the day-by-day chart. Must be on or before the report date.
+        share_percent: My share (%)
+        no_double_count: Don't add a debt already listed from Sure above.
+        save: Save debt
+      new:
+        title: Add other debt due
+      edit:
+        title: Edit debt
+        remove: Remove debt
+        remove_subject: this debt
+      create:
+        saved: Debt added.
+      update:
+        saved: Debt updated.
+      destroy:
+        removed: Debt removed.
+    debt_decisions:
+      edit:
+        title: Debt due
+        from_sure: Sure reads this from the card's statement due %{date}, less payments made by the assessment date.
+        errors_title: Please check this debt
+        options:
+          keep: Use Sure's figure
+          exclude: Leave it out
+          correct: Use a different amount
+        review_options:
+          exclude: Nothing was due and unpaid on %{date}
+          correct: This amount was due and unpaid
+        amount: Amount (%{currency})
+        share_percent: My share (%)
+        save: Save
+      update:
+        saved: Debt updated.
+    nisab:
+      kinds:
+        published: the published figure
+        gold_estimate: estimated from the price of gold
+      publishers:
+        dar_al_ifta_1447: Palestinian Dar al-Ifta
+    nisab_comparison:
+      heading: Nisab
+      above: Above Nisab
+      at: At Nisab
+      below: Below Nisab
+      unavailable: Comparison unavailable
+      not_known: Not known yet
+      ring:
+        label: Wealth breakdown
+        of_nisab: of Nisab
+        aria: "Wealth breakdown before debts: %{parts}. Eligible wealth after debts is %{percent} of the Nisab."
+      parts:
+        cash: Cash
+        metals: Gold and silver
+        held: Assets held for sale
+      figures:
+        debts: Debts deducted
+        eligible: Eligible wealth
+        threshold: Nisab threshold
+        above: Above Nisab by
+        below: Short of Nisab by
+        compared: Above or below Nisab
+      missing:
+        nisab: "Missing: a dated gold price for this date, so the Nisab can't be set yet."
+        nisab_pending: Getting the gold price for this date…
+        wealth: "Missing: %{reason}"
+        updating: Balances are updating; the comparison follows.
+      source:
+        gold: Gold-based estimate · %{date} · 85 g × %{price} per gram
+        published: Published by Dar al-Ifta
+        pending: Getting the gold price…
+        missing: No dated gold price for this date yet.
+        reference: Dar al-Ifta announced %{amount} for this season; shown for reference, the Nisab here follows the gold price
+    hawl_timeline:
+      heading: Hawl
+      start: Start
+      assessment: Report date
+      completes: Completes
+      progress:
+        of_days:
+          one: of 1 day
+          other: of %{count} days
+        day: Day %{day}
+        percent: "%{percent}% of the Hijri year"
+      badges:
+        in_progress: In progress
+        complete: Completes today
+        past_due: Complete
+        needs_confirmation: Needs checking
+        unknown: Not known
+      tags:
+        first_record: First balance recorded in Sure
+        reached: Your money reached Nisab
+        anniversary: Previous Hawl completed
+        calculated: One Hijri year after the start
+        corrected: Corrected by you
+      status:
+        in_progress:
+          one: 1 day to go.
+          other: "%{count} days to go."
+        complete: The lunar year completes on this date.
+        past_due: The lunar year completed on %{date}.
+        pending: Reading your records to find when your money reached Nisab…
+        unknown: Set each account's share, and Sure finds when your money reached Nisab.
+      from_records: 'Taken from the dates your money entered your accounts in Sure: a deposit recorded today for 10 November counts from 10 November.'
+    past_years:
+      index:
+        back: Back to Zakat
+        title: Past Hawl years
+        intro: Zakat stays due for every year your wealth met the conditions, even if it wasn't paid then (Dar al-Ifta, fatwa 889). Review each year, then record what you paid.
+        none_completed: No Hawl year has completed yet on or before the report date.
+        hawl_unknown: Sure can't read your past years until it knows when your money reached Nisab. Finish the review on the Zakat page first.
+        records_start: Your records in Sure start on %{date}.
+        records_unknown: Sure has no dated records for this report yet.
+        estimates_intro: For an earlier year, work out as best you can when your money reached Nisab and how much you held, and enter that estimate (Islamweb, fatwa 228949). Estimates are labelled, and a year without a Nisab figure stays open for review.
+        add_estimate: Add an earlier year (estimate)
+        unmatched:
+          heading: Payments for a year not listed now
+          hint: Their Hawl year doesn't end on or before the report date any more (its date was corrected, or your records changed). They are kept, not lost.
+          year: For the year to %{date}
+        switcher:
+          label: Hawl years
+          heading:
+            one: 1 year
+            other: "%{count} years"
+          year: Year to %{date}
+          estimate: Your estimate
+          due: "Due %{amount}"
+          paid: "Paid %{amount}"
+          not_worked_out: Not worked out
+          none_due: No Zakat due
+        estimate_end: Hawl year ended on
+        estimate_wealth: What you held, in JOD
+        estimate_debts: Debts due then, in JOD
+        estimate_nisab: Nisab that day, in JOD (if known)
+        estimate_basis: What supports this estimate
+        estimate_basis_placeholder: Bank statement from that year, savings book, family records…
+        save_estimate: Save estimate
+      year:
+        title: Hawl year ending %{date}
+        ran: "%{from} to %{to}"
+        holdings: Held at the end
+        no_holdings: Nothing counted was held that day.
+        debts: Debts due then
+        no_debts: None listed.
+        due_on: due %{date}
+        calculation: Calculation
+        lines:
+          wealth: Your wealth
+          debts_total: Debts due
+          base: Eligible base
+          nisab: Nisab
+          due: Zakat at 2.5%
+        nisab_gold_estimate: Nisab estimated from 85 g of 24k gold that day
+        nisab_published: Nisab as published for that date
+        gold: "%{price} per gram of gold"
+        pure_grams: "%{grams} g pure"
+        not_worked_out: Not worked out
+        partial: This year is partial, so no amount is shown. Enter a documented estimate for it.
+        add_estimate: Enter an estimate for this year
+      estimate:
+        badge: Estimate
+        yours: Your estimate for this year
+        basis: 'Based on:'
+        open: Open for review
+        remove: Remove estimate
+        remove_subject: this estimate
+      calculation_status:
+        due: Due
+        estimated: Estimated
+        below_nisab: Below Nisab
+        needs_review: Needs review
+      status:
+        paid: Paid
+        partly_paid: Partly paid
+        unpaid: Unpaid
+        paid_so_far: "Paid so far: %{amount}"
+      reasons:
+        opening_unknown: Your records start on this year's first day, so the Hawl may have begun earlier.
+        records_incomplete: Some days in this year can't be valued from your records.
+        rate_missing: An exchange rate for the year's last day is missing.
+        debt_review: A debt due on the year's last day needs your review on the Zakat page.
+        nisab_missing: There is no Nisab for the year's last day (no published figure and no gold price).
+        gold_nisab: The Nisab for that day is estimated from the price of gold.
+        interest_history_unknown: Bank interest is taken out of every day, because Sure doesn't know when it was received; the year may have started earlier.
+        asset_review: A grazing herd or jewelry beyond what is customary was held this year; its ruling needs review.
+        silver_own_nisab: Your silver reached its own Nisab of 595 g pure while the total was below the gold-based Nisab; which Nisab applies needs review.
+      chart:
+        heading: Your wealth against Nisab that year
+        started: Hawl began
+        completed: Year completed
+        aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
+      payments:
+        progress: "%{percent}% paid"
+        heading: Payments
+        paid: "Paid: %{amount}"
+        remaining: "Remaining: %{amount}"
+        amount: Amount (JOD)
+        paid_on: Paid on
+        note: Note (optional)
+        record: Record payment
+        remove: Remove
+    payments:
+      create:
+        saved: Payment recorded.
+      destroy:
+        removed: Payment removed.
+    past_year_estimates:
+      create:
+        saved: Estimate saved.
+      destroy:
+        removed: Estimate removed.
+    hawl_chart:
+      heading: Your wealth against Nisab, day by day
+      past_years: Review past years
+      empty: The day-by-day chart appears once Sure can read your Hawl from your records. You can still review past years, record payments, or add an estimate for a year before your records.
+      subheading: Your share of cash and goods held for sale in JOD, less debts due from their date, from the dated balances in Sure, with each day's Nisab.
+      aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
+      legend:
+        wealth: Your Zakatable wealth
+        nisab: Nisab
+        below: Short of Nisab
+        hawl: Hawl year, in Hijri months
+      below_note: Dipping below Nisab during the year does not restart the Hawl; only reaching zero does.
+      markers:
+        reached: Reached Nisab
+        anniversary: Hawl year starts
+        as_of: Report date
+        due: Hawl completes
+        as_of_due: Report date · Hawl completes
+      table:
+        show: Show the figures as a table
+        date: Date
+        wealth: Your wealth
+        nisab: Nisab
+        debts: Debts due
+        compared: Against Nisab
+        above: Above by %{amount}
+        below: Below by %{amount}
+        unknown: Not known
+      hijri_short:
+        muharram: Muh
+        safar: Saf
+        rabi_al_awwal: Rab I
+        rabi_al_thani: Rab II
+        jumada_al_ula: Jum I
+        jumada_al_akhirah: Jum II
+        rajab: Raj
+        shaban: Sha
+        ramadan: Ram
+        shawwal: Shaw
+        dhu_al_qidah: Dhu Q
+        dhu_al_hijjah: Dhu H
+      js:
+        wealth: Your wealth
+        nisab: Nisab
+        above: Above Nisab by
+        below: Below Nisab by
+        not_known: Not known for this day
+        debts: Debts due
+        day_of_hawl: Day %{day} of %{days} of the Hawl
+        hijri: Hijri
+    explanation_item:
+      unknown: Not known yet
+      not_counted: Not counted
+      needs_review: Needs review
+      not_deducted: Not deducted
+      not_held: Not held on this date. It is in Sure from %{date}, so it is left out.
+      share:
+        all: All of this is yours.
+        none: None of this is yours.
+        partly: You own %{percent} of this.
+      balance: "Balance on %{date}: %{amount}"
+      balance_carried: "Last balance before this date, on %{date}: %{amount}"
+      interest: "%{amount} of bank interest is left out."
+      rate: "%{rate} · %{source}, %{date}"
+      rate_earlier: (an earlier day's rate)
+      rate_entered: a rate you entered
+      valuation: "Your valuation in Sure: %{amount} on %{date}"
+      metal: "%{grams} g pure × %{price} per gram, the %{source}"
+      metal_price_entered: price you entered for %{date}
+      metal_price_gold: gold price of %{date}
+      purposes:
+        trade: Included because you hold it for resale.
+        saving: Included because you keep it as savings.
+        personal: Excluded because you use it personally.
+        rental: Excluded because you rent it out; the rent is counted in your cash.
+        operating: Excluded because you use it for work.
+        jewelry: Excluded because it is jewelry you wear, within what is customary.
+        grazing: A grazing herd. It isn't added and needs review with a scholar.
+        jewelry_review: Jewelry beyond what is customary. It isn't added and needs review with a scholar.
+      debt_due: Due on %{date} and unpaid on the report date.
+      debt_due_undated: Due and unpaid on the report date.
+      debt_share: Your share is %{percent}.
+      debt_review: Needs your review before it can be deducted.
+      debt_not_due: Not due by the report date, so it isn't deducted.
+      debt_paid: Paid, so it isn't deducted.
+      debt_excluded: Left out by you, so it isn't deducted.
+      debt_pending: Still being read.
+      from_sure: From Sure.
+      added_by_you: Added by you.
+    details:
+      heading: How this was calculated
+      table_caption: How the Zakat for %{date} was worked out
+      not_known: Not known yet
+      not_worked_out: Not worked out yet
+      zakat_none: None (below Nisab)
+      zakat_not_yet: Not due before %{date}
+      lines:
+        cash: Cash
+        metals: Gold and silver
+        held: Assets held for sale
+        debts: Eligible debts deducted
+        base: Eligible wealth
+        zakat:
+          zakat_due: Zakat due at 2.5%
+          estimated: Estimated Zakat at 2.5%
+          default: Zakat at 2.5%
+      dates:
+        report: Report date
+        hawl_completed: Hawl completed
+        hawl_completes: Hawl completes
+        differ_past: These figures are for the report date, %{report}; balances, exchange rates and the gold price on %{hawl}, when the Hawl completed, can differ, so the Zakat for that day can differ too.
+        differ_ahead: The Hawl completes on %{hawl}; until then no Zakat is due, and balances, rates and the gold price on that day can differ from %{report}.
+        view_hawl_date: View the Hawl date
+      missing_heading: What's missing
+      inputs: See inputs and sources
+      counted_heading: Each account, asset and debt
+      groups:
+        cash: Cash
+        assets: Assets
+        debts: Debts
+      rates_heading: Exchange rates and gold price
+      gold_unit: 1 troy oz gold (XAU)
+      quote_status:
+        exact: Published %{date}
+        current: Latest published, %{date}
+        prior: From %{date}, the last earlier quote (estimate)
+        override: Entered by you, %{date} (estimate)
+        pending: Being fetched
+        stale: Last quote %{date}, too old to use
+        unsupported: No provider quotes this currency
+        unavailable: Couldn't be fetched
+        same: Same currency
+      retrieved: retrieved %{time}
+      enter_rate: Enter rate
+      rates_note: Every amount is converted to JOD at the quote for the assessment date. If there's none that day, the last quote from up to %{days} days earlier is used and the result is an estimate. A later quote is never used for an earlier date.
+      rates_none: All amounts are already in JOD.
+      nisab_heading: Nisab
+      nisab_published: "%{authority} published %{amount} (decided %{decided}, published %{published}). Sure uses it from %{from} to %{until}, the season it was announced for."
+      publication_link: Publication
+      decision_link: Council decision
+      nisab_gold: "%{grams} g × %{price} per gram. The gram price is the gold quote of %{ounce} per troy ounce ÷ %{grams_per_ounce} g, published %{date} by %{provider}."
+      nisab_missing: No published figure covers this date and no dated gold price is available yet.
+      nisab_pending: Getting the gold price for this date.
+      nisab_reference: Dar al-Ifta's announcement of 23 Feb 2026 (7,000 JOD, for Ramadan 1447) is shown for reference only. The Nisab follows the day's gold price on every date, Ramadan included, so it never switches to a fixed figure for a few weeks and back.
+      hawl_heading: Hawl and Hijri dates
+      hijri_convention: 'The Hawl is taken from the dates Sure records money entering your accounts: it starts on the first day your share of cash (and of anything held for sale) reached that day''s Nisab, after the last day it was all gone, and completes on the same Hijri day a year later. A dip below Nisab with some money left doesn''t reset it. Hijri dates use the tabular Islamic calendar (islamic-civil); local moon sighting can differ by a day or two, which you can correct.'
+      hijri_offset:
+        one: 'Your correction: Hijri dates moved by 1 day.'
+        other: 'Your correction: Hijri dates moved by %{count} days.'
+      method_heading: Method
+      method: 'Zakat on recorded cash, method %{version}. Rules and sources:'
+      assumptions_heading: Assumptions
+      assumptions:
+      - Cash in your own manual checking and savings accounts counts at your share.
+      - Property and vehicles count only when held for sale, at your share of their latest valuation in Sure on or before the date.
+      - Debts count only when already due and unpaid on the date, never a loan's whole balance.
+      - Unseparated bank interest in your share is left out when you give the amount.
+      - Investments, amounts owed to you and wealth not listed in Cash or Assets aren't included. Grazing livestock is listed for review only.
+      - This is a calculation aid, not a fatwa. For your own case, ask a qualified scholar.
+    providers:
+      frankfurter_PMA: Palestine Monetary Authority (via Frankfurter)
+      frankfurter: Frankfurter (blended central-bank rates)
+    date_input:
+      gregorian: Gregorian
+      hijri: Hijri
+      gregorian_date: Date
+      day: Day
+      month: Month
+      year: Year (AH)
+      invalid: That isn't a valid date.
+    calendar:
+      gregorian_months:
+      - January
+      - February
+      - March
+      - April
+      - May
+      - June
+      - July
+      - August
+      - September
+      - October
+      - November
+      - December
+      hijri_months:
+        muharram: Muharram
+        safar: Safar
+        rabi_al_awwal: Rabi' al-Awwal
+        rabi_al_thani: Rabi' al-Thani
+        jumada_al_ula: Jumada al-Ula
+        jumada_al_akhirah: Jumada al-Akhirah
+        rajab: Rajab
+        shaban: Sha'ban
+        ramadan: Ramadan
+        shawwal: Shawwal
+        dhu_al_qidah: Dhu al-Qi'dah
+        dhu_al_hijjah: Dhu al-Hijjah
+      hijri_format: "%{day} %{month} %{year} AH"
+    rates:
+      edit:
+        title: "%{currency} rate"
+        intro: No provider could give a %{currency} to JOD rate for %{date}. Enter one with its source. The result will be an estimate.
+        errors_title: Please check the rate
+        errors:
+          rate: Enter a rate above zero.
+          'on': The date must be the assessment date or up to %{days} days before it.
+          source_title: Enter where the rate comes from.
+          source_url: The source link must start with http:// or https://.
+        rate: 1 %{currency} = ? JOD
+        date: Date of the rate
+        source_title: Source
+        source_url: Source link (optional)
+        save: Save rate
+        remove: Stop using this rate
+      update:
+        saved: Rate saved.
+      destroy:
+        removed: Rate removed.
+    hawls:
+      edit:
+        title: Hawl dates
+        errors_title: Please check the dates
+        from_records: 'From your records: this Hawl started %{start} and completes %{due}.'
+        how: The start is the first day your recorded money (and anything held for sale) reached that day's Nisab, after the last day it was all gone. You only correct how the Hijri calendar falls locally.
+        offset: Hijri day correction
+        offsets:
+          "-2": 2 days earlier
+          "-1": 1 day earlier
+          '0': No correction
+          '1': 1 day later
+          '2': 2 days later
+        offset_hint: Use this if the local moon-sighting calendar differs from the dates shown.
+        due: Correct the completion date (optional)
+        due_hint: 'Calculated: %{date}. Fill this in only if the local calendar puts the anniversary on another day.'
+        use_calculated: Use the calculated date again, %{calculated}
+        save: Save
+      update:
+        saved: Hawl dates updated.
+    dates:
+      edit:
+        title: Assessment date
+        intro: The date to calculate Zakat for. Your choices stay; anything confirmed for a specific date asks again.
+        errors_title: Please check the date
+        label: Assessment date
+        save: Save date
+      update:
+        saved: Assessment date changed.
+    legacy:
+      debt_name: Debt from your earlier setup
+    rules:
+      R01: Cash Nisab is valued in gold (85 g of 24-karat gold); the dated figure and its source are shown separately.
+      R02: The Hawl is a lunar year; Zakat is 2.5% of the wealth held at its end.
+      R03: Debt that is not yet due does not cancel Zakat by itself; only debt due on the date is deducted.
+      R04: Gold and silver kept as savings or for trade count at their pure weight (85 g gold, 595 g silver on their own) and are added to your money; customary jewelry worn is not counted, and jewelry beyond custom needs review.
+      R15: For cash, the two ends of the Hawl count; a dip during the year keeps the due date unless the wealth runs out entirely.
+      R05: A personal home is excluded, property held for sale is valued at market, and the rented-out asset itself is excluded (its rent is in your cash).
+      R06: Equipment used for work is not stock; goods held for sale are valued at market.
+      R07: Livestock held for sale counts once, as goods for sale, at its value. This release doesn't apply the head-count schedules for grazing livestock yet, so a grazing herd adds nothing and needs review with a scholar.
+      R16: Zakat stays due for each past year that met the conditions; where the records are incomplete, use your best-supported estimate of when Nisab was reached and what was held, label it, and keep payments apart.
+    sources:
+      S03: Dar al-Ifta / Higher Fatwa Council, Nisab and Zakat al-Fitr announcement for 1447 AH / 2026 (23 Feb 2026)
+      S04: Palestinian Dar al-Ifta, fatwa 891 on mixed wealth and due debt
+      S05: Palestinian Dar al-Ifta, fatwa 886 on the Nisab of money
+      S06: Palestinian Dar al-Ifta, fatwa 889 on wealth found later
+      S15: Islamic Council for Fatwa in the Palestinian interior (an independent body), Zakat decisions, Fatwa Bank item 189
+      S20: Al-Tawalbeh, "Interruption of the Hawl in Zakat" (IUG Journal, 2021)
+      S21: Higher Fatwa Council, decision on interest from a riba-based bank (23 Oct 2025)
+      S07: Palestinian Dar al-Ifta, Fatawa vol. 6 (1444 AH / 2022), gold, property and trade, pp. 65-68
+      S08: Palestinian Dar al-Ifta, fatwa 887 on land held for trade
+      S22: Dar al-Ifta, Israa magazine no. 116 (Ramadan 1435 AH / 2014), "How is gold zakated", p. 55
+      S23: Islamweb, fatwa 228949 on Zakat unpaid for several years (supplementary guidance, not a Palestinian body)
+      S24: Palestinian Dar al-Ifta / Higher Fatwa Council, Decision 193/1 on the Zakat of livestock (no online copy linked)
+      S25: Palestinian Dar al-Ifta, fatwa 803 on the Zakat of livestock (no online copy linked)
+    shares:
+      percent: My share (%)
+      amount: Your share (JOD)
+      your_share: 'Your share:'
+      no_value: The JOD amount needs this account's value and rate on the report date; type a percentage instead.
+      of_value: Of %{value} on the report date.
+      errors:
+        needs_balance: There is no value on the report date to work out a percentage from. Type a percentage instead.
+        amount_out_of_range: The amount must be between 0 and the account's value on the report date.
+        percent_out_of_range: The percentage must be between 0 and 100.
+        not_a_number: Type a number.
+    assets:
+      heading: Assets
+      hint: Homes, land, vehicles, gold, silver, livestock and more. Only what is held for sale or kept as savings counts, at your share of its dated value.
+      add_asset: Add asset
+      kinds:
+        home: Home or apartment
+        land: Land
+        vehicle: Vehicle
+        trade_inventory: Trade inventory
+        gold: Gold
+        silver: Silver
+        sheep_goats: Sheep or goats
+        cattle: Cattle
+        camels: Camels
+        other: Other
+      placeholders:
+        home: Family apartment
+        land: Plot in the village
+        vehicle: Family car
+        trade_inventory: Shop stock
+        gold: Wedding jewelry
+        silver: Silver set
+        sheep_goats: Flock
+        cattle: Cows
+        camels: Camels
+        other: Collection
+      purpose_labels:
+        property:
+          personal: Personal use
+          rental: Rented out
+          operating: Used for work
+          trade: Held for sale
+          saving: Kept as savings
+        metal:
+          jewelry: Jewelry I wear
+          saving: Kept as savings
+          trade: Held for trade
+        livestock:
+          grazing: Grazing herd
+          personal: Fed, kept for the household
+          operating: Working animals
+          trade: Held for sale
+      purpose_hints:
+        property:
+          personal: Where you live, land for your own home, a family car. Not counted, whatever its value (Fatawa vol. 6, pp. 66-67).
+          rental: The property itself isn't counted; rent you receive is counted with your cash once it completes a Hawl (Fatawa vol. 6, p. 67).
+          operating: A shop, office, workshop or other property you use to run your business, a work vehicle or machine. Not counted; the stock a business sells is (Fatawa vol. 6, p. 67).
+          trade: Counted at your share of its market value on the report date (Fatawa vol. 6, pp. 66-67).
+          saving: Land or other property kept to save or invest. Counted like goods for sale, at your share of its value (Fatawa vol. 6, p. 66).
+        metal:
+          jewelry: Jewelry worn as is customary, including mahr and wedding gifts. Not counted; Dar al-Ifta prefers this view (Fatawa vol. 6, p. 65).
+          saving: Gold or silver kept for later or for a child. Added to your money and counted (Fatawa vol. 6, p. 65).
+          trade: Bullion or jewelry held to sell. Counted at its value (Fatawa vol. 6, p. 65).
+        livestock:
+          grazing: Animals that graze most of the year. This release doesn't apply the head-count schedules for grazing herds yet, so this needs review and adds nothing.
+          personal: Animals you feed, kept for the household. Not counted as a grazing herd; review with a scholar if unsure.
+          operating: Animals used for work. Not counted as a grazing herd; review with a scholar if unsure.
+          trade: Animals bought to sell. Counted once, as goods for sale at their market value (Fatawa vol. 6, p. 67).
+      valued: 'Valued %{date}:'
+      not_counted: Not counted
+      not_held: Not held on this date
+      needs_review: Needs review
+      metal_summary: "%{grams} g, %{pure} g pure"
+      head_count:
+        one: 1 head
+        other: "%{count} head"
+      details: Details
+      details_label: Details for %{name}
+      none: No assets yet. Add a home, land, gold or anything else you own.
+      form:
+        purpose_legend: Why do you hold it?
+        beyond_custom: It's more than is customary to own
+        beyond_custom_hint: Jewelry beyond what is customary needs review with a scholar; it adds nothing until then.
+        metal_grams: Weight in grams (without stones)
+        metal_purity:
+          gold: Karat
+          silver: Fineness
+        metal_price:
+          gold: Price per gram in JOD (optional)
+          silver: Price per gram in JOD
+        metal_price_on: Date of that price
+        metal_rule:
+          gold: Gold's own Nisab is 85 g of pure gold (Israa 116, p. 55). Gold kept as savings is added to your money and compared with the gold-based Nisab (Fatawa vol. 6, p. 65). Leave the price blank to use the day's published gold price.
+          silver: Silver's own Nisab is 595 g of pure silver (Israa 116, p. 55). It is added to your money and compared with the gold-based Nisab; if your silver alone reaches 595 g while your total does not, the report asks for review.
+      new:
+        title: Add asset
+        subtitle: What would you like to add?
+        errors_title: Please check these details
+        name: Name
+        value: Your estimated price
+        value_hint: What you think it would sell for on this date. Sure never estimates the price for you; this figure is yours.
+        currency: Currency
+        valued_on: Value on
+        metal_value: Value (optional)
+        metal_value_hint: Leave blank to work it out from the weight and price.
+        head_count: Number of animals
+        share_percent: My share (%)
+        change_kind: Choose another type
+        save: Add asset
+      create:
+        added: "%{name} added."
+      edit:
+        title: Asset details
+        errors_title: Please check these details
+        value_on: Value on %{date}
+        valued_on: From the valuation of %{date}
+        no_valuation: No valuation in Sure on or before this date.
+        share_legend: How much of it is yours?
+        dated_change: Did this change on a date? (optional)
+        effective_on: Applies from (optional)
+        effective_on_hint: Leave blank if this was true on every date.
+        open_asset: Open in Sure
+        save: Save
+      update:
+        saved: "%{name} updated."

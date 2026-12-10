@@ -1,0 +1,122 @@
+---
+en:
+  activemodel:
+    attributes:
+      zakat_assessment/new_asset:
+        kind: Type
+        name: Name
+        value: Value
+        currency: Currency
+        valued_on: Value on
+        purpose: Why you hold it
+        share_percent: My share (%)
+        metal_grams: Weight in grams
+        metal_purity: Purity
+        metal_price_per_gram: Price per gram
+        metal_price_on: Date of the price
+        head_count: Number of animals
+    errors:
+      models:
+        zakat_assessment/new_asset:
+          attributes:
+            value:
+              no_gold_price: has no published gold price for that date yet; enter the value or a price per gram
+            valued_on:
+              after_report: can't be after the report date
+            metal_price_on:
+              after_report: can't be after the report date
+            purpose:
+              inclusion: needs an answer
+            metal_purity:
+              inclusion: needs an answer
+  activerecord:
+    attributes:
+      zakat_assessment:
+        as_of_date: Assessment date
+        hijri_offset_days: Hijri day correction
+        hawl_start_date: Hawl start
+        hawl_due_date: Hawl completion date
+        hawl_depletion_status: Whether all cash ran out
+        hawl_restart_date: Date Nisab was reached again
+        hawl_restart_due_date: Completion date of the new Hawl
+        rate_overrides: Entered rates
+      zakat_account_choice:
+        included: Included
+        ownership: Ownership
+        share_percent: My share (%)
+        ownership_effective_on: Applies from
+        restricted_status: Restricted funds
+        restricted_amount: Restricted amount
+        interest_status: Unseparated bank interest
+        interest_amount: Interest amount
+        purpose: Why you hold it
+        metal_grams: Weight in grams
+        metal_purity: Purity
+        metal_price_per_gram: Price per gram
+        metal_price_on: Date of the price
+        head_count: Number of animals
+      zakat_payment:
+        amount: Amount
+        paid_on: Paid on
+        hawl_end_on: Hawl year
+        note: Note
+      zakat_past_year:
+        hawl_end_on: Hawl year end
+        wealth: What you held
+        debts: Debts due
+        nisab: Nisab
+        basis: What supports this estimate
+      zakat_debt_item:
+        name: Creditor or description
+        amount: Amount
+        currency: Currency
+        due_on: Due date
+        share_percent: My share (%)
+    errors:
+      models:
+        zakat_assessment:
+          out_of_range: must be between 1900 and 2100
+          attributes:
+            as_of_date:
+              in_future: can't be in the future
+            hawl_start_date:
+              after_as_of: must be on or before the assessment date
+            hawl_due_date:
+              not_after_start: must be after the Hawl start
+            hawl_restart_date:
+              not_after_start: must be after the Hawl start
+              after_as_of: must be on or before the assessment date
+            hawl_restart_due_date:
+              not_after_start: must be after the date Nisab was reached again
+            rate_overrides:
+              invalid: need a positive rate, a past date and a source
+        zakat_account_choice:
+          attributes:
+            share_percent:
+              too_precise: can have at most 4 decimal places
+              blank: needs a percentage or an amount
+              needs_balance: "can only be worked out from an amount when the account has a value on the report date; type a percentage"
+              amount_out_of_range: "comes from an amount that must be between 0 and the value on the report date"
+              percent_out_of_range: must be between 0 and 100
+            interest_status:
+              inclusion: needs an answer
+            purpose:
+              blank: needs an answer
+              inclusion: isn't one this kind of asset can have
+        zakat_payment:
+          attributes:
+            paid_on:
+              in_future: can't be in the future
+        zakat_past_year:
+          attributes:
+            hawl_end_on:
+              out_of_range: must be between 1900 and 2100
+              after_report: can't be after the report date
+              taken: already has an estimate
+        zakat_debt_item:
+          out_of_range: must be between 1900 and 2100
+          attributes:
+            due_on:
+              after_assessment: must be on or before the assessment date
+            currency:
+              invalid: must be a 3-letter currency code, such as JOD or USD

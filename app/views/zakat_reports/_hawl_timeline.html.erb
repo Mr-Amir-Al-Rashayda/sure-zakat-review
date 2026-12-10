@@ -1,0 +1,76 @@
+<%# locals: (evaluation:, result:) %>
+<%# The Hawl year the report date belongs to, taken from Sure's dated records:
+    it starts when the recorded money first reached Nisab (or at the last
+    anniversary) and completes one Hijri year later. Shown as how far through
+    that year the report date is, a progress bar across it, and each date in
+    both calendars with where it came from. %>
+<% hawl = result.hawl %>
+<% info = evaluation.hawl_info %>
+<% as_of = @assessment.as_of_date %>
+<% start = hawl.start_date %>
+<% due = hawl.due_date %>
+<%= render DS::Card.new(class: "gap-4", id: "zakat-hawl", data: { testid: "zakat-hawl" }) do %>
+  <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
+
+  <% if start && due %>
+    <% days = [ (due - start).to_i, 1 ].max %>
+    <% elapsed = (as_of - start).to_i.clamp(0, days) %>
+    <% percent = (elapsed * 100.0 / days).floor %>
+    <% done = %i[complete past_due].include?(hawl.status) %>
+    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <p class="flex items-baseline gap-2" data-testid="zakat-hawl-progress">
+        <span class="text-3xl font-medium text-primary"><%= t(".progress.day", day: elapsed) %></span>
+        <span class="text-sm text-secondary"><%= t(".progress.of_days", count: days) %></span>
+      </p>
+      <p class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium <%= done ? "bg-green-500/10 text-success" : "bg-blue-500/10 text-blue-600 theme-dark:text-blue-400" %>"
+         data-testid="zakat-hawl-badge">
+        <%= icon(done ? "circle-check" : "hourglass", size: "sm", color: "current", class: "shrink-0") %>
+        <span><%= t(".badges.#{hawl.status}") %></span>
+      </p>
+    </div>
+
+    <div class="space-y-1.5">
+      <div class="relative h-2 rounded-full bg-surface-inset" role="progressbar" aria-valuemin="0" aria-valuemax="<%= days %>" aria-valuenow="<%= elapsed %>"
+           aria-valuetext="<%= t(".progress.percent", percent: percent) %>">
+        <div class="absolute inset-y-0 start-0 rounded-full <%= done ? "bg-green-600" : "bg-blue-500" %>" style="width: <%= (elapsed * 100.0 / days).round(2) %>%"></div>
+      </div>
+      <p class="text-xs text-secondary"><%= t(".progress.percent", percent: percent) %></p>
+    </div>
+
+    <ol class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] text-sm">
+      <li class="space-y-0.5 border-s-2 border-gray-400 ps-3" data-testid="zakat-hawl-start">
+        <p class="text-xs text-secondary"><%= t(".start") %></p>
+        <p class="font-medium text-primary"><%= zakat_gregorian(start) %></p>
+        <p class="text-xs text-secondary"><%= zakat_hijri(start) %></p>
+        <p class="text-xs text-secondary">
+          <%= start == info&.start ? t(".tags.#{info.start_kind}") : t(".tags.anniversary") %>
+        </p>
+      </li>
+      <li class="space-y-0.5 border-s-2 <%= done ? "border-green-600" : "border-blue-500" %> ps-3" data-testid="zakat-hawl-assessment">
+        <p class="text-xs text-secondary"><%= t(".assessment") %></p>
+        <p class="font-medium text-primary"><%= zakat_gregorian(as_of) %></p>
+        <p class="text-xs text-secondary"><%= zakat_hijri(as_of) %></p>
+      </li>
+      <li class="space-y-0.5 border-s-2 border-current text-primary ps-3" data-testid="zakat-hawl-due">
+        <p class="text-xs text-secondary"><%= t(".completes") %></p>
+        <p class="font-medium text-primary"><%= zakat_gregorian(due) %></p>
+        <p class="text-xs text-secondary"><%= zakat_hijri(due) %></p>
+        <p class="text-xs text-secondary"><%= t(".tags.#{info&.corrected ? :corrected : :calculated}") %></p>
+      </li>
+    </ol>
+  <% end %>
+
+  <p class="text-sm text-primary" data-testid="zakat-hawl-status">
+    <% case hawl.status %>
+    <% when :in_progress %>
+      <%= t(".status.in_progress", count: (due - as_of).to_i) %>
+    <% when :complete %>
+      <%= t(".status.complete") %>
+    <% when :past_due %>
+      <%= t(".status.past_due", date: zakat_date(due)) %>
+    <% else %>
+      <%= t(evaluation.needs_rate_series? ? ".status.pending" : ".status.unknown") %>
+    <% end %>
+  </p>
+  <p class="text-xs text-secondary"><%= t(".from_records") %></p>
+<% end %>
