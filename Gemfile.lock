@@ -510,7 +510,7 @@ GEM
     omniauth-rails_csrf_protection (2.0.1)
       actionpack (>= 4.2)
       omniauth (~> 2.0)
-    omniauth-saml (2.2.4)
+    omniauth-saml (2.2.5)
       omniauth (~> 2.1)
       ruby-saml (~> 1.18)
     omniauth_openid_connect (0.8.0)
@@ -689,7 +689,7 @@ GEM
       trailblazer-option (>= 0.1.1, < 0.2.0)
       uber (< 0.2.0)
     retriable (3.4.1)
-    rexml (3.4.2)
+    rexml (3.4.7)
     rotp (6.3.0)
     rouge (4.5.2)
     rqrcode (3.1.0)
@@ -989,7 +989,7 @@ DEPENDENCIES
   omniauth-github
   omniauth-google-oauth2
   omniauth-rails_csrf_protection (>= 2.0)
-  omniauth-saml (~> 2.1)
+  omniauth-saml (~> 2.2)
   omniauth_openid_connect
   opentelemetry-exporter-otlp (~> 0.36)
   opentelemetry-sdk (~> 1.13)
