@@ -13,7 +13,7 @@ const amountFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 3,
 });
 
-const WEALTH_COLOR = "var(--color-blue-500)";
+const WEALTH_COLOR = "var(--color-info)";
 const BELOW_COLOR = "var(--color-warning)";
 const GRID_COLOR = "var(--color-tertiary)";
 const SURFACE = "var(--color-container)";
@@ -39,7 +39,7 @@ const HIJRI_BAND = 18;
 // rendered under the chart, so nothing here is the only way to read them.
 export default class extends Controller {
   static targets = ["canvas"];
-  static values = { data: Object };
+  static values = { data: Object, description: String };
 
   connect() {
     this._width = this.canvasTarget.clientWidth;
@@ -172,12 +172,10 @@ export default class extends Controller {
       .attr("width", width)
       .attr("height", height)
       .attr("viewBox", `0 0 ${width} ${height}`)
-      .attr(
-        "class",
-        "block font-sans text-secondary overflow-visible focus:outline-none",
-      )
+      .attr("class", "block font-sans text-secondary overflow-visible focus-ring")
       .attr("role", "img")
       .attr("aria-label", data.aria || "")
+      .attr("aria-describedby", this.descriptionValue || null)
       .attr("tabindex", 0);
 
     this._drawGrid(svg, y, margin, width);

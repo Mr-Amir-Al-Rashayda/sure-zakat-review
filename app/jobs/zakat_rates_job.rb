@@ -1,5 +1,5 @@
-# Fetches the dated quotes a Zakat report is waiting for, then refreshes the
-# user's open pages. The report itself never calls a provider: it shows
+# Fetches the dated quotes a Zakat report is waiting for, then offers a
+# refresh through the sync toast. The report itself never calls a provider: it shows
 # "Getting exchange rates" until this has run.
 #
 # Each unique pair and date is asked once per run, with a short timeout, and
@@ -43,7 +43,10 @@ class ZakatRatesJob < ApplicationJob
       Rails.cache.delete(lock_key)
     end
 
-    # Refreshing after a run that learned nothing would only start it again.
-    assessment.user.family.broadcast_refresh if changed
+    return unless changed
+
+    # The sync toast refreshes idle pages and leaves active forms in place.
+    family = assessment.user.family
+    family.broadcast_replace_to(family, target: "sync-toast", partial: "shared/notifications/sync_toast")
   end
 end

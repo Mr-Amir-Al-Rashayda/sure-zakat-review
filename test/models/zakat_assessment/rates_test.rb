@@ -214,7 +214,7 @@ class ZakatAssessment::RatesTest < ActiveSupport::TestCase
     assert_equal BigDecimal("0.7091"), quote.rate
   end
 
-  test "the job asks each missing pair once and refreshes the user's pages" do
+  test "the job asks each missing pair once and offers an update through the sync toast" do
     account = zakat_account("Savings", opening: 1_000, currency: "USD")
     assessment = zakat_report({ account => "all_mine" }, debts: false)
     calls = []
@@ -222,7 +222,8 @@ class ZakatAssessment::RatesTest < ActiveSupport::TestCase
                             series: ->(*) { ok([]) })
     ZakatAssessment::RateSource.stubs(:default).returns(source_with(fake))
     ZakatAssessment::Rates.any_instance.stubs(:missing).returns([ [ "USD", AS_OF ], [ "XAU", AS_OF ] ])
-    Family.any_instance.expects(:broadcast_refresh).once
+    Family.any_instance.expects(:broadcast_replace_to)
+      .with(assessment.user.family, target: "sync-toast", partial: "shared/notifications/sync_toast").once
 
     ZakatRatesJob.perform_now(assessment)
 

@@ -31,6 +31,8 @@ class ZakatReportTest < ApplicationSystemTestCase
 
     within "[data-testid=zakat-result]" do
       assert_text "Review needed"
+      assert_text "Set how much of Cash JOD is yours."
+      find("summary", text: /more items to review/).click
       assert_text "Set how much of Savings USD is yours."
     end
     assert_selector "[data-testid=zakat-account-row]", count: 2
@@ -70,8 +72,10 @@ class ZakatReportTest < ApplicationSystemTestCase
       assert_text "1,000.000 JOD"
     end
 
-    click_on "Yes, it's all here"
-    click_on "Yes, that's all"
+    within("#zakat-coverage") { click_on "Yes, it's all here" }
+    assert_selector "#zakat-coverage", text: /You confirmed all your cash/
+    within("[data-testid=zakat-debts-confirmation]") { click_on "Yes, that's all" }
+    assert_selector "[data-testid=zakat-debts-confirmation]", text: /You confirmed these are all your debts/
 
     within "[data-testid=zakat-result]" do
       assert_text "Estimated Zakat"
@@ -79,28 +83,25 @@ class ZakatReportTest < ApplicationSystemTestCase
     end
     within "[data-testid=zakat-nisab]" do
       assert_text "Above Nisab"
-      assert_text "Wealth breakdown"
-      assert_selector "[data-testid=zakat-nisab-percent]", text: "116%" # 8,134.4 of a 7,000 Nisab
-      assert_selector "[data-testid=zakat-nisab-part-cash]", text: /Cash\s+7,134\.400 JOD/
-      assert_selector "[data-testid=zakat-nisab-part-held]", text: /Assets held for sale\s+1,000\.000 JOD/
-      assert_selector "svg circle[data-part]", count: 2, visible: :all
+      assert_selector "[data-testid=zakat-nisab-percent]", text: "116% of Nisab"
       assert_selector "[data-testid=zakat-nisab-eligible]", text: /Eligible wealth\s+8,134\.400 JOD/
       assert_selector "[data-testid=zakat-nisab-amount]", text: /Nisab threshold\s+7,000\.000 JOD/
       assert_selector "[data-testid=zakat-nisab-difference]", text: /Above Nisab by\s+1,134\.400 JOD/
       assert_text "Gold-based estimate"
     end
     within "[data-testid=zakat-details]" do
-      assert_text "How this was calculated"
+      find("summary", text: "How this was calculated").click
+      assert_selector "[data-testid=zakat-calc-cash]", text: /Cash\s+7,134\.400 JOD/
+      assert_selector "[data-testid=zakat-calc-held]", text: /Assets held for sale\s+\+1,000\.000 JOD/
       assert_selector "[data-testid=zakat-calc-base]", text: /Eligible wealth\s+8,134\.400 JOD/
       assert_selector "[data-testid=zakat-calc-zakat]", text: /Zakat at 2\.5%\s+203\.360 JOD/
       assert_selector "[data-testid=zakat-inputs]", visible: :hidden # behind "See inputs and sources"
     end
-    # Review past years: once, beside the day-by-day chart.
-    assert_selector "[data-testid=zakat-past-years-link]", count: 1
-    within("[data-testid=zakat-hawl-chart]") { assert_link "Review past years", href: zakat_report_past_years_path }
+    assert_selector "header [data-testid=zakat-past-years-link]", text: "Review past years", count: 1
     assert_no_text "PS-CASH-V1"
 
     # The day-by-day chart draws, and the keyboard moves its readout.
+    find("#zakat-hawl-chart > summary").click
     chart = find("[data-zakat-hawl-chart-target=canvas] svg")
     assert_selector "[data-zakat-hawl-chart-target=canvas] svg path", minimum: 3
     # The report date (solid) and the Hawl's completion (dashed) read apart, each with its date.
@@ -121,7 +122,7 @@ class ZakatReportTest < ApplicationSystemTestCase
     overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert_operator overflow, :<=, 0, "the report must not scroll sideways on a phone"
     within("[data-testid=zakat-nisab]") do
-      assert_selector "[data-testid=zakat-nisab-percent]", text: "116%"
+      assert_selector "[data-testid=zakat-nisab-percent]", text: "116% of Nisab"
       assert_selector "[data-testid=zakat-nisab-difference]", text: /Above Nisab by\s+1,134\.400 JOD/
     end
   end
@@ -138,10 +139,13 @@ class ZakatReportTest < ApplicationSystemTestCase
       visit zakat_report_path
       within "[data-testid=zakat-nisab]" do
         assert_text "Below Nisab"
-        assert_selector "[data-testid=zakat-nisab-percent]", text: "0%" # 60 of 7,000
+        assert_selector "[data-testid=zakat-nisab-percent]", text: "0% of Nisab"
         assert_selector "[data-testid=zakat-nisab-difference]", text: /Short of Nisab by\s+6,940\.000 JOD/
       end
-      within("[data-testid=zakat-details]") { assert_selector "[data-testid=zakat-calc-zakat]", text: /None \(below Nisab\)/ }
+      within "[data-testid=zakat-details]" do
+        find("summary", text: "How this was calculated").click
+        assert_selector "[data-testid=zakat-calc-zakat]", text: /None \(below Nisab\)/
+      end
       assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
       if shots
         page.execute_script("document.getElementById('zakat-nisab').scrollIntoView()")
@@ -157,14 +161,15 @@ class ZakatReportTest < ApplicationSystemTestCase
       visit zakat_report_path
       within "[data-testid=zakat-nisab]" do
         assert_text "Comparison unavailable"
-        assert_selector "[data-testid=zakat-nisab-percent]", text: "—"
-        assert_selector "[data-testid=zakat-nisab-missing]", text: /Missing: Set how much of Savings USD is yours\./
+        assert_no_selector "[data-testid=zakat-nisab-percent]"
+      end
+      within "[data-testid=zakat-result]" do
+        assert_text "Set how much of Savings USD is yours."
         assert_link "Set share"
       end
       within "[data-testid=zakat-details]" do
+        find("summary", text: "How this was calculated").click
         assert_selector "[data-testid=zakat-calc-cash]", text: /Cash\s+Not known yet/
-        assert_selector "[data-testid=zakat-calc-missing]", text: /Set how much of Savings USD is yours\./
-        assert_link "Set share"
       end
       assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
       if shots
@@ -174,6 +179,35 @@ class ZakatReportTest < ApplicationSystemTestCase
         page.save_screenshot(Rails.root.join("tmp/screenshots/zakat_incomplete_details_#{name}.png"))
       end
     end
+  end
+
+  test "Past Years keeps the chosen year and payment while history is updating on a phone" do
+    report = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, as_of: Date.current)
+    older = Date.current - 370
+    newer = Date.current - 15
+    report.payments.create!(hawl_end_on: older, paid_on: older, amount: 24, note: "Older saved payment")
+    report.past_year_estimates.create!(hawl_end_on: newer, wealth: 8_000, basis: "Newer savings book")
+    ZakatAssessment::Rates.stubs(:series_fetched?).returns(false)
+    page.driver.browser.manage.window.resize_to(375, 812)
+
+    older_path = zakat_report_past_years_path(year: older.iso8601)
+    newer_path = zakat_report_past_years_path(year: newer.iso8601)
+    visit older_path
+    assert_selector "#zakat-past-years-status[role=status]"
+    assert_selector "[data-testid=zakat-year-option][aria-current=true][href='#{older_path}']"
+    within "[data-testid=zakat-year-panel]" do
+      assert_text "Older saved payment"
+      assert_text "24.000 JOD"
+      assert_no_selector "[data-testid=zakat-past-year-due], [data-testid=zakat-payment-progress]"
+    end
+
+    find("[data-testid=zakat-year-option][href='#{newer_path}']").click
+    assert_current_path newer_path
+    assert_selector "[data-testid=zakat-year-panel]", text: "Newer savings book"
+    find("[data-testid=zakat-year-option][href='#{older_path}']").click
+    assert_current_path older_path
+    assert_selector "[data-testid=zakat-year-panel]", text: "Older saved payment"
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
   end
 
   test "Add cash held elsewhere saves through Sure's Add account flow and comes back to the report" do

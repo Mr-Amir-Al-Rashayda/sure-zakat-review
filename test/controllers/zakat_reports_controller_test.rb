@@ -68,7 +68,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
       get zakat_report_path
     end
     assert_response :success
-    assert_select "[data-testid='zakat-state']", text: /Updating balances/
+    assert_select "[data-testid='zakat-result'][data-verdict='updating']", text: /gathering the exchange rates/
   end
 
   test "English amounts always carry ISO codes with the currency's own decimals, never symbols" do
@@ -122,23 +122,14 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path
 
-    # The status, a "Wealth breakdown" ring of what counted before debts with
-    # eligible wealth after debts as a share of Nisab in its centre, every
-    # value written out beside it, and the threshold's source and date.
     assert_select "[data-testid='zakat-comparison']", text: /Above Nisab/
-    assert_select "[data-testid='zakat-nisab-ring'][aria-label=?]",
-                  "Wealth breakdown before debts: Cash 7,134.400 JOD. Eligible wealth after debts is 101% of the Nisab."
-    assert_select "[data-testid='zakat-nisab-ring'] figcaption", text: "Wealth breakdown"
-    assert_select "[data-testid='zakat-nisab-percent']", text: "101%" # 7,134.4 / 7,000, cut, not rounded up
-    assert_select "[data-testid='zakat-nisab-part-cash']", text: /Cash\s+7,134\.400 JOD/
-    assert_select "[data-testid='zakat-nisab-figures']", text: /Debts deducted\s+0\.000 JOD\s+Eligible wealth\s+7,134\.400 JOD\s+Nisab threshold\s+7,000\.000 JOD\s+Above Nisab by\s+134\.400 JOD/m
+    assert_select "[data-testid='zakat-nisab-percent']", text: "101% of Nisab"
+    assert_select "[data-testid='zakat-nisab-eligible']", text: /Eligible wealth\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-nisab-amount']", text: /Nisab threshold\s+7,000\.000 JOD/
+    assert_select "[data-testid='zakat-nisab-difference']", text: /Above Nisab by\s+134\.400 JOD/
     assert_select "[data-testid='zakat-nisab-formula']", text: /Gold-based estimate · 4 Dec 2026/
-    assert_select "[data-testid='zakat-nisab-bars']", 0
-    # Review past years sits once, beside the day-by-day chart, not in the Hawl card.
-    assert_select "[data-testid='zakat-past-years-link']", 1
-    assert_select "#zakat-hawl-chart a[href=?]", zakat_report_past_years_path, text: "Review past years"
-    assert_select "#zakat-hawl [data-testid='zakat-past-years-link']", 0
-    assert_select "[data-testid='zakat-hawl-progress']", text: /Day 355\s+of 355 days/
+    assert_select "header [data-testid='zakat-past-years-link'][href=?]", zakat_report_past_years_path, text: "Review past years", count: 1
+    assert_select "[data-testid='zakat-hawl-progress']", text: /355 of 355 days elapsed by the report date/
     assert_select "#zakat-hawl a[href=?]", edit_zakat_report_hawl_path, count: 0 # no "Correct dates" button
 
     chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
@@ -262,11 +253,11 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
   test "a completed account leaves the review list" do
     zakat_report({ @cash => "all_mine", @usd => { share_percent: nil } })
     get zakat_report_path
-    assert_select "[data-testid='zakat-reason']", text: /Savings USD/
+    assert_select "[data-testid='zakat-result']", text: /Set how much of Savings USD is yours/
 
     patch zakat_report_account_path(@usd), params: { zakat_account_choice: { share_basis: "percent", share_percent: "40", interest_status: "none" } }
     get zakat_report_path
-    assert_select "[data-testid='zakat-reason']", text: /Savings USD/, count: 0
+    assert_select "[data-testid='zakat-result']", text: /Set how much of Savings USD is yours/, count: 0
   end
 
   test "leaving an account out is remembered, and adding it back keeps its answers" do
@@ -315,7 +306,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-testid='zakat-empty']", 0
     assert_select "form[action=?]", zakat_report_account_path(@cash)
-    assert_select "[data-testid='zakat-reasons']", text: /No accounts are included/
+    assert_select "[data-testid='zakat-result']", text: /No accounts are included/
   end
 
   test "a corrected completion date is kept with the Hawl year it corrects, and can be dropped again" do
@@ -337,7 +328,8 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_nil assessment.reload.hawl_due_date
     assert_equal AS_OF, payment.reload.hawl_end_on
     get zakat_report_past_years_path
-    assert_select "[data-testid='zakat-year-option'][aria-current=true]", text: /Year to 4 December 2026.+Partly paid/m
+    assert_select "[data-testid='zakat-year-option'][aria-current=true]", text: /Year to 4 December 2026.+Recorded payments 50\.000 JOD/m
+    assert_select "[data-testid='zakat-year-panel'] [data-testid='zakat-payment-status']", text: "Partly paid"
   end
 
   test "a mistyped year is refused instead of breaking the report" do
@@ -396,14 +388,14 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "0.71", zakat_user.zakat_assessment.reload.rate_overrides.dig("USD", "rate")
   end
 
-  test "the Nisab card marks only a category with an unanswered asset as not known, and leaves out one with nothing in it" do
+  test "the calculation marks the unanswered asset and keeps the verified cash amount" do
     zakat_asset("Land plot", value: 2_000) # its purpose isn't answered yet
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } })
     get zakat_report_path
 
-    assert_select "[data-testid='zakat-nisab-part-cash']", text: /Cash\s+7,134\.400 JOD/
-    assert_select "[data-testid='zakat-nisab-part-held']", text: /Assets held for sale\s+Not known yet/
-    assert_select "[data-testid='zakat-nisab-part-metals']", 0 # no gold or silver at all
+    assert_select "[data-testid='zakat-calc-cash']", text: /Cash\s+7,134\.400 JOD/
+    assert_select "[data-testid='zakat-calc-held']", text: /Assets held for sale\s+Not known yet/
+    assert_select "[data-testid='zakat-calc-metals']", 0
   end
 
   test "How this was calculated starts with the arithmetic, dates it, and keeps inputs and sources behind a disclosure" do
@@ -412,7 +404,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     zakat_report({ @cash => "all_mine", @usd => { share_percent: 40 } }, as_of: AS_OF + 3)
     get zakat_report_path
 
-    assert_select "#zakat-details h2", text: "How this was calculated"
+    assert_select "details#zakat-details > summary", text: "How this was calculated"
     assert_select "[data-testid='zakat-calculation'] tr", 4 # cash, debts, eligible wealth, Zakat
     assert_select "[data-testid='zakat-calc-cash']", text: /Cash\s+7,134\.400 JOD/
     assert_select "[data-testid='zakat-calc-debts']", text: /Eligible debts deducted\s+0\.000 JOD/
@@ -510,7 +502,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
 
     get zakat_report_path
     assert_select "[data-testid='zakat-result'][data-verdict='review_needed']"
-    assert_select "[data-testid='zakat-reason']", text: /Hill flock is a grazing herd/ do
+    assert_select "[data-testid='zakat-result']", text: /Hill flock is a grazing herd/ do
       assert_select "a[href=?][data-turbo-frame=drawer]", edit_zakat_report_asset_path(flock), text: "Review asset"
     end
     assert_select "#zakat-asset-#{flock.id} [data-testid='zakat-asset-contribution']", text: "Needs review"
@@ -531,7 +523,8 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-year-switcher'] a[data-testid='zakat-year-option']", 1 do |options|
       assert_equal zakat_report_past_years_path(year: AS_OF.iso8601), options.first["href"]
       assert_equal "true", options.first["aria-current"]
-      assert_match(/Due 220\.900 JOD.*Paid 0\.000 JOD/m, options.first.text)
+      assert_match(/Estimated.*220\.900 JOD/m, options.first.text)
+      refute_match(/\bDue\s+220\.900 JOD/, options.first.text)
     end
     assert_select "turbo-frame#zakat-past-years-browser[data-turbo-action=advance] [data-testid='zakat-year-panel'] [data-testid='zakat-past-year']", 1
     chart = JSON.parse(css_select("[data-testid='zakat-past-year-chart'] [data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
@@ -549,7 +542,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     # The new estimate is the year shown; the record year waits in the list.
     assert_select "[data-testid='zakat-year-option']", 2
-    assert_select "[data-testid='zakat-year-option'][aria-current=true]", text: /Year to 4 December 2025.*Your estimate.*Needs review.*Not worked out/m
+    assert_select "[data-testid='zakat-year-option'][aria-current=true]", text: /Year to 4 December 2025.*Your estimate.*Needs review/m
     assert_select "[data-testid='zakat-past-year']", 0
     assert_select "[data-testid='zakat-estimated-year']", text: /Estimate/
     assert_select "[data-testid='zakat-estimated-year'] [data-testid='zakat-calculation-status']", text: /Needs review/ # no Nisab given
@@ -579,14 +572,165 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match /Nothing due/, response.body
   end
 
-  test "each thing to review is its own row with its button, and what is verified so far sits under the list" do
+  test "a selected older year keeps its payment while the ledger evidence is updating" do
+    start = ZakatAssessment::Hijri.new(1446, 6, 23).to_date
+    with_test_publication(7_000, from: start - 10)
+    @cash.entries.find_by!(entryable_type: "Valuation").update!(date: start, amount: 9_000)
+    run_syncs(@cash)
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    assessment.payments.create!(hawl_end_on: HAWL_START, amount: 17, paid_on: HAWL_START, note: "Older year receipt")
+    path = zakat_report_past_years_path(year: HAWL_START.iso8601)
+
+    get path
+    assert_select "[data-testid='zakat-year-option']", 2
+    assert_select "[data-testid='zakat-past-year-due']", text: /295\.900 JOD/
+
+    entry = add_entry(@cash, date: HAWL_START - 5, amount: 1_000)
+    travel 1.second
+    entry.sync_account_later
+    assert_equal :updating, evaluate(assessment).data_status
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-result'][data-verdict='updating']"
+    assert_select "[data-testid='zakat-amount'], [data-testid='zakat-hawl-progress'], [data-controller='zakat-hawl-chart']", count: 0
+    assert_select "#zakat-account-#{@cash.id}", text: /9,000\.000 JOD/, count: 0
+
+    get path
+    assert_response :success
+    assert_select "#zakat-past-years-status[role=status]", text: /Updating past years/
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", path
+    assert_select "[data-testid='zakat-year-panel']", text: /Older year receipt.*17\.000 JOD/m
+    assert_select "[data-testid='zakat-past-year-due'], [data-testid='zakat-payment-progress'], [data-testid='zakat-payment-status'], [data-testid='zakat-past-year-chart'], [data-testid='zakat-payment-form']", count: 0
+    assert_no_match(/295\.900 JOD|Nothing due/, response.body)
+
+    perform_enqueued_jobs(only: SyncJob)
+    get path
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", path
+    assert_select "[data-testid='zakat-past-year-due']", text: /270\.900 JOD/
+  end
+
+  test "past years requests cold historical rates and keeps the explicit estimate target" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    old_year = HAWL_START - 10
+    assessment.past_year_estimates.create!(hawl_end_on: old_year, wealth: 8_000, basis: "Older savings book")
+    assessment.past_year_estimates.create!(hawl_end_on: AS_OF, wealth: 9_000, basis: "Newer savings book")
+    assessment.payments.create!(hawl_end_on: old_year, amount: 24, paid_on: AS_OF, note: "Older saved payment")
+    ZakatAssessment::Rates.stubs(:series_fetched?).returns(false)
+
+    assert_enqueued_with(job: ZakatRatesJob, args: [ assessment ]) do
+      get zakat_report_past_years_path(estimate_for: old_year.iso8601)
+    end
+
+    assert_response :success
+    assert_select "#zakat-past-years-status[role=status]", text: /Updating past years/
+    assert_select "[data-testid='zakat-no-record-years']", count: 0
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", zakat_report_past_years_path(year: old_year.iso8601)
+    assert_select "[data-testid='zakat-year-panel']", text: /Older savings book.*Older saved payment/m
+    assert_select "[data-testid='zakat-year-panel']", text: /Newer savings book/, count: 0
+    assert_select "form[data-testid='zakat-estimate-form'] input[name='zakat_past_year[hawl_end_on]'][value=?]", old_year.iso8601
+    assert_select "[data-testid='zakat-past-year-due'], [data-testid='zakat-past-year-chart']", count: 0
+  end
+
+  test "invalid past year forms keep the selected year, submitted values and recorded payments" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    old_year = HAWL_START - 10
+    assessment.past_year_estimates.create!(hawl_end_on: old_year, wealth: 8_000, basis: "Older savings book")
+    assessment.payments.create!(hawl_end_on: old_year, amount: 24, paid_on: AS_OF, note: "Saved receipt")
+    path = zakat_report_past_years_path(year: old_year.iso8601)
+    ZakatAssessment::Rates.stubs(:series_fetched?).returns(false)
+
+    get path
+    form = css_select("form[data-testid='zakat-estimate-form']").sole
+    form_year = form.at_css("input[name=year]")["value"]
+    assert_equal old_year.iso8601, form_year
+
+    assert_no_difference -> { assessment.past_year_estimates.count } do
+      post form["action"], params: {
+        year: form_year, zakat_past_year: { hawl_end_on: "bad-date", wealth: 7_321, basis: "Draft savings notes" }
+      }
+    end
+    assert_response :unprocessable_entity
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", path
+    assert_select "form[data-testid='zakat-estimate-form'] input[name='zakat_past_year[wealth]'][value='7321']"
+    assert_select "form[data-testid='zakat-estimate-form'] textarea[name='zakat_past_year[basis]']", text: "Draft savings notes"
+    assert_select "[data-testid='zakat-year-panel']", text: /Saved receipt.*24\.000 JOD/m
+
+    assert_no_difference -> { assessment.payments.count } do
+      post zakat_report_payments_path, params: {
+        zakat_payment: { hawl_end_on: old_year.iso8601, amount: -9, paid_on: TODAY.iso8601, note: "Draft receipt" }
+      }
+    end
+    assert_response :unprocessable_entity
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", path
+    assert_select "form[data-testid='zakat-payment-form'] input[name='zakat_payment[amount]'][value='-9']"
+    assert_select "form[data-testid='zakat-payment-form'] input[name='zakat_payment[note]'][value='Draft receipt']"
+    assert_select "[data-testid='zakat-year-panel']", text: /Saved receipt.*24\.000 JOD/m
+  end
+
+  test "a requested date stays selected when a rebuild removes its anniversary" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    assessment.past_year_estimates.create!(hawl_end_on: HAWL_START, wealth: 8_000, basis: "Another saved year")
+    path = zakat_report_past_years_path(year: AS_OF.iso8601)
+    get path
+    assert_select "[data-testid='zakat-past-year-due']", text: /220\.900 JOD/
+
+    @cash.entries.find_by!(entryable_type: "Valuation").update!(amount: 1_000)
+    run_syncs(@cash)
+
+    get path
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", path
+    assert_select "[data-testid='zakat-unavailable-year']"
+    assert_select "[data-testid='zakat-payment-form']", count: 0
+    assert_no_difference -> { assessment.payments.count } do
+      post zakat_report_payments_path, params: { zakat_payment: { hawl_end_on: AS_OF.iso8601, amount: 12, paid_on: AS_OF.iso8601 } }
+    end
+    assert_response :unprocessable_entity
+    assert_equal "Sure does not have a current calculation for this date.", flash[:alert]
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", path
+
+    [ "2026-02-30", (AS_OF + 1).iso8601 ].each do |invalid_year|
+      get zakat_report_past_years_path(year: invalid_year)
+      assert_response :success
+      assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", zakat_report_past_years_path(year: HAWL_START.iso8601)
+    end
+  end
+
+  test "a recovered calculation and a saved estimate are both visible with the payment" do
+    @cash.entries.find_by!(entryable_type: "Valuation").update!(amount: 9_000)
+    run_syncs(@cash)
+    assessment = zakat_report({ @cash => "all_mine", @usd => "none_mine" })
+    assessment.past_year_estimates.create!(hawl_end_on: AS_OF, wealth: 10_000, nisab: 7_000, basis: "Manual savings estimate")
+    assessment.payments.create!(hawl_end_on: AS_OF, amount: 200, paid_on: AS_OF, note: "Recorded receipt")
+    path = zakat_report_past_years_path(year: AS_OF.iso8601)
+    entry = add_entry(@cash, date: AS_OF - 5, amount: 1_500)
+    travel 1.second
+    entry.sync_account_later
+
+    get path
+    assert_select "[data-testid='zakat-estimate-figures']", text: /250\.000 JOD.*Manual savings estimate/m
+    assert_select "[data-testid='zakat-year-panel']", text: /Recorded receipt.*200\.000 JOD/m
+    assert_select "[data-testid='zakat-past-year-due'], [data-testid='zakat-past-year-chart']", count: 0
+
+    perform_enqueued_jobs(only: SyncJob)
+    get path
+    assert_select "[data-testid='zakat-estimate-figures']", text: /250\.000 JOD.*Manual savings estimate/m
+    assert_select "[data-testid='zakat-past-year']", text: /187\.500 JOD/
+    assert_select "[data-testid='zakat-year-panel']", text: /Recorded receipt.*200\.000 JOD/m
+    assert_select "[data-testid='zakat-year-panel']", text: /Remaining 50\.000 JOD.*Payment progress and remaining balance use your personal estimate/m
+    assert_select "[data-testid='zakat-payment-progress'] [role=progressbar][aria-valuenow='80']"
+  end
+
+  test "the result offers one next action and keeps other review items and verified cash accessible" do
     zakat_report({ @cash => "all_mine", @usd => {} }, coverage: false)
     get zakat_report_path
 
-    assert_select "[data-testid='zakat-reasons'] > li[data-testid='zakat-reason'].rounded-lg.bg-surface-inset", minimum: 2
-    assert_select "[data-testid='zakat-reasons'].divide-y", count: 0
-    assert_select "[data-testid='zakat-reason'] a", text: "Review cash coverage"
-    assert_select "[data-testid='zakat-reasons'] ~ [data-testid='zakat-partial']", text: /Verified so far\s+6,000\.000 JOD/
+    assert_select "#zakat-result-status", text: /Set how much of Savings USD is yours/
+    actions = css_select("#zakat-result a").select do |link|
+      link["href"] == edit_zakat_report_account_path(@usd) && link.ancestors("details").empty?
+    end
+    assert_equal [ "Set share" ], actions.map { |link| link.text.strip }
+    assert_select "details [data-testid='zakat-reason'] a", text: "Review cash coverage"
+    assert_select "#zakat-result [data-testid='zakat-partial']", text: /Verified so far\s+6,000\.000 JOD/
   end
 
   test "the report date can be set in the Hijri calendar and is saved as one date" do

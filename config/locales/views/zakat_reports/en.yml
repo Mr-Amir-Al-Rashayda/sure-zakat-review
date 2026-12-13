@@ -7,50 +7,49 @@ en:
       unavailable: Not available yet
     show:
       change_date: Change date
-      review_details: Review details
-      update_accounts: Update accounts
+      report_date: Report date
+      past_years: Review past years
     update:
       coverage_confirmed: Cash coverage confirmed for this date.
       debts_confirmed: Debts confirmed for this date.
       changed_since_shown: Something changed since the page was shown. Review it and confirm again.
     empty:
-      heading: No cash accounts to include yet
-      body: Zakat here covers cash in your own manual checking and savings accounts, in any currency. Add one and come back to see your report.
+      heading: Add cash to start your report
+      body: Start with money you hold in cash or in a manual account, such as checking or savings. You can use any currency.
       add_account: Add a cash account
     verdicts:
       zakat_due:
         label: Zakat due
-        body: Due on %{date} under this method, from your recorded cash.
+        body: Calculated from your recorded wealth on the report date.
       estimated:
         label: Estimated Zakat
-        body: An estimate, not a final amount. What makes it an estimate is listed below.
+        body: Open the calculation to see which inputs are estimates.
       hawl_in_progress:
-        label: Hawl in progress
-        body: Your lunar year completes on %{due_date}. Nothing is due before then.
+        label: Lunar year in progress
+        body: Your lunar year completes on %{due_date}. The amount will depend on your eligible wealth on that date.
       below_nisab:
-        label: Below Nisab
-        body: Your eligible cash is below Nisab on this date, so no Zakat is due on it.
-        body_estimated: Your eligible cash is below the estimated Nisab on this date, so no Zakat is due on it.
+        label: No Zakat due for this date
+        body: Your eligible wealth is below the minimum threshold (Nisab).
+        body_estimated: Your eligible wealth is below the estimated minimum threshold (Nisab).
       updating:
-        label: Updating balances
-        body: Sure is still building balances for a recent change. This page updates by itself when they are ready.
-        body_rates: Getting the exchange rates and gold price for this date. This page updates by itself when they arrive.
+        label: Updating your report
+        body: Sure is updating balances after a recent change.
+        body_rates: Sure is gathering the exchange rates and gold prices this report needs.
       review_needed:
         label: Review needed
-        body: A few details are missing before Sure can calculate. Nothing is assumed in the meantime.
+        body: Sure needs more information to calculate Zakat for this date.
     result:
       more_items:
-        one: 1 more item is listed below.
-        other: "%{count} more items are listed below."
+        one: 1 more item to review
+        other: "%{count} more items to review"
       known_so_far: Verified so far
       sync_account: Sync %{name}
     conditions:
-      nisab_estimated: The Nisab is %{nisab}, not an official published figure.
+      nisab_estimated: The Nisab is estimated from the price of gold.
       rate_estimated: A currency rate is from an earlier day or was entered by you.
       hawl_unknown: Sure can't yet tell from your records when your money reached Nisab.
       hawl_needs_confirmation: Something about your Hawl needs confirming.
       hawl_past_due: Your Hawl completed on %{due_date}; this figure is for a later date.
-      view_due_date: View that date
       metal_price_entered: A metal is valued at a price per gram you entered.
       interest_history_unknown: Bank interest is taken out of your cash on every day of the Hawl, because Sure only knows today's amount, not when it was received. If it arrived later, your Hawl may have started earlier; review the interest in the account's details.
       asset_hawl_unconfirmed: Something held for sale became stock after this Hawl year began, so its Hawl isn't confirmed.
@@ -133,11 +132,11 @@ en:
       heading: Cash
       add_cash: Add cash held elsewhere
       include_label: Include %{name} in this report
-      details_label: Account details for %{name}
+      details_label: Edit cash details for %{name}
       balance_on: "%{date}:"
       balance_carried: 'Last balance %{date}:'
       adjusted: "%{amount} of interest left out"
-      none_included: No accounts are included. Add one below.
+      none_included: No cash accounts are included in this report.
       new_heading: New accounts not in this report
       add: Add
       leave_out: Leave out
@@ -258,54 +257,34 @@ en:
         dar_al_ifta_1447: Palestinian Dar al-Ifta
     nisab_comparison:
       heading: Nisab
+      definition: The minimum wealth threshold for Zakat.
       above: Above Nisab
       at: At Nisab
       below: Below Nisab
       unavailable: Comparison unavailable
       not_known: Not known yet
-      ring:
-        label: Wealth breakdown
-        of_nisab: of Nisab
-        aria: "Wealth breakdown before debts: %{parts}. Eligible wealth after debts is %{percent} of the Nisab."
-      parts:
-        cash: Cash
-        metals: Gold and silver
-        held: Assets held for sale
       figures:
-        debts: Debts deducted
         eligible: Eligible wealth
         threshold: Nisab threshold
-        above: Above Nisab by
-        below: Short of Nisab by
-        compared: Above or below Nisab
-      missing:
-        nisab: "Missing: a dated gold price for this date, so the Nisab can't be set yet."
-        nisab_pending: Getting the gold price for this date…
-        wealth: "Missing: %{reason}"
-        updating: Balances are updating; the comparison follows.
+      gap:
+        above: "Above Nisab by %{amount}"
+        below: "Short of Nisab by %{amount}"
+      share_of_threshold: "%{percent}% of Nisab"
       source:
         gold: Gold-based estimate · %{date} · 85 g × %{price} per gram
         published: Published by Dar al-Ifta
         pending: Getting the gold price…
         missing: No dated gold price for this date yet.
-        reference: Dar al-Ifta announced %{amount} for this season; shown for reference, the Nisab here follows the gold price
+        reference: Dar al-Ifta announced %{amount} for this season. This report uses the gold price to estimate Nisab.
     hawl_timeline:
       heading: Hawl
-      start: Start
-      assessment: Report date
-      completes: Completes
+      definition: The lunar year used to determine when Zakat is due.
+      start: Start of this Hawl
+      completes: Completion date
+      date_details: Hawl dates and calendar
+      review_hawl: Review Hijri dates
       progress:
-        of_days:
-          one: of 1 day
-          other: of %{count} days
-        day: Day %{day}
-        percent: "%{percent}% of the Hijri year"
-      badges:
-        in_progress: In progress
-        complete: Completes today
-        past_due: Complete
-        needs_confirmation: Needs checking
-        unknown: Not known
+        elapsed: "%{elapsed} of %{days} days elapsed by the report date"
       tags:
         first_record: First balance recorded in Sure
         reached: Your money reached Nisab
@@ -313,39 +292,49 @@ en:
         calculated: One Hijri year after the start
         corrected: Corrected by you
       status:
-        in_progress:
-          one: 1 day to go.
-          other: "%{count} days to go."
-        complete: The lunar year completes on this date.
-        past_due: The lunar year completed on %{date}.
-        pending: Reading your records to find when your money reached Nisab…
-        unknown: Set each account's share, and Sure finds when your money reached Nisab.
-      from_records: 'Taken from the dates your money entered your accounts in Sure: a deposit recorded today for 10 November counts from 10 November.'
+        in_progress: "Completes on %{date}"
+        complete: "Completed on %{date}"
+        past_due: "Completed on %{date}"
+        pending: Sure is gathering the dated records and prices needed to find the Hawl.
+        unavailable: The Hawl is unavailable until Sure updates the balances.
+        unknown: Sure couldn't determine when your wealth reached Nisab from the information available.
     past_years:
       index:
         back: Back to Zakat
-        title: Past Hawl years
-        intro: Zakat stays due for every year your wealth met the conditions, even if it wasn't paid then (Dar al-Ifta, fatwa 889). Review each year, then record what you paid.
+        title: Past Zakat years
+        report_through: Report through
+        intro: Review what was due at the end of each lunar year and record what you paid.
         none_completed: No Hawl year has completed yet on or before the report date.
-        hawl_unknown: Sure can't read your past years until it knows when your money reached Nisab. Finish the review on the Zakat page first.
+        hawl_unknown: Sure hasn’t identified a completed lunar year from your records.
         records_start: Your records in Sure start on %{date}.
         records_unknown: Sure has no dated records for this report yet.
         estimates_intro: For an earlier year, work out as best you can when your money reached Nisab and how much you held, and enter that estimate (Islamweb, fatwa 228949). Estimates are labelled, and a year without a Nisab figure stays open for review.
-        add_estimate: Add an earlier year (estimate)
+        add_estimate: Add a personal estimate
+        history:
+          ready: Past years are up to date.
+          updating:
+            title: Updating past years
+            body: Sure is gathering the dated balances and prices it needs to calculate past years.
+          stale:
+            title: Balance update needed
+            body: Sure needs to update the balances before it can calculate from your records.
+          failed:
+            title: Balance update failed
+            body: Retry the affected accounts from the Zakat report.
+          recover: Review accounts to sync
+        selected_unavailable:
+          no_calculation: Sure has no calculated Hawl year ending on this date.
+          pending: Sure does not have a current calculation for this date.
         unmatched:
           heading: Payments for a year not listed now
-          hint: Their Hawl year doesn't end on or before the report date any more (its date was corrected, or your records changed). They are kept, not lost.
+          hint: These payments are linked to dates outside the years shown here.
           year: For the year to %{date}
         switcher:
           label: Hawl years
-          heading:
-            one: 1 year
-            other: "%{count} years"
           year: Year to %{date}
           estimate: Your estimate
-          due: "Due %{amount}"
-          paid: "Paid %{amount}"
-          not_worked_out: Not worked out
+          paid: "Recorded payments %{amount}"
+          not_worked_out: Amount unavailable
           none_due: No Zakat due
         estimate_end: Hawl year ended on
         estimate_wealth: What you held, in JOD
@@ -356,6 +345,10 @@ en:
         save_estimate: Save estimate
       year:
         title: Hawl year ending %{date}
+        amount_label: Zakat at 2.5%
+        records_estimate: Zakat estimated from Sure records
+        records_amount: Zakat calculated from Sure records
+        record_details: Calculation from Sure records
         ran: "%{from} to %{to}"
         holdings: Held at the end
         no_holdings: Nothing counted was held that day.
@@ -374,11 +367,10 @@ en:
         gold: "%{price} per gram of gold"
         pure_grams: "%{grams} g pure"
         not_worked_out: Not worked out
-        partial: This year is partial, so no amount is shown. Enter a documented estimate for it.
+        partial: Your records leave this year incomplete. You can enter a personal estimate based on records you have.
         add_estimate: Enter an estimate for this year
       estimate:
-        badge: Estimate
-        yours: Your estimate for this year
+        yours: Estimated Zakat from your figures
         basis: 'Based on:'
         open: Open for review
         remove: Remove estimate
@@ -392,7 +384,6 @@ en:
         paid: Paid
         partly_paid: Partly paid
         unpaid: Unpaid
-        paid_so_far: "Paid so far: %{amount}"
       reasons:
         opening_unknown: Your records start on this year's first day, so the Hawl may have begun earlier.
         records_incomplete: Some days in this year can't be valued from your records.
@@ -407,12 +398,13 @@ en:
         heading: Your wealth against Nisab that year
         started: Hawl began
         completed: Year completed
-        aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
+        aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. Open the table below for figures on key dates.
       payments:
         progress: "%{percent}% paid"
-        heading: Payments
-        paid: "Paid: %{amount}"
-        remaining: "Remaining: %{amount}"
+        basis_estimate: Payment progress and remaining balance use your personal estimate.
+        heading: Recorded payments
+        paid: "Recorded total %{amount}"
+        remaining: "Remaining %{amount}"
         amount: Amount (JOD)
         paid_on: Paid on
         note: Note (optional)
@@ -430,15 +422,14 @@ en:
         removed: Estimate removed.
     hawl_chart:
       heading: Your wealth against Nisab, day by day
-      past_years: Review past years
-      empty: The day-by-day chart appears once Sure can read your Hawl from your records. You can still review past years, record payments, or add an estimate for a year before your records.
-      subheading: Your share of cash and goods held for sale in JOD, less debts due from their date, from the dated balances in Sure, with each day's Nisab.
-      aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. The same figures are in the table below it.
+      subheading: Your eligible wealth after debts, compared with the minimum threshold (Nisab) each day.
+      aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. Open the table below for figures on key dates.
       legend:
         wealth: Your Zakatable wealth
         nisab: Nisab
         below: Short of Nisab
         hawl: Hawl year, in Hijri months
+      keyboard: Focus the chart and use the arrow keys to explore dates. The table shows figures for key dates.
       below_note: Dipping below Nisab during the year does not restart the Hawl; only reaching zero does.
       markers:
         reached: Reached Nisab
@@ -447,7 +438,8 @@ en:
         due: Hawl completes
         as_of_due: Report date · Hawl completes
       table:
-        show: Show the figures as a table
+        show: Show key dates as a table
+        label: Wealth and Nisab on key dates
         date: Date
         wealth: Your wealth
         nisab: Nisab
@@ -540,8 +532,8 @@ en:
         hawl_completes: Hawl completes
         differ_past: These figures are for the report date, %{report}; balances, exchange rates and the gold price on %{hawl}, when the Hawl completed, can differ, so the Zakat for that day can differ too.
         differ_ahead: The Hawl completes on %{hawl}; until then no Zakat is due, and balances, rates and the gold price on that day can differ from %{report}.
-        view_hawl_date: View the Hawl date
-      missing_heading: What's missing
+        set_hawl_date: "Set report date to %{date}"
+      estimate_details: Why this is an estimate
       inputs: See inputs and sources
       counted_heading: Each account, asset and debt
       groups:

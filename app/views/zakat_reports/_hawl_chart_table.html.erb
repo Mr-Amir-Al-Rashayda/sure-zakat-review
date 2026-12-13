@@ -1,0 +1,30 @@
+<%# locals: (rows:, with_debts: false) %>
+<% currency = ZakatAssessment::REPORT_CURRENCY %>
+<% translations = "zakat_reports.hawl_chart.table" %>
+<%= render DS::Disclosure.new(title: t("#{translations}.show"), align: :left, data: { testid: "zakat-hawl-chart-table" }) do %>
+  <%= render DS::Table.new(rows: rows, inset: true, label: t("#{translations}.label")) do |table| %>
+    <% table.with_column(t("#{translations}.date")) do |point| %>
+      <span class="whitespace-nowrap"><%= zakat_gregorian(point.date) %></span>
+      <span class="block text-xs text-secondary"><%= zakat_hijri(point.date) %></span>
+    <% end %>
+    <% if with_debts %>
+      <% table.with_column(t("#{translations}.debts"), numeric: true, class: "privacy-sensitive") do |point| %>
+        <%= zakat_amount(point.debts, currency, negative: true) %>
+      <% end %>
+    <% end %>
+    <% table.with_column(t("#{translations}.wealth"), numeric: true, class: "privacy-sensitive") do |point| %>
+      <%= zakat_amount(point.net, currency) %>
+    <% end %>
+    <% table.with_column(t("#{translations}.nisab"), numeric: true) do |point| %>
+      <%= zakat_amount(point.nisab, currency) %>
+    <% end %>
+    <% table.with_column(t("#{translations}.compared"), numeric: true, class: "privacy-sensitive") do |point| %>
+      <% if point.net && point.nisab %>
+        <% gap = point.net - point.nisab %>
+        <%= t("#{translations}.#{gap.negative? ? :below : :above}", amount: zakat_amount_text(gap.abs, currency)) %>
+      <% else %>
+        <span class="text-secondary"><%= t("#{translations}.unknown") %></span>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

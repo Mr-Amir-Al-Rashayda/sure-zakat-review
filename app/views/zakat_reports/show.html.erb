@@ -1,50 +1,33 @@
 <% evaluation = @evaluation %>
 <% result = evaluation.result %>
-<%= tag.div class: "@container space-y-8 pb-24 lg:pb-12", data: { testid: "zakat-report" } do %>
-  <header class="flex flex-wrap items-start justify-between gap-4">
-    <div class="space-y-1 min-w-0">
-      <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t("zakat_reports.title") %></h1>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p class="text-sm lg:text-base text-secondary" data-testid="zakat-as-of"><%= zakat_date(@assessment.as_of_date) %></p>
-        <%= render DS::Link.new(text: t(".change_date"), href: edit_zakat_report_date_path, variant: "secondary", size: :sm, icon: "calendar",
-                                data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
+<%= tag.div class: "@container mx-auto max-w-5xl space-y-6 pb-24 lg:pb-12", data: { testid: "zakat-report" } do %>
+  <header class="space-y-2">
+    <h1 class="text-2xl font-medium text-primary lg:text-3xl"><%= t("zakat_reports.title") %></h1>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <p class="text-sm text-primary" data-testid="zakat-as-of">
+        <span class="text-secondary"><%= t(".report_date") %></span>
+        <time datetime="<%= @assessment.as_of_date.iso8601 %>" class="font-medium"><%= zakat_date(@assessment.as_of_date) %></time>
+      </p>
+      <div class="flex flex-wrap items-center gap-1">
+        <%= render DS::Link.new(text: t(".change_date"), href: edit_zakat_report_date_path, variant: :ghost, size: :sm, icon: "calendar",
+                                class: "min-h-11", data: { turbo_frame: "drawer", turbo_prefetch: false }) %>
+        <%= render "zakat_reports/past_years_link" %>
       </div>
     </div>
-
-    <% first_reason = evaluation.reasons.first %>
-    <% fix = first_reason && zakat_reason_fix(first_reason) %>
-    <% if fix %>
-      <%= render DS::Link.new(text: t(".review_details"), variant: "primary", icon: "list-checks", href: fix[1], **(fix[2] || {})) %>
-    <% elsif !evaluation.no_accounts? %>
-      <%= render DS::Link.new(text: t(".update_accounts"), variant: "outline", icon: "wallet", href: "#zakat-accounts") %>
-    <% end %>
   </header>
 
   <% if evaluation.no_accounts? %>
     <%= render "zakat_reports/empty" %>
   <% else %>
     <%= render "zakat_reports/result", evaluation: evaluation, result: result %>
-    <div class="grid gap-6 @3xl:grid-cols-2">
+    <div class="grid gap-4 @2xl:grid-cols-2">
       <%= render "zakat_reports/nisab_comparison", evaluation: evaluation, result: result %>
       <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>
     </div>
-    <% chart = zakat_hawl_chart(evaluation) %>
-    <% if chart %>
-      <%= render "zakat_reports/hawl_chart", chart: chart %>
-    <% else %>
-      <%= render DS::Card.new(class: "gap-3", id: "zakat-hawl-chart", data: { testid: "zakat-hawl-chart-empty" }) do %>
-        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div class="min-w-0 space-y-1">
-            <h2 class="text-base font-medium text-primary"><%= t("zakat_reports.hawl_chart.heading") %></h2>
-            <p class="text-sm text-secondary"><%= t("zakat_reports.hawl_chart.empty") %></p>
-          </div>
-          <%= render "zakat_reports/past_years_link" %>
-        </div>
-      <% end %>
-    <% end %>
+    <% chart = zakat_hawl_chart(evaluation) if evaluation.data_status == :ready %>
+    <%= render "zakat_reports/hawl_chart", chart: chart if chart %>
     <%= render "zakat_reports/accounts", evaluation: evaluation %>
     <%= render "zakat_reports/assets", evaluation: evaluation %>
     <%= render "zakat_reports/debts", evaluation: evaluation %>
-    <%= render "zakat_reports/details", evaluation: evaluation, result: result %>
   <% end %>
 <% end %>

@@ -11,30 +11,64 @@ class ZakatReports::PastYearsController < ApplicationController
   # (estimate), or a partial record year with the user's estimate leading.
   Entry = Data.define(:end_on, :year, :estimate) do
     def record? = !year.nil?
-    def status = estimate ? estimate.status : year.status
-    def due = estimate ? estimate.due : year.due
+    def status = (estimate || year)&.status
+    def due = (estimate || year)&.due
   end
 
   def index
-    @evaluation = zakat_evaluation
-    @years = @evaluation.past_years
-    ZakatRatesJob.perform_later(@assessment) if @evaluation.missing_quotes.any?
-
-    estimates = @assessment.past_year_estimates.order(hawl_end_on: :desc).to_a
-    record_ends = @years.map(&:end_on)
-    year_estimates = estimates.select { |estimate| record_ends.include?(estimate.hawl_end_on) }.index_by(&:hawl_end_on)
-    @entries = (@years.map { |year| Entry.new(end_on: year.end_on, year: year, estimate: year_estimates[year.end_on]) } +
-                (estimates - year_estimates.values).map { |estimate| Entry.new(end_on: estimate.hawl_end_on, year: nil, estimate: estimate) })
-               .sort_by(&:end_on).reverse
-    chosen = Date.iso8601(params[:year].to_s) rescue nil
-    @selected = @entries.find { |entry| entry.end_on == chosen } || @entries.first
-
-    @payments = @assessment.payments.order(:paid_on).group_by(&:hawl_end_on)
-    # Payments for a year the list doesn't show now (its date was corrected
-    # past the report date, or the records changed) are still listed.
-    @unmatched_payments = @payments.except(*@entries.map(&:end_on)).values.flatten
-    @first_record = @evaluation.hawl_series.first&.date
-    estimate_for = Date.iso8601(params[:estimate_for].to_s) rescue nil
-    @estimate = ZakatPastYear.new(zakat_assessment: @assessment, hawl_end_on: estimate_for)
+    prepare_past_years
   end
+
+  private
+    def prepare_past_years(form_year: nil)
+      @evaluation = zakat_evaluation
+      @history_status = @evaluation.history_status
+      years = @evaluation.past_years.index_by(&:end_on)
+      if @evaluation.missing_quotes.any? || @evaluation.needs_rate_series?
+        ZakatRatesJob.perform_later(@assessment)
+      end
+
+      estimates = @assessment.past_year_estimates.order(:hawl_end_on).index_by(&:hawl_end_on)
+      @payments = @assessment.payments.order(:paid_on).group_by(&:hawl_end_on)
+      estimate_for = past_year_date(params[:estimate_for])
+      chosen = past_year_date(@payment&.hawl_end_on) || past_year_date(params[:year]) || past_year_date(form_year) || estimate_for
+      dates = years.keys | estimates.keys
+      if @history_status != :ready
+        dates |= @payments.keys.select { |date| past_year_date(date) }
+      end
+      # An explicit date stays selected even if a refreshed calculation no
+      # longer includes its anniversary.
+      dates |= [ chosen ] if chosen
+      @entries = dates.sort.reverse.map do |date|
+        Entry.new(end_on: date, year: years[date], estimate: estimates[date])
+      end
+      @selected = @entries.find { |entry| entry.end_on == chosen } || @entries.first
+
+      # Payments outside the available year list are still shown.
+      @unmatched_payments = @payments.except(*dates).values.flatten
+      @first_record = @evaluation.hawl_window&.first
+      @estimate ||= @assessment.past_year_estimates.build(hawl_end_on: estimate_for)
+      if @selected && (@selected.record? || @selected.estimate) && past_year_date(@selected.end_on)
+        if @payment&.hawl_end_on != @selected.end_on
+          @payment = @assessment.payments.build(hawl_end_on: @selected.end_on, paid_on: Date.current)
+        end
+      else
+        @payment = nil
+      end
+    end
+
+    def render_past_years_with_errors(form)
+      flash.now[:alert] = form.errors.full_messages.to_sentence
+      prepare_past_years(form_year: form.hawl_end_on)
+      render "zakat_reports/past_years/index", status: :unprocessable_entity
+    end
+
+    def past_year_date(value)
+      return unless value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
+      date = Date.iso8601(value.to_s)
+      date if ZakatAssessment::SUPPORTED_DATES.cover?(date) && date <= @assessment.as_of_date
+    rescue Date::Error
+      nil
+    end
 end

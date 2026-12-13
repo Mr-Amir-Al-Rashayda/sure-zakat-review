@@ -25,14 +25,17 @@
             <% end %>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <%= link_to account.name, edit_zakat_report_account_path(account),
-                            class: "min-w-0 truncate font-medium text-primary hover:underline",
-                            data: { turbo_frame: "drawer", turbo_prefetch: false }, aria: { label: t(".details_label", name: account.name) } %>
+                <%= link_to edit_zakat_report_account_path(account),
+                            class: "inline-flex min-w-0 items-center gap-1.5 rounded-sm font-medium text-link hover:underline focus-ring",
+                            data: { turbo_frame: "drawer", turbo_prefetch: false }, aria: { label: t(".details_label", name: account.name) } do %>
+                  <span class="truncate"><%= account.name %></span>
+                  <%= icon("pencil", size: "sm", color: "current", class: "shrink-0") %>
+                <% end %>
                 <span class="text-sm font-medium text-primary privacy-sensitive" data-testid="zakat-account-contribution"><%= zakat_line_status(line, line.eligible_jod) %></span>
               </div>
               <p class="flex flex-wrap gap-x-2 text-xs text-secondary">
                 <span><%= account.currency %></span>
-                <% if line.reading.ok? %>
+                <% if line.reading.ok? && line.reason != :balance_not_current %>
                   <span aria-hidden="true">·</span>
                   <span class="privacy-sensitive">
                     <%= t(line.reading.carried_forward?(as_of) ? ".balance_carried" : ".balance_on", date: zakat_gregorian(line.reading.balance_date)) %>
@@ -108,10 +111,7 @@
       <% else %>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <p class="text-sm text-primary"><%= t(".coverage_question", date: zakat_date(as_of)) %></p>
-          <div class="flex flex-wrap items-center gap-2">
-            <%= render DS::Button.new(text: t(".coverage_confirm"), variant: :success, size: :sm, href: zakat_report_path(confirm: "coverage", fingerprint: @assessment.coverage_fingerprint), method: :patch) %>
-            <%= render DS::Link.new(text: t(".add_cash"), variant: "secondary", size: :sm, icon: "plus", href: new_account_path(step: "method_select", classification: "asset", return_to: zakat_report_path), frame: :modal) %>
-          </div>
+          <%= render DS::Button.new(text: t(".coverage_confirm"), variant: :success, size: :sm, href: zakat_report_path(confirm: "coverage", fingerprint: @assessment.coverage_fingerprint), method: :patch) %>
         </div>
       <% end %>
       <% if @unsupported_accounts.present? %>

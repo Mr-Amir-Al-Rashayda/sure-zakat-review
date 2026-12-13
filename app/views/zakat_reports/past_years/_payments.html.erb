@@ -1,18 +1,28 @@
-<%# locals: (end_on:, payments:, due:, paid:, currency:) %>
+<%# locals: (end_on:, payments:, due:, paid:, currency:, personal_estimate: false) %>
 <%# Payments the user confirmed for this year, kept apart from what was due. %>
-<div class="space-y-2 border-t border-subdued pt-3">
-  <div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-    <h4 class="text-xs font-medium uppercase text-secondary"><%= t("zakat_reports.past_years.payments.heading") %></h4>
-    <span class="text-secondary"><%= t("zakat_reports.past_years.payments.paid", amount: zakat_amount_text(paid, currency)) %>
-      <% if due&.positive? && paid < due %> · <%= t("zakat_reports.past_years.payments.remaining", amount: zakat_amount_text(due - paid, currency)) %><% end %>
-    </span>
+<div class="@container space-y-2 border-t border-subdued pt-3">
+  <h3 class="text-sm font-medium text-primary"><%= t("zakat_reports.past_years.payments.heading") %></h3>
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+    <span class="text-secondary privacy-sensitive"><%= t("zakat_reports.past_years.payments.paid", amount: zakat_amount_text(paid, currency)) %></span>
+    <% if (payment_status = zakat_payment_status(due, paid)) %>
+      <span class="font-medium <%= payment_status == :paid ? "text-success" : "text-warning" %>" data-testid="zakat-payment-status">
+        <%= t("zakat_reports.past_years.status.#{payment_status}") %>
+      </span>
+    <% end %>
+    <% if due&.positive? && paid < due %>
+      <span class="text-secondary privacy-sensitive"><%= t("zakat_reports.past_years.payments.remaining", amount: zakat_amount_text(due - paid, currency)) %></span>
+    <% end %>
   </div>
   <% if due&.positive? %>
+    <% if personal_estimate %>
+      <p class="text-xs text-secondary"><%= t("zakat_reports.past_years.payments.basis_estimate") %></p>
+    <% end %>
     <% percent = [ (paid * 100 / due).floor, 100 ].min %>
-    <div class="space-y-1" data-testid="zakat-payment-progress">
+    <div class="space-y-1 privacy-sensitive" data-testid="zakat-payment-progress">
       <div class="h-2 rounded-full bg-surface-inset" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= percent %>"
+           aria-label="<%= t("zakat_reports.past_years.payments.heading") %>"
            aria-valuetext="<%= t("zakat_reports.past_years.payments.progress", percent: percent) %>">
-        <div class="h-2 rounded-full bg-green-600" style="width: <%= percent %>%"></div>
+        <div class="h-2 rounded-full bg-success" style="width: <%= percent %>%"></div>
       </div>
       <p class="text-xs text-secondary"><%= t("zakat_reports.past_years.payments.progress", percent: percent) %></p>
     </div>
@@ -30,12 +40,15 @@
       <% end %>
     </ul>
   <% end %>
-  <%= styled_form_with model: ZakatPayment.new(hawl_end_on: end_on, paid_on: Date.current), url: zakat_report_payments_path, method: :post,
-                       class: "grid gap-2 @md:grid-cols-[1fr_1fr_2fr_auto] @md:items-end", data: { testid: "zakat-payment-form", turbo_frame: "_top" } do |f| %>
-    <%= f.hidden_field :hawl_end_on %>
-    <%= f.number_field :amount, label: t("zakat_reports.past_years.payments.amount"), min: 0, step: "any", inputmode: "decimal", required: true %>
-    <%= f.date_field :paid_on, label: t("zakat_reports.past_years.payments.paid_on"), max: Date.current.iso8601, required: true %>
-    <%= f.text_field :note, label: t("zakat_reports.past_years.payments.note"), maxlength: 200 %>
-    <%= render DS::Button.new(text: t("zakat_reports.past_years.payments.record"), type: :submit, variant: :success) %>
+  <% if @payment %>
+    <%= styled_form_with model: @payment, url: zakat_report_payments_path, method: :post,
+                         class: "grid gap-2 @sm:grid-cols-2 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_auto] @sm:items-end",
+                         data: { testid: "zakat-payment-form", turbo_frame: "_top" } do |f| %>
+      <%= f.hidden_field :hawl_end_on, value: end_on.iso8601 %>
+      <%= f.number_field :amount, label: t("zakat_reports.past_years.payments.amount"), min: 0, step: "any", inputmode: "decimal", required: true %>
+      <%= f.date_field :paid_on, label: t("zakat_reports.past_years.payments.paid_on"), max: Date.current.iso8601, required: true %>
+      <%= f.text_field :note, label: t("zakat_reports.past_years.payments.note"), maxlength: 200 %>
+      <%= f.submit t("zakat_reports.past_years.payments.record") %>
+    <% end %>
   <% end %>
 </div>

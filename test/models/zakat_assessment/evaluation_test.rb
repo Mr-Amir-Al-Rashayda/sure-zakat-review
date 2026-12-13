@@ -243,6 +243,24 @@ class ZakatAssessment::EvaluationTest < ActiveSupport::TestCase
     assert_equal BigDecimal("6000"), evaluation.known_cash_total
   end
 
+  test "a failed balance sync for a liability needs review even while its debt line is pending" do
+    with_test_publication(1_000)
+    card = zakat_card("Card with a failed sync")
+    run_syncs(card)
+    assessment = fixture_report
+    add_entry(card, date: AS_OF - 3, amount: 500)
+    travel 1.second
+    card.syncs.create!(status: :failed)
+
+    evaluation = evaluate(assessment)
+
+    assert_equal :failed, evaluation.data_status
+    assert_equal :pending, evaluation.debt_lines.find { |line| line.account == card }.status
+    assert_equal :review_needed, evaluation.result.verdict
+    assert_includes evaluation.reasons.map(&:key), :balances_behind
+    assert_nil evaluation.result.amount
+  end
+
   test "interest once entered does not block an account that is no longer the user's" do
     with_test_publication(1_000)
     assessment = fixture_report({ share_percent: 40, interest_status: "present", interest_amount: 200 })

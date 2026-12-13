@@ -1,60 +1,65 @@
-<%# Past Hawl years (Dar al-Ifta fatwa 889: Zakat stays due for each year
-    that met the conditions). One card: every year in a list (beside the
-    year on a wide screen, a row to swipe on a phone), each with its
-    calculation, what was due and how much is paid; choosing one shows that
-    year alone, with its chart, figures and payments. The list and the year
-    sit in one Turbo frame, so switching replaces only this card and keeps
-    the address (?year=) in step. Years before the records take the user's
-    labelled estimate (Islamweb 228949), added from the form below. %>
 <% currency = ZakatAssessment::REPORT_CURRENCY %>
-<%= tag.div class: "@container space-y-6 pb-24 lg:pb-12", data: { testid: "zakat-past-years" } do %>
+<%= tag.div class: "@container mx-auto max-w-5xl space-y-5 pb-24 lg:pb-12",
+            data: { testid: "zakat-past-years", controller: "zakat-year-switcher" } do %>
   <header class="space-y-2">
-    <%= render DS::Link.new(text: t(".back"), href: zakat_report_path, variant: "ghost", size: :sm, icon: "arrow-left") %>
-    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
-    <p class="text-sm text-secondary"><%= t(".intro") %></p>
+    <%= render DS::Link.new(text: t(".back"), href: zakat_report_path, variant: :ghost, icon: "arrow-left") %>
+    <h1 class="text-2xl font-medium text-primary lg:text-3xl"><%= t(".title") %></h1>
+    <p class="text-sm text-secondary">
+      <span><%= t(".report_through") %></span>
+      <time datetime="<%= @assessment.as_of_date.iso8601 %>" class="font-medium text-primary"><%= zakat_date(@assessment.as_of_date) %></time>
+    </p>
+    <p class="max-w-prose text-sm text-secondary"><%= t(".intro") %></p>
   </header>
 
-  <%= turbo_frame_tag "zakat-past-years-browser", class: "block scroll-mt-20", data: { turbo_action: "advance" } do %>
+  <%= turbo_frame_tag "zakat-past-years-browser", class: "block space-y-4 scroll-mt-20", data: { turbo_action: "advance" } do %>
+    <div id="zakat-past-years-status" role="status" aria-atomic="true" class="<%= "sr-only" if @history_status == :ready %>">
+      <% if @history_status != :ready %>
+        <%= render DS::Alert.new(title: t(".history.#{@history_status}.title"),
+                                 message: t(".history.#{@history_status}.body"),
+                                 variant: (@history_status == :updating ? :info : :warning)) %>
+      <% else %>
+        <%= t(".history.ready") %>
+      <% end %>
+    </div>
+    <% if @history_status.in?(%i[failed stale]) %>
+      <%= render DS::Link.new(text: t(".history.recover"), href: zakat_report_path(anchor: "zakat-sync"), variant: :outline,
+                              data: { turbo_frame: "_top" }) %>
+    <% end %>
+
     <% if @selected %>
-      <div class="grid gap-4 @3xl:grid-cols-[16rem_1fr] @3xl:items-start">
-        <nav class="min-w-0 space-y-2" aria-label="<%= t(".switcher.label") %>" data-testid="zakat-year-switcher" data-controller="zakat-year-switcher">
-          <h2 class="px-1 text-xs font-medium uppercase text-secondary"><%= t(".switcher.heading", count: @entries.size) %></h2>
-          <ul class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] @3xl:mx-0 @3xl:flex-col @3xl:overflow-visible @3xl:px-0">
+      <div class="grid gap-4 @3xl:grid-cols-[14rem_minmax(0,1fr)] @3xl:items-start">
+        <nav class="min-w-0" aria-label="<%= t(".switcher.label") %>" data-testid="zakat-year-switcher">
+          <ul class="max-h-52 space-y-1 overflow-y-auto p-1 @3xl:max-h-none" data-zakat-year-switcher-target="list">
             <% @entries.each do |entry| %>
               <% selected = entry == @selected %>
               <% due = entry.due %>
               <% paid = @payments.fetch(entry.end_on, []).sum(BigDecimal("0"), &:amount) %>
-              <li class="w-60 shrink-0 snap-start @3xl:w-auto">
-                <%= link_to zakat_report_past_years_path(year: entry.end_on.iso8601),
-                            class: class_names("block space-y-1.5 rounded-xl border p-3 text-start transition-colors focus-visible:outline-2",
-                                               selected ? "border-secondary bg-container shadow-border-xs" : "border-transparent bg-surface-inset hover:bg-surface-hover"),
-                            aria: { current: (selected ? "true" : nil) }, data: { testid: "zakat-year-option" } do %>
+              <% year = entry.end_on.iso8601 %>
+              <li>
+                <%= link_to zakat_report_past_years_path(year: year),
+                            class: class_names("block min-h-11 space-y-1 rounded-lg border px-3 py-2 text-start focus-ring",
+                                               selected ? "border-secondary bg-container" : "border-transparent bg-surface-inset hover:bg-surface-hover"),
+                            aria: { current: ("true" if selected) },
+                            data: { testid: "zakat-year-option", action: "zakat-year-switcher#rememberFocus",
+                                    zakat_year_switcher_target: ("selected" if selected), year: year } do %>
                   <span class="block text-sm font-medium text-primary"><%= t(".switcher.year", date: zakat_gregorian(entry.end_on)) %></span>
-                  <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                    <% unless entry.record? %>
-                      <span class="text-secondary"><%= t(".switcher.estimate") %></span>
-                      <span class="text-subdued" aria-hidden="true">·</span>
-                    <% end %>
-                    <span class="<%= entry.status == :needs_review ? "text-warning" : "text-secondary" %>"><%= t("zakat_reports.past_years.calculation_status.#{entry.status}") %></span>
-                    <% payment = zakat_payment_status(due, paid) %>
-                    <% if payment %>
-                      <span class="text-subdued" aria-hidden="true">·</span>
-                      <span class="<%= payment == :paid ? "text-success" : "text-warning" %>"><%= t("zakat_reports.past_years.status.#{payment}") %></span>
+                  <% if entry.estimate %>
+                    <span class="block text-xs text-secondary"><%= t(".switcher.estimate") %></span>
+                  <% end %>
+                  <% if entry.status %>
+                    <span class="block text-xs text-secondary"><%= t("zakat_reports.past_years.calculation_status.#{entry.status}") %></span>
+                  <% end %>
+                  <span class="block text-xs text-secondary">
+                    <% if due.nil? %>
+                      <%= t(".switcher.not_worked_out") %>
+                    <% elsif due.zero? %>
+                      <%= t(".switcher.none_due") %>
+                    <% else %>
+                      <span class="privacy-sensitive"><%= zakat_amount_text(due, currency) %></span>
                     <% end %>
                   </span>
-                  <% if due.nil? %>
-                    <span class="block text-xs font-medium text-warning"><%= t(".switcher.not_worked_out") %></span>
-                  <% elsif due.zero? %>
-                    <span class="block text-xs text-secondary"><%= t(".switcher.none_due") %></span>
-                  <% else %>
-                    <% percent = [ (paid * 100 / due).floor, 100 ].min %>
-                    <span class="block h-1.5 rounded-full bg-gray-500/20" aria-hidden="true">
-                      <span class="block h-1.5 rounded-full bg-green-600" style="width: <%= percent %>%"></span>
-                    </span>
-                    <span class="flex justify-between gap-2 text-xs tabular-nums privacy-sensitive">
-                      <span class="text-primary"><%= t(".switcher.due", amount: zakat_amount_text(due, currency)) %></span>
-                      <span class="text-secondary"><%= t(".switcher.paid", amount: zakat_amount_text(paid, currency)) %></span>
-                    </span>
+                  <% if paid.positive? %>
+                    <span class="block text-xs text-secondary privacy-sensitive"><%= t(".switcher.paid", amount: zakat_amount_text(paid, currency)) %></span>
                   <% end %>
                 <% end %>
               </li>
@@ -63,15 +68,23 @@
         </nav>
 
         <div class="min-w-0" data-testid="zakat-year-panel">
+          <% payments = @payments.fetch(@selected.end_on, []) %>
           <% if @selected.record? %>
-            <%= render "zakat_reports/past_years/year", year: @selected.year, payments: @payments.fetch(@selected.end_on, []),
+            <%= render "zakat_reports/past_years/year", year: @selected.year, payments: payments,
                                                        estimate: @selected.estimate, currency: currency %>
+          <% elsif @selected.estimate %>
+            <%= render "zakat_reports/past_years/estimate", estimate: @selected.estimate, payments: payments, currency: currency %>
           <% else %>
-            <%= render "zakat_reports/past_years/estimate", estimate: @selected.estimate, payments: @payments.fetch(@selected.end_on, []), currency: currency %>
+            <%= render DS::Card.new(class: "gap-4", data: { testid: "zakat-unavailable-year" }) do %>
+              <h2 class="text-base font-medium text-primary"><%= t("zakat_reports.past_years.year.title", date: zakat_gregorian(@selected.end_on)) %></h2>
+              <p class="text-sm text-secondary"><%= t(".selected_unavailable.#{@history_status == :ready ? :no_calculation : :pending}") %></p>
+              <%= render "zakat_reports/past_years/payments", end_on: @selected.end_on, payments: payments, due: nil,
+                                                             paid: payments.sum(&:amount), currency: currency %>
+            <% end %>
           <% end %>
         </div>
       </div>
-    <% else %>
+    <% elsif @history_status == :ready %>
       <%= render DS::Card.new do %>
         <p class="text-sm text-secondary" data-testid="zakat-no-record-years">
           <%= @evaluation.hawl_info ? t(".none_completed") : t(".hawl_unknown") %>
@@ -95,18 +108,26 @@
     <% end %>
   <% end %>
 
-  <details id="estimates" class="group scroll-mt-20 rounded-xl bg-container p-4 shadow-border-xs" <%= "open" if @estimate.hawl_end_on %> data-testid="zakat-add-estimate">
-    <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-primary">
-      <%= icon("plus", size: "sm", color: "current", class: "transition-transform group-open:rotate-45") %>
-      <%= t(".add_estimate") %>
-    </summary>
-    <div class="mt-3 space-y-3">
+  <%= render DS::Disclosure.new(variant: :card, id: "estimates", open: @estimate.hawl_end_on.present? || @estimate.errors.any?,
+                                class: "scroll-mt-20", body_class: "mt-3 space-y-3", data: { testid: "zakat-add-estimate" }) do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <div class="flex min-h-11 items-center justify-between gap-3">
+        <span class="text-sm font-medium text-primary"><%= t(".add_estimate") %></span>
+        <%= icon("chevron-down", class: "shrink-0 [details[open]>summary_&]:rotate-180 motion-safe:transition-transform") %>
+      </div>
+    <% end %>
+    <div class="space-y-3">
       <p class="text-sm text-secondary">
-        <%= @first_record ? t(".records_start", date: zakat_date(@first_record)) : t(".records_unknown") %>
+        <% if @first_record %>
+          <%= t(".records_start", date: zakat_date(@first_record)) %>
+        <% elsif @history_status == :ready %>
+          <%= t(".records_unknown") %>
+        <% end %>
         <%= t(".estimates_intro") %>
       </p>
       <%= styled_form_with model: @estimate, url: zakat_report_past_year_estimates_path, method: :post, class: "space-y-3",
                            data: { testid: "zakat-estimate-form" } do |f| %>
+        <%= hidden_field_tag :year, @selected&.end_on&.iso8601, id: nil, data: { zakat_year_switcher_target: "estimateYear" } %>
         <div class="grid gap-3 @md:grid-cols-2">
           <%= f.date_field :hawl_end_on, label: t(".estimate_end"), max: @assessment.as_of_date.iso8601, required: true %>
           <%= f.number_field :wealth, label: t(".estimate_wealth"), min: 0, step: "any", inputmode: "decimal", required: true %>
@@ -114,10 +135,8 @@
           <%= f.number_field :nisab, label: t(".estimate_nisab"), min: 0, step: "any", inputmode: "decimal" %>
         </div>
         <%= f.text_area :basis, label: t(".estimate_basis"), rows: 2, maxlength: 500, required: true, placeholder: t(".estimate_basis_placeholder") %>
-        <div class="flex justify-end">
-          <%= render DS::Button.new(text: t(".save_estimate"), type: :submit, variant: :success) %>
-        </div>
+        <%= f.submit t(".save_estimate") %>
       <% end %>
     </div>
-  </details>
+  <% end %>
 <% end %>

@@ -4,11 +4,13 @@
 <%= render DS::Card.new(class: "gap-4 scroll-mt-20", id: "estimate-#{estimate.hawl_end_on.iso8601}", data: { testid: "zakat-estimated-year", status: estimate.status }) do %>
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div class="space-y-0.5">
-      <h3 class="text-base font-medium text-primary"><%= t("zakat_reports.past_years.year.title", date: zakat_gregorian(estimate.hawl_end_on)) %></h3>
+      <h2 class="text-base font-medium text-primary"><%= t("zakat_reports.past_years.year.title", date: zakat_gregorian(estimate.hawl_end_on)) %></h2>
       <p class="text-xs text-secondary"><%= zakat_hijri(estimate.hawl_end_on) %></p>
     </div>
-    <%= render "zakat_reports/past_years/status", calculation: estimate.status, payment: zakat_payment_status(estimate.due, paid), paid: paid, currency: currency %>
+    <%= render "zakat_reports/past_years/status", calculation: estimate.status %>
   </div>
   <%= render "zakat_reports/past_years/estimate_figures", estimate: estimate, currency: currency %>
-  <%= render "zakat_reports/past_years/payments", end_on: estimate.hawl_end_on, payments: payments, due: estimate.due, paid: paid, currency: currency %>
+  <%= render "zakat_reports/past_years/payments", end_on: estimate.hawl_end_on, payments: payments,
+                                                 due: (@history_status == :ready ? estimate.due : nil), paid: paid, currency: currency,
+                                                 personal_estimate: true %>
 <% end %>

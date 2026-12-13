@@ -26,7 +26,7 @@
 <% case group %>
 <% when :cash %>
   <% reading = line.reading %>
-  <% if reading&.ok? %>
+  <% if reading&.ok? && line.reason != :balance_not_current %>
     <% notes << t(reading.carried_forward?(as_of) ? ".balance_carried" : ".balance", date: zakat_gregorian(reading.balance_date), amount: zakat_amount_text(reading.balance, native)) %>
   <% end %>
   <% notes << share_note.(line.share) %>

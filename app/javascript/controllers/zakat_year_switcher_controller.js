@@ -1,18 +1,34 @@
 import { Controller } from "@hotwired/stimulus";
 
-// Keeps the chosen Hawl year in view in the list of years: on a phone the
-// list is a row that scrolls sideways and is redrawn on every switch, so the
-// chosen year is brought back into view without moving the page.
 export default class extends Controller {
-  connect() {
-    const current = this.element.querySelector("[aria-current='true']");
-    if (!current) return;
+  static targets = ["list", "selected", "estimateYear"];
 
-    const list = current.closest("ul");
-    if (!list || list.scrollWidth <= list.clientWidth) return;
+  rememberFocus(event) {
+    if (event.detail === 0) this.focusYear = event.currentTarget.dataset.year;
+  }
 
-    const offset =
-      current.getBoundingClientRect().left - list.getBoundingClientRect().left;
-    list.scrollLeft += offset - 4;
+  selectedTargetConnected(option) {
+    if (this.hasEstimateYearTarget) {
+      this.estimateYearTarget.value = option.dataset.year;
+    }
+
+    const list = this.listTarget;
+    const item = option.getBoundingClientRect();
+    const visible = list.getBoundingClientRect();
+    if (item.top < visible.top) list.scrollTop += item.top - visible.top;
+    if (item.bottom > visible.bottom) {
+      list.scrollTop += item.bottom - visible.bottom;
+    }
+
+    if (option.dataset.year === this.focusYear) {
+      this.focusYear = null;
+      if (document.activeElement === document.body) {
+        option.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  estimateYearTargetConnected(input) {
+    if (this.hasSelectedTarget) input.value = this.selectedTarget.dataset.year;
   }
 }

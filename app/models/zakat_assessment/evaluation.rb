@@ -190,6 +190,12 @@ class ZakatAssessment::Evaluation
     @hawl_pending == true
   end
 
+  def history_status
+    return :updating if data_status == :ready && needs_rate_series?
+
+    data_status
+  end
+
   def hawl_series_bases
     @hawl_series_bases || []
   end
@@ -254,8 +260,10 @@ class ZakatAssessment::Evaluation
       share = choice.ownership_applies_on?(as_of) ? choice.share_fraction : nil
 
       # A balance behind its latest write is never shown as verified.
-      not_current = :balance_not_current if @stale_accounts.include?(account)
-      reason = not_current || reading.reason || ownership_reason(choice) || interest_reason(choice)
+      if @stale_accounts.include?(account)
+        reading = reading.with(reason: :balance_not_current, balance: nil)
+      end
+      reason = reading.reason || ownership_reason(choice) || interest_reason(choice)
       owned = reading.balance && share ? reading.balance * share : nil
       interest = choice.interest_present? && share&.positive? ? choice.interest_amount.to_d : BigDecimal("0")
 
@@ -410,6 +418,7 @@ class ZakatAssessment::Evaluation
         @hawl_pending = true
         return unknown
       end
+      return unknown unless data_status == :ready
 
       values = cash_reader.daily_values(accounts, from, as_of)
       fx = currencies.to_h { |currency| [ currency, rates.daily(currency, from: from, to: as_of) ] }
@@ -690,7 +699,7 @@ class ZakatAssessment::Evaluation
     end
 
     def overall_status
-      return :updating if data_status == :updating
+      return data_status unless data_status == :ready
       return :updating if nisab.status == :pending || @hawl_pending
       return :updating if (account_lines + asset_lines).any? { |line| line.reason == :rate_pending }
       return :updating if debt_lines.any? { |line| line.status == :pending || line.quote&.pending? }
