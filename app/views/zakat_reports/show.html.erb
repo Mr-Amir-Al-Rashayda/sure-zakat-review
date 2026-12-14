@@ -24,7 +24,7 @@
       <%= render "zakat_reports/nisab_comparison", evaluation: evaluation, result: result %>
       <%= render "zakat_reports/hawl_timeline", evaluation: evaluation, result: result %>
     </div>
-    <% chart = zakat_hawl_chart(evaluation) if evaluation.data_status == :ready %>
+    <% chart = zakat_hawl_chart(evaluation) %>
     <%= render "zakat_reports/hawl_chart", chart: chart if chart %>
     <%= render "zakat_reports/accounts", evaluation: evaluation %>
     <%= render "zakat_reports/assets", evaluation: evaluation %>

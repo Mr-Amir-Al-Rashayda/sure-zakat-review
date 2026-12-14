@@ -71,6 +71,76 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-result'][data-verdict='updating']", text: /gathering the exchange rates/
   end
 
+  test "Nisab distinguishes equality from a gap and keeps the published threshold positive" do
+    with_test_publication(8_836)
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    get zakat_report_path
+
+    assert_select "[data-testid='zakat-nisab-amount']", text: /Nisab threshold\s+8,836\.000 JOD/
+    assert_select "#zakat-nisab-status[role=status]", text: /At Nisab\s+Exact match/
+    assert_select "#zakat-nisab-status", text: /0\.000 JOD/, count: 0
+    assert_select "#zakat-nisab [data-testid='zakat-nisab-source'] a[href=?]", "https://example.com/test-publication"
+  end
+
+  test "Nisab shows the direction when the gap rounds to zero" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    gold_quote = ZakatRateQuote.find_by!(provider: PMA, base: "XAU", requested_on: AS_OF)
+
+    { "Above" => "8835.9997", "Below" => "8836.0003" }.each do |direction, threshold|
+      gold_quote.update!(rate: gold_per_ounce_for(threshold))
+      get zakat_report_path
+
+      assert_select "[data-testid='zakat-nisab-eligible']", text: /8,836\.000 JOD/
+      assert_select "[data-testid='zakat-nisab-amount']", text: /8,836\.000 JOD/
+      assert_select "#zakat-nisab-status", text: /#{direction} Nisab by\s+less than 0\.001 JOD/
+    end
+  end
+
+  test "a missing gold quote never uses the seasonal reference as the threshold" do
+    date = Date.new(2026, 3, 1)
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" }, as_of: date)
+    seed_quote("USD", on: date, rate: "0.709")
+    get zakat_report_path
+    assert_select "#zakat-nisab-status", text: /Fetching the gold price for 1 March 2026/
+    assert_select "#zakat-nisab [data-testid='zakat-nisab-reference']", text: /7,000\.000 JOD/
+    assert_select "#zakat-nisab [data-testid='zakat-nisab-figures'], [data-testid='zakat-nisab-difference']", count: 0
+
+    ZakatAssessment::RateSource.source_keys.each do |provider|
+      ZakatRateQuote.create!(provider: provider, base: "XAU", quote: "JOD", requested_on: date, status: "error", retrieved_at: Time.current)
+    end
+    get zakat_report_path
+    assert_select "#zakat-nisab-status", text: /No gold price is available/
+    assert_select "#zakat-nisab [data-testid='zakat-nisab-figures'], [data-testid='zakat-nisab-difference']", count: 0
+  end
+
+  test "a missing currency quote keeps the dated gold threshold but hides the difference" do
+    date = AS_OF + 1
+    seed_gold_for_nisab(7_000, on: date, quoted_on: AS_OF)
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" }, as_of: date)
+    get zakat_report_path
+    assert_select "#zakat-nisab-status", text: /Waiting for the exchange rates for 5 December 2026/
+    assert_select "[data-testid='zakat-nisab-source']", text: /85 g of fine gold · 4 December 2026/
+    assert_select "[data-testid='zakat-nisab-eligible'], [data-testid='zakat-nisab-difference']", count: 0
+  end
+
+  test "a verified gold threshold stays visible while the comparison waits for history or a balance repair" do
+    zakat_user.family.update!(auto_sync_on_login: false)
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    ZakatAssessment::Rates.stubs(:series_fetched?).returns(false)
+    get zakat_report_path
+    assert_select "#zakat-nisab-status", text: /Waiting for historical rates/
+    assert_select "[data-testid='zakat-nisab-source']", text: /85 g of fine gold/
+    assert_select "[data-testid='zakat-nisab-eligible'], [data-testid='zakat-nisab-difference']", count: 0
+
+    add_entry(@cash, date: AS_OF - 1, amount: 150)
+    travel 1.second
+    @cash.syncs.create!(status: :failed)
+    get zakat_report_path
+    assert_select "#zakat-nisab-status", text: /Balances are out of date/
+    assert_select "[data-testid='zakat-nisab-amount']", text: /7,000\.000 JOD/
+    assert_select "[data-testid='zakat-nisab-eligible'], [data-testid='zakat-nisab-difference']", count: 0
+  end
+
   test "English amounts always carry ISO codes with the currency's own decimals, never symbols" do
     zakat_report({ @cash => "all_mine", @usd => { ownership: "partly_mine", share_percent: 40 } })
     get zakat_report_path
@@ -84,7 +154,8 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     refute_match(/\$\s?\d/, text)
     refute_includes text, "PS-CASH-V1"
     assert_select "[data-testid='zakat-comparison']", text: /Above Nisab/
-    assert_select "[data-testid='zakat-nisab-source']", text: /Gold-based estimate · 4 Dec 2026 · 85 g × 82\.353 JOD per gram/
+    assert_select "[data-testid='zakat-nisab-source']", text: /85 g of fine gold · 4 December 2026/
+    assert_select "#zakat-nisab-help", text: /Gold-based estimate · 4 Dec 2026 · 85 g × 82\.353 JOD per gram/
     assert_select "[data-testid='zakat-as-of']", text: /4 December 2026 \(23 Jumada al-Akhirah 1448 AH\)/
   end
 
@@ -125,7 +196,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-comparison']", text: /Above Nisab/
     assert_select "[data-testid='zakat-nisab-percent']", text: "101% of Nisab"
     assert_select "[data-testid='zakat-nisab-eligible']", text: /Eligible wealth\s+7,134\.400 JOD/
-    assert_select "[data-testid='zakat-nisab-amount']", text: /Nisab threshold\s+7,000\.000 JOD/
+    assert_select "[data-testid='zakat-nisab-amount']", text: /Estimated Nisab\s+7,000\.000 JOD/
     assert_select "[data-testid='zakat-nisab-difference']", text: /Above Nisab by\s+134\.400 JOD/
     assert_select "[data-testid='zakat-nisab-formula']", text: /Gold-based estimate · 4 Dec 2026/
     assert_select "header [data-testid='zakat-past-years-link'][href=?]", zakat_report_past_years_path, text: "Review past years", count: 1
@@ -137,6 +208,7 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal AS_OF.iso8601, chart["points"].last["d"]
     assert_equal (AS_OF - HAWL_START).to_i + 1, chart["points"].size
     assert_equal [ 7134.4, 7000.0 ], chart["points"].last.values_at("w", "n")
+    assert_equal "Above Nisab by 134.400 JOD", chart["points"].last["c"]
     assert_equal({ "start" => HAWL_START.iso8601, "due" => AS_OF.iso8601, "days" => 355 }, chart["hawl"])
     # The Hawl completes on the report date: one marker for both, with its date.
     assert_equal [ [ "start", "Reached Nisab", "14 Dec 2025" ], [ "as_of_due", "Report date · Hawl completes", "4 Dec 2026" ] ],
@@ -153,6 +225,37 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_includes report_section.text, "4 December 2026 (23 Jumada al-Akhirah 1448 AH)"
     refute report_section["dir"]
     refute_match(/[؀-ۿ]/, report_section.text)
+  end
+
+  test "an unresolved debt with fresh balances withholds chart and table comparisons" do
+    loan = zakat_loan("Car loan", balance: 12_000)
+    run_syncs(loan)
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    assert_equal :ready, evaluate(assessment).data_status
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-comparison']", text: /Comparison unavailable/
+    assert_select "[data-testid='zakat-chart-evidence']", text: /Review the missing details/
+    chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
+    assert_equal [ AS_OF.iso8601, 7_000.0 ], chart["points"].last.values_at("d", "n")
+    assert chart["points"].all? { |point| point.values_at("w", "b", "c") == [ nil, nil, "Not known" ] }
+    assert_select "#zakat-hawl-chart tbody tr:last-child", text: /4 December 2026.*7,000\.000 JOD.*Not known/m
+    assert_select "#zakat-hawl-chart", text: /(?:Above|Below) Nisab by/, count: 0
+
+    get zakat_report_past_years_path(year: AS_OF.iso8601)
+    assert_select "[data-testid='zakat-past-year'][data-status=needs_review]"
+    chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
+    assert chart["points"].all? { |point| point.values_at("w", "b", "c") == [ nil, nil, "Not known" ] }
+  end
+
+  test "a completed year's dated comparison is available even while report coverage is unconfirmed" do
+    zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false)
+    get zakat_report_past_years_path(year: AS_OF.iso8601)
+
+    assert_select "[data-testid='zakat-chart-evidence']", text: /wealth is available for the year’s end date/
+    chart = JSON.parse(css_select("[data-controller='zakat-hawl-chart']").first["data-zakat-hawl-chart-data-value"])
+    assert chart["points"][0...-1].all? { |point| point["w"].nil? }
+    assert_equal [ AS_OF.iso8601, 8_836.0, 7_000.0, "Above Nisab by 1,836.000 JOD" ], chart["points"].last.values_at("d", "w", "n", "c")
   end
 
   test "JOD is shown with a Latin symbol across Sure" do
@@ -414,6 +517,13 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='zakat-calc-hawl-date']", text: /Hawl completed\s+4 December 2026/
     assert_select "[data-testid='zakat-calc-dates']", text: /These figures are for the report date, 7 Dec 2026; .+ on 4 Dec 2026, when the Hawl completed, can differ/
     assert_select "#zakat-details details [data-testid='zakat-inputs']", text: /Each account, asset and debt.+Exchange rates and gold price.+Method/m
+    question_url = "https://www.darifta.ps/callfatwa/contact.php"
+    assert_select "a[href=?]", question_url, 1
+    assert_select "#zakat-details details + div a[href=?][target='_blank'][rel~='noopener'][rel~='noreferrer'][data-turbo='false'][aria-describedby='zakat-question-context']",
+                  question_url, text: /Ask a Zakat question/ do
+      assert_select "span.sr-only", text: "(opens in new tab)"
+    end
+    assert_select "#zakat-question-context", text: "Use the official Palestinian Dar al-Ifta form for questions about your specific situation."
     assert_select "[data-testid='zakat-calc-missing']", 0
   end
 
@@ -463,12 +573,18 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     get new_zakat_report_asset_path
     assert_select "[data-testid='zakat-asset-kinds'] a", 10
     get new_zakat_report_asset_path(kind: "gold")
+    assert_select "[data-testid='zakat-asset-account-impact']", text: /Sure account that contributes to net worth.*account-sharing settings/
+    assert_select "[data-testid='zakat-asset-metal-account-value']", text: /opening value for net worth.*your share of the pure metal/
+    assert_select "label", text: "Sure account value in JOD (optional)"
     assert_select "input[name='zakat_assessment_new_asset[metal_grams]']"
     assert_select "input[name='zakat_assessment_new_asset[head_count]']", count: 0
     assert_select "input[type=radio][name='zakat_assessment_new_asset[purpose]']", 3
     get new_zakat_report_asset_path(kind: "land")
     assert_select "label", text: /Your estimated price/
     assert_select "[data-testid='zakat-asset-value-hint']", text: /Sure never estimates the price for you/
+    get new_zakat_report_asset_path(kind: "silver")
+    assert_select "input[name='zakat_assessment_new_asset[metal_price_per_gram]'][required]"
+    assert_select "input[name='zakat_assessment_new_asset[metal_price_on]'][required]"
     get new_zakat_report_asset_path(kind: "home")
     assert_select "input[type=radio][name='zakat_assessment_new_asset[purpose]'][value=operating]"
     assert_select "label", text: /Used for work.+A shop, office, workshop or other property you use to run your business/m
@@ -593,6 +709,8 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     get zakat_report_path
     assert_select "[data-testid='zakat-result'][data-verdict='updating']"
     assert_select "[data-testid='zakat-amount'], [data-testid='zakat-hawl-progress'], [data-controller='zakat-hawl-chart']", count: 0
+    assert_select "#zakat-nisab-status", text: /Updating account balances/
+    assert_select "[data-testid='zakat-nisab-eligible'], [data-testid='zakat-nisab-difference']", count: 0
     assert_select "#zakat-account-#{@cash.id}", text: /9,000\.000 JOD/, count: 0
 
     get path
@@ -741,9 +859,44 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
 
     patch zakat_report_date_path, params: { zakat_assessment: { as_of_date_calendar: "hijri", as_of_date_hijri_year: "1448", as_of_date_hijri_month: "2", as_of_date_hijri_day: "30" } }
     assert_response :unprocessable_entity
+    assert_select "#zakat_assessment_as_of_date_calendar_hijri[checked]"
+    assert_select "#zakat_assessment_as_of_date_hijri_day[value='30']"
+    assert_equal Date.new(2026, 12, 1), zakat_user.zakat_assessment.reload.as_of_date
 
     get zakat_report_date_preview_path(frame: "p", date_calendar: "gregorian", date: "2026-12-04")
     assert_includes response.body, "4 December 2026 (23 Jumada al-Akhirah 1448 AH)"
+  end
+
+  test "date preview converts both ways using an unsaved Hawl offset" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" })
+    date = Date.new(2026, 11, 9)
+    hijri = ZakatAssessment::Hijri.from_date(date, offset: 1)
+
+    get zakat_report_date_preview_path(format: :json), params: { date: date.iso8601, offset: "1" }
+    preview = response.parsed_body
+    assert_equal [ date.iso8601, hijri.day, hijri.month, hijri.year ],
+                 preview.values_at("date", "date_hijri_day", "date_hijri_month", "date_hijri_year")
+
+    get zakat_report_date_preview_path(format: :json), params: {
+      date_calendar: "hijri", offset: "1", date_hijri_day: hijri.day, date_hijri_month: hijri.month, date_hijri_year: hijri.year
+    }
+    assert_equal preview, response.parsed_body
+
+    get zakat_report_date_preview_path(format: :json), params: { date_calendar: "hijri" }
+    assert_equal [ nil, false, nil ], response.parsed_body.values_at("date", "invalid", "text")
+    assert_equal [ AS_OF, 0 ], assessment.reload.attributes.values_at("as_of_date", "hijri_offset_days")
+
+    corrected = ZakatAssessment::Hijri.from_date(AS_OF - 1, offset: 1)
+    patch zakat_report_hawl_path, params: { zakat_assessment: {
+      hijri_offset_days: "1", hawl_due_date_calendar: "hijri", hawl_due_date_hijri_year: corrected.year,
+      hawl_due_date_hijri_month: corrected.month, hawl_due_date_hijri_day: corrected.day
+    } }
+    assert_equal [ AS_OF - 1, 1 ], assessment.reload.attributes.values_at("hawl_due_date", "hijri_offset_days")
+
+    patch zakat_report_hawl_path, params: { zakat_assessment: {
+      hijri_offset_days: "1", use_calculated_due_date: "1", hawl_due_date_calendar: "hijri"
+    } }
+    assert_nil assessment.reload.hawl_due_date
   end
 
   test "a report saved by the earlier version is converted on the next visit" do

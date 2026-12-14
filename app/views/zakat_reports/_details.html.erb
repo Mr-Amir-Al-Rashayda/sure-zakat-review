@@ -190,4 +190,12 @@
       </section>
     </div>
   <% end %>
+
+  <div class="space-y-1 border-t border-primary pt-3 text-sm">
+    <p id="zakat-question-context" class="text-secondary"><%= t(".question_context") %></p>
+    <%= render DS::Link.new(text: t(".ask_question"), href: "https://www.darifta.ps/callfatwa/contact.php",
+                            variant: :default, size: :sm, icon: "external-link", icon_position: :right,
+                            target: "_blank", aria: { describedby: "zakat-question-context" },
+                            data: { turbo: false }, class: "min-h-6") %>
+  </div>
 <% end %>

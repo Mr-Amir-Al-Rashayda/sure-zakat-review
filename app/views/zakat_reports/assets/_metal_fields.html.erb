@@ -16,5 +16,8 @@
     <%= form.date_field :metal_price_on, label: t("zakat_reports.assets.form.metal_price_on"), max: @assessment.as_of_date.iso8601,
                         required: kind == "silver" %>
   </div>
-  <p class="text-xs text-secondary"><%= t("zakat_reports.assets.form.metal_rule.#{kind}") %></p>
+  <p class="text-xs text-secondary"><%= t("zakat_reports.assets.form.metal_price_hint.#{kind}") %></p>
+  <%= render DS::Disclosure.new(title: t("zakat_reports.assets.form.metal_rule_title"), align: :left) do %>
+    <p class="px-3 pb-2 text-xs text-secondary"><%= t("zakat_reports.assets.form.metal_rule.#{kind}") %></p>
+  <% end %>
 </div>

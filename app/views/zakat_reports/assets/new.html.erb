@@ -30,6 +30,7 @@
             </ul>
           <% end %>
         <% end %>
+        <p class="text-sm text-secondary" data-testid="zakat-asset-account-impact"><%= t(".account_impact") %></p>
         <%= f.hidden_field :kind %>
         <%= f.text_field :name, label: t(".name"), placeholder: t("zakat_reports.assets.placeholders.#{kind}"), required: true, maxlength: 120 %>
 
@@ -39,7 +40,7 @@
             <%= f.number_field :value, label: t(".metal_value"), min: 0, step: "any", inputmode: "decimal" %>
             <%= f.date_field :valued_on, label: t(".valued_on"), max: @assessment.as_of_date.iso8601, required: true %>
           </div>
-          <p class="-mt-3 px-1 text-xs text-secondary"><%= t(".metal_value_hint") %></p>
+          <p class="-mt-3 px-1 text-xs text-secondary" data-testid="zakat-asset-metal-account-value"><%= t(".metal_value_hint") %></p>
         <% else %>
           <% if @asset.livestock? %>
             <%= f.number_field :head_count, label: t(".head_count"), min: 1, step: 1, required: true %>

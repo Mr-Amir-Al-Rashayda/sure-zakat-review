@@ -19,12 +19,7 @@
       <%= zakat_amount(point.nisab, currency) %>
     <% end %>
     <% table.with_column(t("#{translations}.compared"), numeric: true, class: "privacy-sensitive") do |point| %>
-      <% if point.net && point.nisab %>
-        <% gap = point.net - point.nisab %>
-        <%= t("#{translations}.#{gap.negative? ? :below : :above}", amount: zakat_amount_text(gap.abs, currency)) %>
-      <% else %>
-        <span class="text-secondary"><%= t("#{translations}.unknown") %></span>
-      <% end %>
+      <%= zakat_hawl_chart_comparison(point) %>
     <% end %>
   <% end %>
 <% end %>

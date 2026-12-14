@@ -1,42 +1,56 @@
-<%# locals: (form:, attribute:, value:, label:, hint: nil) %>
-<%# A date typed in the Gregorian or the Hijri calendar. Only one canonical
-    Date is saved; the line under the fields shows it in both calendars, as
-    the server converts it, so preview, save and report agree. %>
+<%# locals: (form:, attribute:, value:, label:, hint: nil, offset_field: nil) %>
 <% hijri = value.is_a?(Date) && ZakatAssessment::SUPPORTED_DATES.cover?(value) ? ZakatAssessment::Hijri.from_date(value, offset: @assessment.hijri_offset_days) : nil %>
-<% frame_id = "zakat_#{attribute}_preview" %>
-<fieldset class="space-y-2" data-controller="zakat-date" data-zakat-date-url-value="<%= zakat_report_date_preview_path %>">
+<% draft = params[form.object_name] unless request.get? %>
+<% calendar = draft.is_a?(ActionController::Parameters) && draft["#{attribute}_calendar"] == "hijri" ? "hijri" : "gregorian" %>
+<% parts = { date: (value.iso8601 if value.is_a?(Date)), hijri_day: hijri&.day, hijri_month: hijri&.month, hijri_year: hijri&.year } %>
+<% if draft.is_a?(ActionController::Parameters) %>
+  <% { date: attribute.to_s, hijri_day: "#{attribute}_hijri_day", hijri_month: "#{attribute}_hijri_month", hijri_year: "#{attribute}_hijri_year" }.each do |key, name| %>
+    <% parts[key] = draft[name] if draft.key?(name) && draft[name].is_a?(String) %>
+  <% end %>
+<% end %>
+<% translations = "zakat_reports.date_input" %>
+<% messages = %i[pending invalid unavailable out_of_range].index_with { |key| t("#{translations}.#{key}") } %>
+<%= tag.fieldset class: "@container min-w-0 space-y-2",
+                 data: { controller: "zakat-date", action: "submit@document->zakat-date#guardSubmit:capture change@document->zakat-date#offsetChanged",
+                         zakat_date_url_value: zakat_report_date_preview_path, zakat_date_messages_value: messages.to_json,
+                         zakat_date_dirty_value: draft.present?, zakat_date_offset_field_value: (form.field_name(offset_field) if offset_field) } do %>
   <legend class="text-sm font-medium text-primary"><%= label %></legend>
   <% if hint %>
     <p class="text-xs text-secondary"><%= hint %></p>
   <% end %>
   <div class="flex flex-wrap gap-4 text-sm text-primary">
-    <% %w[gregorian hijri].each do |calendar| %>
+    <% %w[gregorian hijri].each do |option| %>
       <label class="flex items-center gap-2">
-        <%= form.radio_button "#{attribute}_calendar", calendar, checked: calendar == "gregorian",
-                              data: { zakat_date_target: "calendar", action: "zakat-date#toggle" } %>
-        <%= t("zakat_reports.date_input.#{calendar}") %>
+        <%= form.radio_button "#{attribute}_calendar", option, checked: option == calendar,
+                              data: { zakat_date_target: "calendar", action: "click->zakat-date#toggle" } %>
+        <%= t("#{translations}.#{option}") %>
       </label>
     <% end %>
   </div>
 
-  <div data-zakat-date-target="gregorian">
-    <%= form.date_field attribute, label: t("zakat_reports.date_input.gregorian_date"), value: (value.is_a?(Date) ? value.iso8601 : nil),
-                        data: { zakat_date_target: "gregorianInput", action: "change->zakat-date#refresh" } %>
-  </div>
-
-  <div class="hidden grid grid-cols-3 gap-2" data-zakat-date-target="hijri">
-    <%= form.number_field "#{attribute}_hijri_day", label: t("zakat_reports.date_input.day"), value: hijri&.day, min: 1, max: 30, inputmode: "numeric",
-                          data: { zakat_date_target: "hijriDay", action: "input->zakat-date#refresh" } %>
-    <%= form.select "#{attribute}_hijri_month",
-                    ZakatAssessment::Hijri::MONTH_KEYS.each_with_index.map { |key, index| [ t("zakat_reports.calendar.hijri_months.#{key}"), index + 1 ] },
-                    { label: t("zakat_reports.date_input.month"), selected: hijri&.month },
-                    { data: { zakat_date_target: "hijriMonth", action: "change->zakat-date#refresh" } } %>
-    <%= form.number_field "#{attribute}_hijri_year", label: t("zakat_reports.date_input.year"), value: hijri&.year,
-                          min: ZakatAssessment::Hijri::MIN_YEAR, max: ZakatAssessment::Hijri::MAX_YEAR, inputmode: "numeric",
-                          data: { zakat_date_target: "hijriYear", action: "input->zakat-date#refresh" } %>
-  </div>
-
-  <%= turbo_frame_tag frame_id, data: { zakat_date_target: "preview" } do %>
-    <%= render "zakat_reports/date_previews/preview_body", date: value %>
+  <%= tag.fieldset hidden: calendar != "gregorian", disabled: calendar != "gregorian", class: "min-w-0",
+                   data: { zakat_date_target: "gregorian", action: "input->zakat-date#refresh change->zakat-date#refresh" } do %>
+    <%= form.date_field attribute, label: t("#{translations}.gregorian_date"), value: parts[:date], data: { date_part: "date" } %>
   <% end %>
-</fieldset>
+
+  <%= tag.fieldset hidden: calendar != "hijri", disabled: calendar != "hijri", class: "min-w-0",
+                   data: { zakat_date_target: "hijri", action: "input->zakat-date#refresh change->zakat-date#refresh" } do %>
+    <div class="grid grid-cols-2 gap-2 @sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div class="col-span-2 min-w-0 @sm:col-span-1">
+        <%= form.select "#{attribute}_hijri_month",
+                        ZakatAssessment::Hijri::MONTH_KEYS.each_with_index.map { |key, index| [ t("zakat_reports.calendar.hijri_months.#{key}"), index + 1 ] },
+                        { label: t("#{translations}.month"), selected: parts[:hijri_month], include_blank: true },
+                        { data: { date_part: "date_hijri_month" } } %>
+      </div>
+      <%= form.number_field "#{attribute}_hijri_day", label: t("#{translations}.day"), value: parts[:hijri_day], min: 1, max: 30, inputmode: "numeric",
+                            data: { date_part: "date_hijri_day" } %>
+      <%= form.number_field "#{attribute}_hijri_year", label: t("#{translations}.year"), value: parts[:hijri_year],
+                            min: ZakatAssessment::Hijri::MIN_YEAR, max: ZakatAssessment::Hijri::MAX_YEAR, inputmode: "numeric",
+                            data: { date_part: "date_hijri_year" } %>
+    </div>
+  <% end %>
+
+  <p class="text-xs text-secondary" role="status" data-zakat-date-target="preview" data-testid="zakat-date-preview">
+    <%= zakat_date(value) if value.is_a?(Date) && draft.blank? %>
+  </p>
+<% end %>

@@ -52,7 +52,7 @@ module ZakatReportsHelper
 
   def zakat_amount_text(amount, currency, negative: false)
     precision = zakat_precision(currency)
-    rounded = BigDecimal(amount.to_s).round(precision, BigDecimal::ROUND_HALF_UP)
+    rounded = zakat_round_amount(amount, precision)
     number = number_with_precision(rounded.abs, precision: precision, delimiter: ",", separator: ".")
     sign = (negative && rounded.nonzero?) || rounded.negative? ? "−" : ""
     "#{sign}#{number} #{currency}"
@@ -62,6 +62,10 @@ module ZakatReportsHelper
     Money::Currency.new(currency).default_precision
   rescue Money::Currency::UnknownCurrencyError
     2
+  end
+
+  def zakat_round_amount(amount, precision)
+    BigDecimal(amount.to_s).round(precision, BigDecimal::ROUND_HALF_UP)
   end
 
   # "1 USD = 0.709 JOD", the direction every rate is used in.
@@ -289,6 +293,34 @@ module ZakatReportsHelper
     ZAKAT_ASSET_ICONS.fetch(kind, "box")
   end
 
+  def zakat_nisab_wait_reason(evaluation)
+    state = case evaluation.data_status
+    when :updating then :balances
+    when :failed, :stale then :sync
+    else
+      if !evaluation.nisab.ready?
+        evaluation.nisab.status
+      elsif evaluation.needs_rate_series?
+        :history
+      elsif evaluation.result.verdict == :updating
+        :rates
+      else
+        :review
+      end
+    end
+
+    t("zakat_reports.nisab_comparison.wait.#{state}", date: zakat_gregorian(evaluation.nisab.on))
+  end
+
+  def zakat_nisab_difference_text(base, threshold, currency)
+    difference = (base - threshold).abs
+    precision = zakat_precision(currency)
+    return zakat_amount_text(difference, currency) if zakat_round_amount(difference, precision).nonzero?
+
+    minor_unit = BigDecimal("1") / (10**precision)
+    t("zakat_reports.nisab_comparison.less_than", amount: zakat_amount_text(minor_unit, currency))
+  end
+
   # The eligible base as a percentage of Nisab, cut (not rounded) to one
   # decimal so a base just under Nisab never reads 100%.
   def zakat_nisab_percent(base, nisab)
@@ -302,20 +334,33 @@ module ZakatReportsHelper
   # the report date belongs to (from a month before it to the later of its
   # end and the report date), or the last year read when the Hawl is
   # unknown. nil until the records have been read.
-  HawlChart = Data.define(:data, :rows)
+  HawlChart = Data.define(:data, :rows, :evidence) do
+    def show_wealth? = evidence.in?(%i[full anniversary_only])
+  end
+  HawlChartPoint = Data.define(:date, :net, :debts, :nisab)
 
   def zakat_hawl_chart(evaluation)
     series = evaluation.hawl_series
     return nil if series.empty?
 
-    info = evaluation.hawl_info
+    result = evaluation.result
+    ready = result.comparison != :unavailable
+    info = evaluation.hawl_info if ready
     as_of = @assessment.as_of_date
     from, to = if info
       [ [ info.cycle_start - 30, series.first.date ].max, [ info.due, as_of ].max ]
     else
       [ [ as_of - 365, series.first.date ].max, as_of ]
     end
-    points = series.select { |point| point.date.between?(from, as_of) }
+    points = series.filter_map do |point|
+      next unless point.date.between?(from, as_of)
+
+      if point.date == as_of
+        HawlChartPoint.new(date: point.date, net: result.base, debts: (result.debt_total if ready), nisab: result.nisab_amount || point.nisab)
+      else
+        zakat_chart_day(point, ready: ready)
+      end
+    end
     return nil if points.empty?
 
     data = {
@@ -326,9 +371,11 @@ module ZakatReportsHelper
       markers: zakat_hawl_chart_markers(info, as_of),
       hijri_months: zakat_hijri_months(from, to),
       labels: t("zakat_reports.hawl_chart.js"),
-      aria: t("zakat_reports.hawl_chart.aria", from: zakat_gregorian(from), to: zakat_gregorian(to))
+      aria: t(ready ? "zakat_reports.hawl_chart.aria" : "zakat_reports.hawl_chart.nisab_aria",
+              from: zakat_gregorian(from), to: zakat_gregorian(to))
     }
-    HawlChart.new(data: data, rows: zakat_hawl_chart_rows(points, info, as_of))
+    evidence = ready ? :full : result.verdict
+    HawlChart.new(data: data, rows: zakat_hawl_chart_rows(points, info, as_of), evidence: evidence)
   end
 
   # The same day-by-day chart for one completed Hawl year on Review past
@@ -339,7 +386,18 @@ module ZakatReportsHelper
     return nil if series.empty?
 
     from = [ year.start - 14, series.first.date ].max
-    points = series.select { |point| point.date.between?(from, year.end_on) }
+    # Earlier daily points use the report's debt snapshot. The anniversary
+    # has its own dated debt evaluation and can be established independently.
+    daily_ready = !year.partial? && evaluation.result.comparison != :unavailable
+    points = series.filter_map do |point|
+      next unless point.date.between?(from, year.end_on)
+
+      if point.date == year.end_on && !year.partial?
+        HawlChartPoint.new(date: point.date, net: year.base, debts: year.debts_total, nisab: year.nisab)
+      else
+        zakat_chart_day(point, ready: daily_ready)
+      end
+    end
     return nil if points.empty?
 
     data = {
@@ -353,17 +411,37 @@ module ZakatReportsHelper
       ],
       hijri_months: zakat_hijri_months(from, year.end_on),
       labels: t("zakat_reports.hawl_chart.js"),
-      aria: t("zakat_reports.past_years.chart.aria", from: zakat_gregorian(from), to: zakat_gregorian(year.end_on))
+      aria: t(daily_ready ? "zakat_reports.past_years.chart.aria" : "zakat_reports.hawl_chart.nisab_aria",
+              from: zakat_gregorian(from), to: zakat_gregorian(year.end_on))
     }
     month_ends = points.group_by { |point| [ point.date.year, point.date.month ] }.values.map(&:last)
     rows = (month_ends + points.select { |point| [ year.start, year.end_on ].include?(point.date) }).uniq(&:date).sort_by(&:date)
-    HawlChart.new(data: data, rows: rows)
+    evidence = if daily_ready then :full
+    elsif year.partial? then :year_incomplete
+    else :anniversary_only
+    end
+    HawlChart.new(data: data, rows: rows, evidence: evidence)
+  end
+
+  def zakat_hawl_chart_comparison(point)
+    scope = "zakat_reports.hawl_chart.comparison"
+    return t("#{scope}.unknown") unless point.net && point.nisab
+
+    comparison = point.net <=> point.nisab
+    return t("#{scope}.at") if comparison.zero?
+
+    direction = comparison.negative? ? :below : :above
+    t("#{scope}.#{direction}", amount: zakat_nisab_difference_text(point.net, point.nisab, ZakatAssessment::REPORT_CURRENCY))
   end
 
   private
+    def zakat_chart_day(point, ready:)
+      HawlChartPoint.new(date: point.date, net: (point.net if ready), debts: (point.debts if ready), nisab: point.nisab)
+    end
+
     def zakat_hawl_chart_point(point)
-      { d: point.date.iso8601, w: point.net&.round(3)&.to_f, b: point.debts.round(3).to_f,
-        n: point.nisab&.round(3)&.to_f, h: zakat_hijri(point.date) }
+      { d: point.date.iso8601, w: point.net&.round(3)&.to_f, b: point.debts&.round(3)&.to_f,
+        n: point.nisab&.round(3)&.to_f, h: zakat_hijri(point.date), c: zakat_hawl_chart_comparison(point) }
     end
 
     # The dates marked on the chart, each with its own short date so the

@@ -27,7 +27,7 @@
         <% if info %>
           <% corrected = @assessment.corrected_hawl_due_date(info.cycle_start) %>
           <%= render "zakat_reports/date_input", form: f, attribute: :hawl_due_date, value: corrected,
-                     label: t(".due"), hint: t(".due_hint", date: zakat_date(info.calculated_due)) %>
+                     label: t(".due"), offset_field: :hijri_offset_days, hint: t(".due_hint", date: zakat_date(info.calculated_due)) %>
           <%= hidden_field_tag "zakat_assessment[hawl_due_date_shown]", corrected&.iso8601, id: nil %>
           <% if corrected %>
             <label class="flex items-start gap-3 text-sm text-primary">

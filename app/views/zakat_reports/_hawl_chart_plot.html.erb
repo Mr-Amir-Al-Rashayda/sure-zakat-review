@@ -1,0 +1,40 @@
+<%# locals: (chart:, height:, instructions_id:) %>
+<% translations = "zakat_reports.hawl_chart" %>
+<div class="@container" data-controller="zakat-hawl-chart"
+     data-zakat-hawl-chart-description-value="<%= instructions_id %>"
+     data-zakat-hawl-chart-data-value="<%= chart.data.to_json %>">
+  <div class="w-full <%= height %>" data-zakat-hawl-chart-target="canvas"></div>
+
+  <div class="mt-2 rounded-lg bg-surface-inset p-3" hidden data-zakat-hawl-chart-target="readout" data-testid="zakat-chart-readout">
+    <p class="flex flex-wrap items-baseline gap-x-2">
+      <time class="text-sm font-medium text-primary" data-field="date"></time>
+      <span class="text-xs text-secondary" data-field="hijri"></span>
+    </p>
+    <dl class="mt-2 grid grid-cols-2 gap-2 text-sm @md:grid-cols-3">
+      <div class="min-w-0">
+        <dt class="flex items-center gap-1.5 text-xs text-secondary">
+          <span class="h-0.5 w-3 shrink-0 rounded-full bg-info"></span>
+          <%= t("#{translations}.readout.wealth") %>
+        </dt>
+        <dd class="mt-1 break-words font-medium tabular-nums text-primary privacy-sensitive" data-field="wealth"></dd>
+      </div>
+      <div class="min-w-0">
+        <dt class="flex items-center gap-1.5 text-xs text-secondary">
+          <span class="w-3 shrink-0 border-t-2 border-dashed border-current"></span>
+          <%= t("#{translations}.readout.nisab") %>
+        </dt>
+        <dd class="mt-1 break-words font-medium tabular-nums text-primary" data-field="nisab"></dd>
+      </div>
+      <div class="col-span-2 min-w-0 @md:col-span-1">
+        <dt class="text-xs text-secondary"><%= t("#{translations}.readout.comparison") %></dt>
+        <dd class="mt-1 break-words font-medium tabular-nums text-primary privacy-sensitive" data-field="comparison"></dd>
+      </div>
+    </dl>
+    <p class="mt-2 flex flex-wrap gap-x-3 text-xs text-secondary" data-field="details" hidden>
+      <span class="privacy-sensitive" data-field="debts"></span>
+      <span data-field="hawl"></span>
+    </p>
+  </div>
+  <div class="sr-only privacy-sensitive" role="status" data-zakat-hawl-chart-target="announcement"></div>
+  <p id="<%= instructions_id %>" class="mt-2 text-xs text-secondary"><%= t("#{translations}.keyboard") %></p>
+</div>

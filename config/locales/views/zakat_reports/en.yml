@@ -257,24 +257,32 @@ en:
         dar_al_ifta_1447: Palestinian Dar al-Ifta
     nisab_comparison:
       heading: Nisab
-      definition: The minimum wealth threshold for Zakat.
-      above: Above Nisab
+      definition: Minimum wealth threshold for Zakat
+      how: How it works
+      explanation: The difference shows how far your wealth is above or below Nisab. Your Zakat amount is calculated separately.
+      above: Above Nisab by
       at: At Nisab
-      below: Below Nisab
-      unavailable: Comparison unavailable
-      not_known: Not known yet
+      match: Exact match
+      below: Below Nisab by
+      less_than: less than %{amount}
       figures:
         eligible: Eligible wealth
+        after_debts: After due debts
+        estimated: Estimated Nisab
         threshold: Nisab threshold
-      gap:
-        above: "Above Nisab by %{amount}"
-        below: "Short of Nisab by %{amount}"
       share_of_threshold: "%{percent}% of Nisab"
+      wait:
+        balances: Updating account balances before comparing your wealth with Nisab.
+        sync: Balances are out of date. Sync the affected accounts to compare your wealth with Nisab.
+        history: Waiting for historical rates before comparing your wealth with Nisab.
+        rates: Waiting for the exchange rates for %{date}.
+        pending: Fetching the gold price for %{date}.
+        missing: No gold price is available for %{date}. Sure cannot estimate Nisab yet.
+        review: Comparison unavailable. Review the missing details in the report above.
       source:
-        gold: Gold-based estimate · %{date} · 85 g × %{price} per gram
+        basis: "%{grams} g of fine gold · %{date}"
+        gold: Gold-based estimate · %{date} · %{grams} g × %{price} per gram
         published: Published by Dar al-Ifta
-        pending: Getting the gold price…
-        missing: No dated gold price for this date yet.
         reference: Dar al-Ifta announced %{amount} for this season. This report uses the gold price to estimate Nisab.
     hawl_timeline:
       heading: Hawl
@@ -398,7 +406,7 @@ en:
         heading: Your wealth against Nisab that year
         started: Hawl began
         completed: Year completed
-        aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. Open the table below for figures on key dates.
+        aria: Chart of your eligible wealth against Nisab from %{from} to %{to}. Open the table below for figures on key dates.
       payments:
         progress: "%{percent}% paid"
         basis_estimate: Payment progress and remaining balance use your personal estimate.
@@ -423,14 +431,19 @@ en:
     hawl_chart:
       heading: Your wealth against Nisab, day by day
       subheading: Your eligible wealth after debts, compared with the minimum threshold (Nisab) each day.
-      aria: Chart of your Zakatable wealth against Nisab from %{from} to %{to}. Open the table below for figures on key dates.
+      aria: Chart of your eligible wealth against Nisab from %{from} to %{to}. Open the table below for figures on key dates.
+      nisab_aria: Chart of available dated figures from %{from} to %{to}. Open the table below for figures on key dates.
+      evidence:
+        review_needed: Review the missing details above to see eligible wealth and comparisons. Dated Nisab is shown where available.
+        updating: Eligible wealth and comparisons will be available once the report is ready. Dated Nisab is shown where available.
+        year_incomplete: The records for this year are incomplete. Dated Nisab is shown where available.
+        anniversary_only: Eligible wealth is available for the year’s end date. Review the main report to see daily comparisons.
       legend:
-        wealth: Your Zakatable wealth
+        wealth: Eligible wealth
         nisab: Nisab
         below: Short of Nisab
-        hawl: Hawl year, in Hijri months
-      keyboard: Focus the chart and use the arrow keys to explore dates. The table shows figures for key dates.
-      below_note: Dipping below Nisab during the year does not restart the Hawl; only reaching zero does.
+      keyboard: Hover, tap, or use the arrow keys when the chart is focused to explore dates.
+      below_note: Sure tracks the Hawl using wealth before debts. It restarts the count only if that wealth reaches zero.
       markers:
         reached: Reached Nisab
         anniversary: Hawl year starts
@@ -445,9 +458,15 @@ en:
         nisab: Nisab
         debts: Debts due
         compared: Against Nisab
-        above: Above by %{amount}
-        below: Below by %{amount}
+      comparison:
+        above: Above Nisab by %{amount}
+        below: Below Nisab by %{amount}
+        at: At Nisab
         unknown: Not known
+      readout:
+        wealth: Eligible wealth
+        nisab: Nisab
+        comparison: Comparison
       hijri_short:
         muharram: Muh
         safar: Saf
@@ -462,13 +481,11 @@ en:
         dhu_al_qidah: Dhu Q
         dhu_al_hijjah: Dhu H
       js:
-        wealth: Your wealth
+        wealth: Eligible wealth
         nisab: Nisab
-        above: Above Nisab by
-        below: Below Nisab by
         not_known: Not known for this day
         debts: Debts due
-        day_of_hawl: Day %{day} of %{days} of the Hawl
+        day_of_hawl: "%{day} of %{days} Hawl days elapsed"
         hijri: Hijri
     explanation_item:
       unknown: Not known yet
@@ -535,6 +552,8 @@ en:
         set_hawl_date: "Set report date to %{date}"
       estimate_details: Why this is an estimate
       inputs: See inputs and sources
+      question_context: Use the official Palestinian Dar al-Ifta form for questions about your specific situation.
+      ask_question: Ask a Zakat question
       counted_heading: Each account, asset and debt
       groups:
         cash: Cash
@@ -590,6 +609,9 @@ en:
       month: Month
       year: Year (AH)
       invalid: That isn't a valid date.
+      pending: Checking the date…
+      unavailable: Couldn't check the date. Try switching calendars again.
+      out_of_range: This date is outside the range Sure can show in both calendars.
     calendar:
       gregorian_months:
       - January
@@ -785,20 +807,25 @@ en:
           gold: Price per gram in JOD (optional)
           silver: Price per gram in JOD
         metal_price_on: Date of that price
+        metal_price_hint:
+          gold: Leave the price per gram blank to use the published gold price for the date.
+          silver: Enter your price per gram and the date it applies to.
+        metal_rule_title: How metal is treated for Zakat
         metal_rule:
-          gold: Gold's own Nisab is 85 g of pure gold (Israa 116, p. 55). Gold kept as savings is added to your money and compared with the gold-based Nisab (Fatawa vol. 6, p. 65). Leave the price blank to use the day's published gold price.
+          gold: Gold's own Nisab is 85 g of pure gold (Israa 116, p. 55). Gold kept as savings is added to your money and compared with the gold-based Nisab (Fatawa vol. 6, p. 65).
           silver: Silver's own Nisab is 595 g of pure silver (Israa 116, p. 55). It is added to your money and compared with the gold-based Nisab; if your silver alone reaches 595 g while your total does not, the report asks for review.
       new:
         title: Add asset
         subtitle: What would you like to add?
         errors_title: Please check these details
+        account_impact: Adding this asset creates a Sure account that contributes to net worth. Your household’s account-sharing settings apply.
         name: Name
         value: Your estimated price
         value_hint: What you think it would sell for on this date. Sure never estimates the price for you; this figure is yours.
         currency: Currency
         valued_on: Value on
-        metal_value: Value (optional)
-        metal_value_hint: Leave blank to work it out from the weight and price.
+        metal_value: Sure account value in JOD (optional)
+        metal_value_hint: This is the opening value for net worth. Leave it blank to use the metal’s weight, purity, and price. For metals that count toward Zakat, the report values your share of the pure metal using its dated price.
         head_count: Number of animals
         share_percent: My share (%)
         change_kind: Choose another type

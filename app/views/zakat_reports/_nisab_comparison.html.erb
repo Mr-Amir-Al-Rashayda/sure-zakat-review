@@ -1,61 +1,89 @@
 <%# locals: (evaluation:, result:) %>
 <% nisab = evaluation.nisab %>
-<% currency = ZakatAssessment::REPORT_CURRENCY %>
-<% base = result.base %>
-<% threshold = nisab.amount %>
+<% currency = result.currency %>
 <% comparison = result.comparison %>
-<% percent = (base * 100 / threshold).floor if base && threshold&.positive? %>
-<%= render DS::Card.new(class: "gap-3", id: "zakat-nisab", data: { testid: "zakat-nisab" }) do %>
-  <div class="space-y-1">
-    <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
-    <p class="text-sm text-secondary"><%= t(".definition") %></p>
-  </div>
+<% ready = comparison != :unavailable %>
+<%= render DS::Card.new(class: "@container min-w-0 gap-3", id: "zakat-nisab",
+                        data: { testid: "zakat-nisab", controller: "zakat-nisab", action: "turbo:morph@document->zakat-nisab#refresh" }) do %>
+  <%= render DS::Disclosure.new(variant: :inline, id: "zakat-nisab-help",
+                                summary_class: "list-none cursor-pointer focus-ring rounded-md",
+                                body_class: "mt-2 space-y-1 text-sm text-secondary",
+                                data: { action: "turbo:before-morph-attribute->zakat-nisab#keepOpen" }) do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 class="text-base font-medium text-primary"><%= t(".heading") %></h2>
+          <span class="flex items-center gap-1 py-1 text-sm font-medium text-secondary">
+            <%= t(".how") %>
+            <%= disclosure_chevron %>
+          </span>
+        </div>
+        <p class="text-sm text-secondary"><%= t(".definition") %></p>
+      </div>
+    <% end %>
+    <p><%= t(".explanation") %></p>
+    <% if nisab.estimated? %>
+      <p data-testid="zakat-nisab-formula"><%= t(".source.gold", date: zakat_short_date(nisab.gold_quote.quoted_on),
+                                                  grams: ZakatAssessment::Nisab::GOLD_GRAMS, price: zakat_amount_text(nisab.gold_price_per_gram, currency)) %></p>
+    <% end %>
+    <% if ready %>
+      <p class="privacy-sensitive" data-testid="zakat-nisab-percent"><%= t(".share_of_threshold", percent: number_with_delimiter((result.base * 100 / nisab.amount).floor)) %></p>
+    <% end %>
+  <% end %>
 
-  <p class="<%= class_names("flex items-center gap-2 text-sm font-medium", comparison.in?(%i[above at]) ? "text-success" : "text-primary") %>" data-testid="zakat-comparison">
-    <%= icon({ above: "circle-check", at: "circle-check", below: "circle-minus" }.fetch(comparison, "circle-dashed"), size: "sm", color: "current") %>
-    <%= t(".#{comparison}") %>
-  </p>
-  <% if threshold || base %>
-    <dl class="space-y-1.5 text-sm" data-testid="zakat-nisab-figures">
-      <% if base %>
-        <div class="flex flex-wrap items-baseline justify-between gap-x-3" data-testid="zakat-nisab-eligible">
-          <dt class="text-secondary"><%= t(".figures.eligible") %></dt>
-          <dd class="font-medium tabular-nums text-primary privacy-sensitive"><%= zakat_amount_text(base, currency) %></dd>
+  <% if nisab.ready? %>
+    <dl class="space-y-3 text-sm text-primary" data-testid="zakat-nisab-figures">
+      <% if ready %>
+        <div class="relative flex flex-wrap items-baseline justify-between gap-x-2 @xs:ps-11" data-testid="zakat-nisab-eligible">
+          <dt>
+            <span class="absolute start-0 top-1 hidden @xs:block"><%= render DS::FilledIcon.new(variant: :container, icon: "wallet") %></span>
+            <%= t(".figures.eligible") %>
+          </dt>
+          <dd class="ms-auto break-words font-medium tabular-nums privacy-sensitive @xs:text-base"><%= zakat_amount_text(result.base, currency) %></dd>
+          <dd class="w-full text-xs text-secondary"><%= t(".figures.after_debts") %></dd>
         </div>
       <% end %>
-      <% if threshold %>
-        <div class="flex flex-wrap items-baseline justify-between gap-x-3" data-testid="zakat-nisab-amount">
-          <dt class="text-secondary"><%= t(".figures.threshold") %></dt>
-          <dd class="font-medium tabular-nums text-primary"><%= zakat_amount_text(threshold, currency) %></dd>
-        </div>
-      <% end %>
+      <div class="relative flex flex-wrap items-baseline justify-between gap-x-2 @xs:ps-11" data-testid="zakat-nisab-amount">
+        <dt>
+          <span class="absolute start-0 top-1 hidden @xs:block"><%= render DS::FilledIcon.new(variant: :container, icon: "coins") %></span>
+          <%= t(nisab.estimated? ? ".figures.estimated" : ".figures.threshold") %>
+        </dt>
+        <dd class="ms-auto break-words font-medium tabular-nums @xs:text-base"><%= zakat_amount_text(nisab.amount, currency) %></dd>
+        <dd class="w-full text-xs text-secondary" data-testid="zakat-nisab-source">
+          <% if nisab.published? %>
+            <%= t(".source.published") %> · <%= zakat_external_link(zakat_short_date(nisab.publication.published_on), nisab.publication.url) %>
+          <% else %>
+            <%= t(".source.basis", grams: ZakatAssessment::Nisab::GOLD_GRAMS, date: zakat_gregorian(nisab.gold_quote.quoted_on)) %>
+          <% end %>
+        </dd>
+      </div>
     </dl>
   <% end %>
 
-  <% if percent %>
-    <p class="text-sm text-secondary privacy-sensitive" data-testid="zakat-nisab-difference">
-      <% if comparison != :at %>
-        <%= t(comparison == :below ? ".gap.below" : ".gap.above", amount: zakat_amount_text((base - threshold).abs, currency)) %>
-        <span aria-hidden="true">·</span>
-      <% end %>
-      <span data-testid="zakat-nisab-percent"><%= t(".share_of_threshold", percent: number_with_delimiter(percent)) %></span>
-    </p>
-  <% end %>
-
-  <p class="text-xs text-secondary" data-testid="zakat-nisab-source">
-    <% case (nisab.ready? ? nisab.kind : nisab.status) %>
-    <% when :published %>
-      <%= t(".source.published") %> · <%= zakat_external_link(zakat_short_date(nisab.publication.published_on), nisab.publication.url) %>
-    <% when :gold_estimate %>
-      <span data-testid="zakat-nisab-formula"><%= t(".source.gold", date: (nisab.gold_quote&.quoted_on ? zakat_short_date(nisab.gold_quote.quoted_on) : t(".not_known")),
-                   price: (nisab.gold_price_per_gram ? zakat_amount_text(nisab.gold_price_per_gram, currency) : t(".not_known"))) %></span>
-    <% when :pending %>
-      <%= t(".source.pending") %>
+  <div id="zakat-nisab-status" role="status" aria-atomic="true" class="<%= "-mx-2 @xs:-mx-3" if ready %>" data-testid="zakat-comparison">
+    <% if ready %>
+      <div class="<%= class_names("flex flex-wrap items-center justify-between gap-1 rounded-lg px-2 py-3 text-sm font-medium text-primary @xs:px-3",
+                                  comparison == :below ? "bg-surface-inset" : "bg-success/10") %>"
+           data-zakat-nisab-target="result" data-testid="zakat-nisab-difference">
+        <span class="flex items-center gap-1.5">
+          <%= icon({ above: "circle-check", at: "circle-equal", below: "circle-minus" }.fetch(comparison),
+                   size: "sm", color: "current", class: comparison == :below ? "text-secondary" : "text-success") %>
+          <%= t(".#{comparison}") %>
+        </span>
+        <% if comparison == :at %>
+          <span class="ms-auto"><%= t(".match") %></span>
+        <% else %>
+          <span class="ms-auto break-words tabular-nums privacy-sensitive @xs:text-lg"><%= zakat_nisab_difference_text(result.base, nisab.amount, currency) %></span>
+        <% end %>
+      </div>
     <% else %>
-      <%= t(".source.missing") %>
+      <p class="flex items-start gap-2 text-sm text-secondary">
+        <%= icon(result.verdict == :updating ? "loader-circle" : "circle-dashed", size: "sm", class: "mt-0.5 shrink-0") %>
+        <%= zakat_nisab_wait_reason(evaluation) %>
+      </p>
     <% end %>
-  </p>
-  <% if nisab.reference && nisab.kind != :published %>
+  </div>
+  <% if nisab.reference && !nisab.published? %>
     <p class="text-xs text-secondary" data-testid="zakat-nisab-reference">
       <%= t(".source.reference", amount: zakat_amount_text(nisab.reference.amount, nisab.reference.currency)) %>
       · <%= zakat_external_link(zakat_short_date(nisab.reference.published_on), nisab.reference.url) %>

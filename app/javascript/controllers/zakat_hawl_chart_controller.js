@@ -1,13 +1,9 @@
 import { Controller } from "@hotwired/stimulus";
 import * as d3 from "d3";
-import {
-  CHART_TOOLTIP_CLASSES,
-  CHART_TOOLTIP_CONTEXT_CLASSES,
-  CHART_TOOLTIP_VALUE_CLASSES,
-} from "utils/chart_tooltip";
 
 const parseDate = d3.timeParse("%Y-%m-%d");
 const formatDate = d3.timeFormat("%-d %B %Y");
+const formatDateKey = d3.timeFormat("%Y-%m-%d");
 const amountFormat = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 3,
   maximumFractionDigits: 3,
@@ -22,23 +18,17 @@ const SURFACE = "var(--color-container)";
 // own line), and the band of Hijri months below it. When they don't all
 // fit side by side there, they move to a compact key above the chart
 // (KEY_LINE high per line), each with a sample of its line.
-const LABEL_ROW = 28;
+const LABEL_ROW = 17;
 const KEY_LINE = 16;
 const KEY_SAMPLE = 16;
 const LABEL_FONT_SIZE = 11;
 const AXIS_BAND = 22;
 const HIJRI_BAND = 18;
 
-// The Zakat report's day-by-day chart: the user's Zakatable wealth (a line
-// with a light wash) against each day's Nisab (a smooth line), on one JOD
-// axis. On days below Nisab the shortfall between the two is shaded; the
-// Hawl's start, the report date and
-// its completion are marked; Hijri months run under the Gregorian axis, the
-// Hawl year's months filled. Hover, touch or the arrow keys move a
-// crosshair with the figures for that day. The figures are also in the table
-// rendered under the chart, so nothing here is the only way to read them.
+// Daily eligible wealth and Nisab share the same scale. A guide links each
+// selected date to the readout below the plot, and the table lists key dates.
 export default class extends Controller {
-  static targets = ["canvas"];
+  static targets = ["canvas", "readout", "announcement"];
   static values = { data: Object, description: String };
 
   connect() {
@@ -73,8 +63,6 @@ export default class extends Controller {
     this._observer = null;
     clearTimeout(this._timer);
     document.removeEventListener("turbo:morph", this._onMorph);
-    this._tooltip?.remove();
-    this._tooltip = null;
   }
 
   dataValueChanged() {
@@ -89,23 +77,9 @@ export default class extends Controller {
       debts: p.b || 0,
       nisab: p.n,
       hijri: p.h,
+      comparison: p.c,
     }));
     if (points.length === 0) return null;
-
-    // The line is drawn through each day's 7-day centred average of the
-    // Nisab, so day-to-day moves in the gold price read as a trend. The
-    // readout and the table keep each day's exact figure.
-    for (const [index, point] of points.entries()) {
-      if (point.nisab == null) {
-        point.nisabLine = null;
-        continue;
-      }
-      const nearby = points
-        .slice(Math.max(0, index - 3), index + 4)
-        .map((p) => p.nisab)
-        .filter((value) => value != null);
-      point.nisabLine = d3.mean(nearby);
-    }
 
     return {
       points,
@@ -135,18 +109,18 @@ export default class extends Controller {
   _draw() {
     const canvas = this.canvasTarget;
     canvas.replaceChildren();
-    this._tooltip?.remove();
-    this._tooltip = null;
+    this.readoutTarget.hidden = true;
 
     const data = this._prepare();
     const width = canvas.clientWidth;
     if (!data || width === 0) return;
 
     const compact = width < 520;
+    const showHijri = !compact && data.months.length > 0;
     const margin = {
-      top: 40,
+      top: 26,
       right: compact ? 8 : 16,
-      bottom: AXIS_BAND + HIJRI_BAND + 8,
+      bottom: AXIS_BAND + (showHijri ? HIJRI_BAND : 0) + 4,
       left: 44,
     };
     const height = canvas.clientHeight || 304;
@@ -172,21 +146,24 @@ export default class extends Controller {
       .attr("width", width)
       .attr("height", height)
       .attr("viewBox", `0 0 ${width} ${height}`)
-      .attr("class", "block font-sans text-secondary overflow-visible focus-ring")
+      .attr(
+        "class",
+        "block font-sans text-secondary overflow-visible focus-ring",
+      )
       .attr("role", "img")
       .attr("aria-label", data.aria || "")
       .attr("aria-describedby", this.descriptionValue || null)
       .attr("tabindex", 0);
 
-    this._drawGrid(svg, y, margin, width);
+    this._drawGrid(svg, y, margin, width, data.currency);
     this._drawSeries(svg, data, x, y, plotBottom);
     this._drawMarkers(svg, data, x, y, plotBottom, markerLayout);
     this._drawAxis(svg, x, plotBottom, compact);
-    this._drawHijri(svg, data, x, plotBottom, margin);
+    if (showHijri) this._drawHijri(svg, data, x, plotBottom, margin);
     this._drawInteraction(svg, data, x, y, margin, plotBottom, width);
   }
 
-  _drawGrid(svg, y, margin, width) {
+  _drawGrid(svg, y, margin, width, currency) {
     const ticks = y.ticks(4);
     const compactTicks = ticks[ticks.length - 1] >= 10000;
     const format = (v) => {
@@ -197,6 +174,14 @@ export default class extends Controller {
     };
 
     const grid = svg.append("g").attr("aria-hidden", "true");
+    grid
+      .append("text")
+      .attr("x", margin.left - 8)
+      .attr("y", margin.top - 10)
+      .attr("text-anchor", "end")
+      .attr("fill", "currentColor")
+      .attr("font-size", 10)
+      .text(currency);
     grid
       .selectAll("line")
       .data(ticks)
@@ -239,7 +224,7 @@ export default class extends Controller {
       .append("path")
       .datum(points)
       .attr("fill", WEALTH_COLOR)
-      .attr("fill-opacity", 0.1)
+      .attr("fill-opacity", 0.05)
       .attr(
         "d",
         d3
@@ -250,17 +235,6 @@ export default class extends Controller {
           .y0(plotBottom)
           .y1((p) => y(Math.max(0, p.wealth))),
       );
-    // The Nisab as one smooth line (each day's 7-day average, see
-    // _prepare) through the middle of each day, held flat to both ends.
-    const middle = (date) =>
-      x(date) + (x(d3.timeDay.offset(date, 1)) - x(date)) / 2;
-    const nisabPoints = [
-      { px: x(data.points[0].date), nisab: data.points[0].nisabLine },
-      ...data.points.map((p) => ({ px: middle(p.date), nisab: p.nisabLine })),
-      { px: x(points[points.length - 1].date), nisab: last.nisabLine },
-    ];
-    const nisabCurve = d3.curveMonotoneX;
-
     // The shortfall: between the wealth line and the Nisab line, only on
     // days the money was really below that day's Nisab (and not all gone).
     // A day after such a run closes its last step.
@@ -290,7 +264,7 @@ export default class extends Controller {
       );
     series
       .append("path")
-      .datum(nisabPoints)
+      .datum(points)
       .attr("clip-path", `url(#${clipId})`)
       .attr("fill", BELOW_COLOR)
       .attr("fill-opacity", 0.35)
@@ -299,8 +273,8 @@ export default class extends Controller {
         d3
           .area()
           .defined(hasNisab)
-          .curve(nisabCurve)
-          .x((p) => p.px)
+          .curve(d3.curveStepAfter)
+          .x((p) => x(p.date))
           .y0(plotBottom)
           .y1((p) => y(p.nisab)),
       );
@@ -323,11 +297,12 @@ export default class extends Controller {
       );
     series
       .append("path")
-      .datum(nisabPoints)
-      .attr("class", "text-primary")
+      .datum(points)
+      .attr("class", "text-secondary")
       .attr("fill", "none")
       .attr("stroke", "currentColor")
-      .attr("stroke-width", 2)
+      .attr("stroke-width", 1.5)
+      .attr("stroke-dasharray", "4 3")
       .attr("stroke-linejoin", "round")
       .attr("stroke-linecap", "round")
       .attr(
@@ -335,8 +310,8 @@ export default class extends Controller {
         d3
           .line()
           .defined(hasNisab)
-          .curve(nisabCurve)
-          .x((p) => p.px)
+          .curve(d3.curveStepAfter)
+          .x((p) => x(p.date))
           .y((p) => y(p.nisab)),
       );
   }
@@ -417,21 +392,27 @@ export default class extends Controller {
       }
       placed.push({ ...item, anchor, left, right });
     }
-    if (fits) return { mode: "inline", top: 36, items: placed };
+    if (fits) return { mode: "inline", top: 26, items: placed };
 
     let cursor = 0;
     let line = 0;
     const keyed = items.map((item) => {
       const itemWidth = KEY_SAMPLE + 6 + item.textWidth;
-      if (cursor > 0 && cursor + itemWidth > width) {
+      const separateDate = item.when && itemWidth > width - 4;
+      if (cursor > 0 && (separateDate || cursor + itemWidth > width - 4)) {
         line += 1;
         cursor = 0;
       }
-      const placedItem = { ...item, kx: cursor, line };
-      cursor += itemWidth + 16;
+      const placedItem = { ...item, kx: cursor, line, separateDate };
+      if (separateDate) {
+        line += 2;
+      } else {
+        cursor += itemWidth + 16;
+      }
       return placedItem;
     });
-    return { mode: "key", top: (line + 1) * KEY_LINE + 14, items: keyed };
+    const lines = line + (cursor > 0 ? 1 : 0);
+    return { mode: "key", top: lines * KEY_LINE + 22, items: keyed };
   }
 
   // A line per marked date at its true position, its label above it or in
@@ -467,15 +448,22 @@ export default class extends Controller {
           .text(item.text);
       } else {
         const baseline = item.line * KEY_LINE + 12;
+        const textX = item.kx + KEY_SAMPLE + 6;
         styleLine(group.append("line"), style)
           .attr("x1", item.kx)
           .attr("x2", item.kx + KEY_SAMPLE)
           .attr("y1", baseline - 4)
           .attr("y2", baseline - 4);
         styleText(group.append("text"), style)
-          .attr("x", item.kx + KEY_SAMPLE + 6)
+          .attr("x", textX)
           .attr("y", baseline)
-          .text(item.text);
+          .text(item.separateDate ? item.label : item.text);
+        if (item.separateDate) {
+          styleText(group.append("text"), style)
+            .attr("x", textX)
+            .attr("y", baseline + KEY_LINE)
+            .text(item.when);
+        }
       }
 
       styleLine(group.append("line"), style)
@@ -525,11 +513,10 @@ export default class extends Controller {
       );
   }
 
-  // One block per Hijri month under the Gregorian axis, with its short name
-  // when it fits and its full name on hover; the Hawl year's months filled.
+  // A secondary calendar axis. Full Hijri dates are available in the readout.
   _drawHijri(svg, data, x, plotBottom, margin) {
     const top = plotBottom + AXIS_BAND;
-    const band = svg.append("g");
+    const band = svg.append("g").attr("aria-hidden", "true");
     band
       .append("text")
       .attr("x", margin.left - 8)
@@ -540,51 +527,41 @@ export default class extends Controller {
       .attr("font-size", 10)
       .text(data.labels.hijri || "");
 
-    const inHawl = (m) =>
-      data.hawl && m.to >= data.hawl.start && m.from < data.hawl.due;
-
     for (const month of data.months) {
-      const x0 = x(month.from) + 1;
-      const x1 = x(d3.timeDay.offset(month.to, 1)) - 1;
-      const blockWidth = x1 - x0;
-      if (blockWidth <= 0) continue;
+      const left = x(month.from);
+      const right = x(d3.timeDay.offset(month.to, 1));
+      const monthWidth = right - left;
+      if (monthWidth <= 0) continue;
 
-      const block = band.append("g");
-      block.append("title").text(month.name);
-      block
-        .append("rect")
-        .attr("x", x0)
-        .attr("y", top)
-        .attr("width", blockWidth)
-        .attr("height", HIJRI_BAND)
-        .attr("rx", 3)
-        .attr(
-          "fill",
-          inHawl(month)
-            ? "var(--color-gray-400)"
-            : "var(--color-surface-inset)",
-        )
-        .attr("fill-opacity", inHawl(month) ? 0.5 : 1);
-      const label = block
+      const tick = band.append("g");
+      tick.append("title").text(month.name);
+      tick
+        .append("line")
+        .attr("x1", left)
+        .attr("x2", left)
+        .attr("y1", top + 2)
+        .attr("y2", top + HIJRI_BAND - 2)
+        .attr("stroke", GRID_COLOR);
+      const label = tick
         .append("text")
-        .attr("x", x0 + blockWidth / 2)
+        .attr("x", left + monthWidth / 2)
         .attr("y", top + HIJRI_BAND / 2)
         .attr("dy", "0.32em")
         .attr("text-anchor", "middle")
-        .attr("class", "text-primary")
         .attr("fill", "currentColor")
         .attr("font-size", 10)
         .text(month.short);
-      if (label.node().getComputedTextLength() + 6 > blockWidth) label.remove();
+      if (label.node().getComputedTextLength() + 6 > monthWidth) label.remove();
     }
   }
 
   _drawInteraction(svg, data, x, y, margin, plotBottom, width) {
-    const tooltip = document.createElement("div");
-    tooltip.className = `${CHART_TOOLTIP_CLASSES} hidden`;
-    tooltip.style.top = `${margin.top}px`;
-    this.element.appendChild(tooltip);
-    this._tooltip = tooltip;
+    const fields = Object.fromEntries(
+      Array.from(
+        this.readoutTarget.querySelectorAll("[data-field]"),
+        (field) => [field.dataset.field, field],
+      ),
+    );
 
     const guide = svg
       .append("g")
@@ -612,15 +589,35 @@ export default class extends Controller {
       .attr("stroke-width", 2);
 
     const bisect = d3.bisector((p) => p.date).center;
-    let index = data.points.length - 1;
+    const lastIndex = data.points.length - 1;
+    const reportIndex = bisect(data.points, data.asOf);
+    let selectedIndex = reportIndex;
+    let displayedIndex;
 
-    const show = (i) => {
-      index = Math.max(0, Math.min(data.points.length - 1, i));
+    const show = (i, { showGuide = true, announce = false } = {}) => {
+      const index = Math.max(0, Math.min(lastIndex, i));
+      if (displayedIndex !== index) {
+        this._fillReadout(fields, data.points[index], data);
+        displayedIndex = index;
+      }
+      guide.style("display", showGuide ? null : "none");
+      if (announce) {
+        this.announcementTarget.textContent = [
+          fields.date.textContent,
+          fields.hijri.textContent,
+          `${data.labels.wealth}: ${fields.wealth.textContent}`,
+          `${data.labels.nisab}: ${fields.nisab.textContent}`,
+          fields.comparison.textContent,
+        ]
+          .filter(Boolean)
+          .join(". ");
+      }
+      if (!showGuide) return index;
+
       const point = data.points[index];
       const px =
         x(point.date) +
         (x(d3.timeDay.offset(point.date, 1)) - x(point.date)) / 2;
-      guide.style("display", null);
       guide.select("line").attr("x1", px).attr("x2", px);
       wealthDot
         .attr("cx", px)
@@ -628,19 +625,21 @@ export default class extends Controller {
         .style("display", point.wealth == null ? "none" : null);
       nisabDot
         .attr("cx", px)
-        .attr("cy", point.nisabLine == null ? -99 : y(point.nisabLine))
-        .style("display", point.nisabLine == null ? "none" : null);
+        .attr("cy", point.nisab == null ? -99 : y(point.nisab))
+        .style("display", point.nisab == null ? "none" : null);
+      return index;
+    };
+    const indexAt = (event) =>
+      bisect(data.points, d3.timeDay.floor(x.invert(d3.pointer(event)[0])));
+    const restoreSelection = () => {
+      const focused = document.activeElement === svg.node();
+      show(selectedIndex, {
+        showGuide: focused || selectedIndex !== reportIndex,
+      });
+    };
 
-      this._fillTooltip(point, data);
-      tooltip.classList.remove("hidden");
-      const tipWidth = tooltip.offsetWidth;
-      const left = px + 12 + tipWidth > width ? px - 12 - tipWidth : px + 12;
-      tooltip.style.left = `${Math.max(0, left)}px`;
-    };
-    const hide = () => {
-      guide.style("display", "none");
-      tooltip.classList.add("hidden");
-    };
+    show(reportIndex, { showGuide: false });
+    this.readoutTarget.hidden = false;
 
     svg
       .append("rect")
@@ -650,15 +649,15 @@ export default class extends Controller {
       .attr("height", plotBottom - margin.top)
       .attr("fill", "transparent")
       .style("touch-action", "pan-y")
-      .on("pointermove pointerdown", (event) => {
-        const [mx] = d3.pointer(event);
-        show(bisect(data.points, x.invert(mx)));
+      .on("pointermove", (event) => show(indexAt(event)))
+      .on("pointerup", (event) => {
+        selectedIndex = show(indexAt(event), { announce: true });
       })
-      .on("pointerleave", hide);
+      .on("pointerleave pointercancel", restoreSelection);
 
     svg
-      .on("focus", () => show(index))
-      .on("blur", hide)
+      .on("focus", () => show(selectedIndex, { announce: true }))
+      .on("blur", restoreSelection)
       .on("keydown", (event) => {
         const steps = {
           ArrowLeft: -1,
@@ -667,79 +666,45 @@ export default class extends Controller {
           PageDown: 30,
         };
         if (event.key in steps) {
-          show(index + steps[event.key] * (event.shiftKey ? 7 : 1));
+          selectedIndex += steps[event.key] * (event.shiftKey ? 7 : 1);
         } else if (event.key === "Home") {
-          show(0);
+          selectedIndex = 0;
         } else if (event.key === "End") {
-          show(data.points.length - 1);
+          selectedIndex = lastIndex;
         } else {
           return;
         }
+        selectedIndex = show(selectedIndex, { announce: true });
         event.preventDefault();
       });
   }
 
-  // Text goes in with textContent: nothing here is parsed as HTML.
-  _fillTooltip(point, data) {
-    const tooltip = this._tooltip;
+  _fillReadout(fields, point, data) {
     const labels = data.labels;
-    const amount = (value) => `${amountFormat.format(value)} ${data.currency}`;
-    tooltip.replaceChildren();
-
-    const context = document.createElement("div");
-    context.className = CHART_TOOLTIP_CONTEXT_CLASSES;
-    context.textContent = point.hijri
-      ? `${formatDate(point.date)} · ${point.hijri}`
-      : formatDate(point.date);
-    tooltip.appendChild(context);
-
-    const row = (value, label, key) => {
-      const line = document.createElement("div");
-      line.className = "flex items-center gap-2";
-      const swatch = document.createElement("span");
-      swatch.className = `w-3 shrink-0 ${key}`;
-      const figure = document.createElement("span");
-      figure.className = CHART_TOOLTIP_VALUE_CLASSES;
-      figure.textContent = value == null ? labels.not_known : amount(value);
-      const name = document.createElement("span");
-      name.className = "text-xs text-secondary";
-      name.textContent = label;
-      line.append(swatch, figure, name);
-      tooltip.appendChild(line);
-    };
-    row(point.wealth, labels.wealth, "h-0.5 rounded-full bg-blue-500");
-    row(
-      point.nisab,
-      labels.nisab,
-      "h-0.5 rounded-full bg-current text-primary",
-    );
-    if (point.debts > 0) {
-      const debts = document.createElement("div");
-      debts.className = "text-xs text-secondary";
-      debts.textContent = `${labels.debts}: −${amount(point.debts)}`;
-      tooltip.appendChild(debts);
-    }
-
-    if (point.wealth != null && point.nisab != null) {
-      const gap = point.wealth - point.nisab;
-      const status = document.createElement("div");
-      status.className = "mt-1 text-xs text-secondary";
-      status.textContent = `${gap < 0 ? labels.below : labels.above} ${amount(Math.abs(gap))}`;
-      tooltip.appendChild(status);
-    }
-
+    const amount = (value) =>
+      value == null
+        ? labels.not_known
+        : `${amountFormat.format(value)} ${data.currency}`;
+    fields.date.dateTime = formatDateKey(point.date);
+    fields.date.textContent = formatDate(point.date);
+    fields.hijri.textContent = point.hijri;
+    fields.wealth.textContent = amount(point.wealth);
+    fields.nisab.textContent = amount(point.nisab);
+    fields.comparison.textContent = point.comparison;
+    fields.debts.textContent =
+      point.debts > 0 ? `${labels.debts}: −${amount(point.debts)}` : "";
+    fields.hawl.textContent = "";
     if (
       data.hawl &&
       point.date >= data.hawl.start &&
       point.date <= data.hawl.due
     ) {
       const day = d3.timeDay.count(data.hawl.start, point.date);
-      const hawl = document.createElement("div");
-      hawl.className = "text-xs text-secondary";
-      hawl.textContent = (labels.day_of_hawl || "")
+      fields.hawl.textContent = labels.day_of_hawl
         .replace("%{day}", day)
         .replace("%{days}", data.hawl.days);
-      tooltip.appendChild(hawl);
     }
+    fields.details.hidden =
+      !fields.debts.textContent && !fields.hawl.textContent;
   }
 }
