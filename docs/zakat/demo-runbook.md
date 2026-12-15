@@ -70,7 +70,7 @@ What the generator creates (family "Zakat demo family", timezone Asia/Hebron):
 |---|---|---|
 | 0:00 | Reports → **Zakat** | The seeded report, 29 November 2026 in both calendars. **Review needed** has one row left: confirm the debts. The card bill is already suggested: *Visa card, from Sure, due 25 November 2026, −100.000 JOD*. Click the green **Yes, that's all**. |
 | 0:20 | The result | **Estimated Zakat 356.194 JOD**, and under it what makes it an estimate: the Nisab is estimated from the gold price, and the Hawl completed on 10 November (**View that date**). Partner savings is not listed: sharing is not ownership. |
-| 0:30 | The Nisab card | **Above Nisab**. The **Wealth breakdown** ring: cash 7,347.750 (blue) and assets held for sale 7,000.000 (pink), **201% of Nisab** in the centre. Beside it: debts deducted −100.000, eligible wealth **14,247.750 JOD**, Nisab threshold **7,078.943 JOD**, above Nisab by **7,168.807 JOD**; *Gold-based estimate · 29 Nov 2026*. |
+| 0:30 | The Nisab card | **Eligible wealth 14,247.750 JOD** (*After due debts*) and **Estimated Nisab 7,078.943 JOD** (*85 g of fine gold · 29 November 2026*), then **Above Nisab by 7,168.807 JOD**. Open **How it works**: the explanation, *Gold-based estimate · 29 Nov 2026 · 85 g × 83.282 JOD per gram* and **201% of Nisab**. The 7,000 JOD announcement line is absent: it covers only 23 Feb – 19 Mar 2026. Cash, assets held for sale and debts are itemised under **How this was calculated** (3:10). |
 | 0:40 | **How this was calculated → See inputs and sources**: explain two rows | **Family savings**: "You own 40% of this", 4,000 USD, *1 USD = 0.709 JOD · Palestine Monetary Authority, 29 November 2026*, **1,134.400 JOD**. **Land plot for sale**: "Included because you hold it for resale. You own 50% of this.", your valuation of 14,000 JOD on 1 October 2026, **7,000.000 JOD**; the home and car say "Excluded because you use it personally." |
 | 1:20 | **The backdated change** (second tab) | Current account → new transaction: expense **2,000 JOD**, "Rent (backdated)", dated **15 October 2026** (or import the CSV). Say: this happened six weeks ago and was only recorded today. |
 | 1:50 | Back on the report | **Updating balances** while Sure rebuilds the account's history; the page updates by itself. Then **Estimated Zakat 306.194 JOD**; **How this was calculated** now reads Cash 5,347.750, eligible wealth 12,247.750 JOD. Nothing has to be answered again. |
@@ -120,12 +120,16 @@ uses later quotes.
 
 ## Checks run on this branch
 
-| Check | Result |
-|---|---|
-| Zakat model, controller and request tests, with the demo generator test | 161 runs, 6,928 assertions, 0 failures, 0 errors, 0 skips |
-| Zakat system tests (browser journey, the Nisab ring and How this was calculated (demo-style, below Nisab and incomplete, desktop and phone), the Review past years link, the dated report-date and Hawl-completion markers, charts, phone width; Add cash held elsewhere saved through Sure's Add account flow and back on the report) | 3 runs, 85 assertions, 0 failures, 0 errors, 0 skips |
-| Full Rails suite (`PARALLEL_WORKERS=3`) | 20,404 runs, 128,930 assertions, 0 failures, 0 errors, 9 skips, last run at `778ebaca0`; not rerun since, as asked: only the tests related to each change |
-| RuboCop, erb_lint, Biome, Brakeman | RuboCop: no offenses; erb_lint: no errors in `app/views/zakat_reports`; Biome: the six Zakat controllers are clean (20 upstream controllers this branch doesn't touch have formatter notes); Brakeman: 0 security warnings |
+Local runs on a developer machine on 15 December 2026, each against a fresh
+test database; these are not CI results. The runs overlap, so their totals
+are not added together.
+
+| Check | Scope | Result |
+|---|---|---|
+| Full Rails suite (`bin/rails test`) | Default Rails test suite (`bin/rails test`), excluding browser system tests, on the tree of commit `814331481`, with parallel workers and `TZ=UTC` | 20,469 runs, 129,429 assertions, 0 failures, 0 errors, 22 skips |
+| Zakat browser tests (`test/system/zakat_report_test.rb`) | The Zakat system tests in headless Chrome, on the same application and test code as `814331481`, before its documentation changes | 9 runs, 193 assertions, 0 failures, 0 errors, 0 skips |
+| Focused Zakat tests | The Zakat controller, model and demo-generator tests and the i18n test, on the same tree as the browser tests | 204 runs, 8,034 assertions, 0 failures, 0 errors, 4 skips |
+| Lint and security | RuboCop and erb_lint on the two files that round changed (`test/system/zakat_report_test.rb`, `app/views/zakat_reports/_result.html.erb`); Brakeman on the whole app. Biome was not rerun: that round changed no JavaScript | RuboCop: no offenses; erb_lint: no errors; Brakeman: 0 security warnings (it lists one obsolete ignore entry) |
 
 Regression tests that pin the fixes in this round: a past year with no
 Nisab for its last day is **Needs review** with no amount, never Nothing due
@@ -133,11 +137,11 @@ Nisab for its last day is **Needs review** with no amount, never Nothing due
 year after it is paid; a foreign-currency debt uses each anniversary's rate;
 a year completed before a later depletion is kept; an unknown opening is
 not a verified zero; silver at its own Nisab, a grazing herd and jewelry
-beyond custom put **Review needed** ahead of the headline, naming the asset. Then: gold or silver is left out before it was held, and a price entered for a later date is never used (gold takes the day's published price, silver needs a dated price); the Hawl starts from eligible cash without its bank interest (8,000 with 2,000 of interest is 6,000, below a 7,000 Nisab) and says the interest timing needs review; a corrected completion date is the year's end in past years and its payments move with it; property used for work is not counted; the Nisab card's sentence and two bars, and Review past years once beside the chart, are checked in the browser.
+beyond custom put **Review needed** ahead of the headline, naming the asset. Then: gold or silver is left out before it was held, and a price entered for a later date is never used (gold takes the day's published price, silver needs a dated price); the Hawl starts from eligible cash without its bank interest (8,000 with 2,000 of interest is 6,000, below a 7,000 Nisab) and says the interest timing needs review; a corrected completion date is the year's end in past years and its payments move with it; property used for work is not counted; the Nisab card's figures, comparison and **How it works** percentage (above Nisab, below it and unavailable, and kept open through a refresh), and **Review past years** once in the report header, are checked in the browser.
 
 ```sh
-bin/rails test test/models/zakat_assessment test/models/zakat_assessment_test.rb test/controllers/zakat_reports_controller_test.rb test/models/demo/zakat_history_generator_test.rb
+TZ=UTC bin/rails test                  # full suite without system tests; PARALLEL_WORKERS=3 if a small Docker VM runs out of memory
 bin/rails test test/system/zakat_report_test.rb
-PARALLEL_WORKERS=3 bin/rails test      # full suite; more workers exhausted the 7.6 GiB Docker VM here
-bin/rubocop && bundle exec erb_lint ./app/views/zakat_reports && npx biome check app/javascript/controllers && bin/brakeman --no-pager
+bin/rails test test/controllers/zakat_reports_controller_test.rb test/models/zakat_assessment_test.rb test/models/zakat_assessment test/models/demo/zakat_generator_test.rb test/i18n_test.rb
+bin/rubocop && bundle exec erb_lint ./app/views/zakat_reports && npx biome check app/javascript/controllers && bin/brakeman --no-pager   # wider than the lint run above
 ```

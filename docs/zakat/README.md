@@ -457,24 +457,40 @@ the card; it opens by itself when a partial year asks for an estimate.
 Three visuals sit under the result. Every figure in them is also written
 out (or in a table), so none is only readable from a chart.
 
-**Nisab card.** The status (Above, At or Below Nisab, or Comparison
-unavailable) at the top. Then a segmented ring labelled **Wealth
-breakdown**: each segment is a category's share of what counted before
-debts (cash, gold and silver, assets held for sale; a category with nothing
-in it is left out), and its centre gives eligible wealth after debts as a
-share of the Nisab, cut to a whole percent (*201% of Nisab* in the demo).
-Beside the ring on a wide card, above it on a phone, each category with its
-colour and JOD amount, then **Debts deducted**, **Eligible wealth**,
-**Nisab threshold** and **Above (or Short of) Nisab by**. One line gives
-the threshold's source and date (*Gold-based estimate · 29 Nov 2026 · 85 g
-× 83.282 JOD per gram*, or a publication configured as the threshold); a
-reference such as the 7,000 JOD announcement gets its own line. When the
-comparison isn't available the percentage is blank and the card says what's missing, with
-its fix. Every value in the ring is also written out, and the ring has a
-text alternative. Blue (cash), pink (assets held for sale) and amber (gold
-and silver, a shade darker in dark mode) were checked for colour-blind
-separation and contrast in both themes. There is no way to change the
-Nisab from the card.
+**Nisab card.** The heading **Nisab**, *Minimum wealth threshold for
+Zakat* and a **How it works** toggle. Under them, each figure that is
+available:
+
+- **Eligible wealth** (*After due debts*), the base the comparison uses,
+  shown once the comparison is available.
+- **Estimated Nisab**, or **Nisab threshold** for a publication configured
+  as the threshold, with its basis under it: *85 g of fine gold · 29
+  November 2026* (the gold quote's date), or *Published by Dar al-Ifta* with
+  a dated link.
+- The comparison: **Above Nisab by** or **Below Nisab by** with the
+  difference in JOD, or **At Nisab** · *Exact match*.
+
+**How it works** holds the explanation (the difference shows how far the
+wealth is above or below Nisab; the Zakat amount is calculated separately),
+the gold formula when the Nisab is estimated (*Gold-based estimate · 29 Nov
+2026 · 85 g × 83.282 JOD per gram*) and, when the comparison is available,
+eligible wealth as a share of the Nisab, cut to a whole percent (*201% of
+Nisab* in the demo). The percentage appears only there. Eligible wealth,
+the difference and the percentage follow Sure's privacy mode.
+
+When the comparison is unavailable, the card says why in its place:
+balances are updating or need a sync, historical or exchange rates are on
+their way, the gold price is being fetched (*Fetching the gold price for
+…*) or is missing (*No gold price is available for …*), or *Comparison
+unavailable* with the missing details to review in the report. A Nisab
+amount that is known stays visible.
+
+On a report date the S03 announcement covers (23 Feb – 19 Mar 2026), a
+separate line under the comparison reads *Dar al-Ifta announced 7,000.000
+JOD for this season. This report uses the gold price to estimate Nisab.*,
+with a dated link. It is a reference only: the threshold is still the
+dated fine-gold estimate (§5). There is no way to change the Nisab from the
+card.
 
 **Hawl card.** How far the report date is through the Hijri year (Day N of
 354 or 355), a progress bar, a status badge (In progress, Completes today,
@@ -580,13 +596,34 @@ recomputes a balance or converts one. For each included account, on the date:
 
 Everything for one report is read in one `REPEATABLE READ` snapshot.
 
-**Proving the balances are current** (unchanged from V1,
-`Account::BalanceRevisions`): every balance-affecting write bumps
-`accounts.balance_inputs_revision` in its own transaction (entry callbacks
-and the CSV bulk insert); `Balance::Materializer` stores the revision it
-covered under the account lock; `Account::Syncer` queues one more sync after
-a completed run that missed a write. The report is ready only when every
-included account **and every liability the debts are read from** is covered.
+**Proving the balances are current** (`Account::BalanceRevisions`). Each
+account has two counters. A write that advances
+`accounts.balance_inputs_revision` does so inside its own transaction. Two
+paths do this: the `Entry` callbacks (creating or deleting an entry, or
+changing its amount, currency, date, account or parent entry), and the
+transaction CSV import (`TransactionImport`), whose bulk insert skips those
+callbacks and advances the counter itself. `Balance::Materializer` locks the
+account row, reads the counter, and stores it as
+`balances_materialized_revision` in the transaction that saves the balances.
+
+A forward rebuild with a start date (manual accounts) normally begins from
+the stored balance on the day before. If, under the lock, the revision it
+reads is not yet covered, it replays the account's full history instead,
+and only then records that revision as covered. A write that commits after
+the read stays uncovered, and `Account::Syncer` queues one more sync once
+the run has completed.
+
+The counters show that the stored balances include every write that
+advanced the revision. They do not prove that balances stored earlier were
+right. Matching counters cannot detect those earlier errors. A full rebuild
+can repair them. A writer that changes entries without
+advancing the revision is outside this check. In this codebase that includes
+the bulk inserts in `PdfImport`, `QifImport` and `TradeImport`, and the
+SimpleFIN stale-account move in `SimplefinItemsController`, which reassigns
+entries with `update_all`.
+
+The report is ready only when every included account **and every
+liability the debts are read from** is covered.
 Otherwise it shows **Updating balances** while a sync is running, or
 **Review needed** with Sure's own **Sync** action when it failed or nothing
 is coming. Multi-currency conversion never makes a stale balance look ready.
