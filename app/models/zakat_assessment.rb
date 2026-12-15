@@ -145,6 +145,23 @@ class ZakatAssessment < ApplicationRecord
     update!(debts_confirmed_on: as_of_date, debts_confirmed_fingerprint: fingerprint)
   end
 
+  # A confirmation sent from the report holds only for what that page showed:
+  # its report date (`shown_on`, YYYY-MM-DD) and its fingerprint. The row is
+  # locked and re-read first, so a report date saved from another tab waits
+  # instead of slipping in between the check and the write. Returns whether
+  # anything was confirmed.
+  def confirm_coverage_as_shown(shown_on:, fingerprint:)
+    with_lock do
+      shown_date?(shown_on) && fingerprint == coverage_fingerprint && confirm_coverage!
+    end
+  end
+
+  def confirm_debts_as_shown(shown_on:, fingerprint:, today:)
+    with_lock do
+      shown_date?(shown_on) && fingerprint == evaluation(today: today).debts_fingerprint && confirm_debts!(fingerprint)
+    end
+  end
+
   # A rate the user entered for `currency`, when its date serves `on`.
   def rate_override_for(currency, on)
     entry = (rate_overrides || {})[currency]
@@ -220,6 +237,10 @@ class ZakatAssessment < ApplicationRecord
   end
 
   private
+    def shown_date?(value)
+      value.is_a?(String) && value == as_of_date&.iso8601
+    end
+
     def clear_inapplicable_inputs
       unless hawl_depleted?
         self.hawl_restart_date = nil

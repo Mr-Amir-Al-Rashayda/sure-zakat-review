@@ -149,6 +149,7 @@ the running version.
 **Easier to use.** The report now leads with the assessment date, estimate
 and next step. While Sure updates a calculation, Past Years keeps the
 selected year, saved personal estimates and recorded payments visible.
+Cash and debt confirmations apply only to the report date the user reviewed.
 
 **Ledger fix.** A backdated expense added during a recalculation could be
 missed while the report said it was ready. In a synthetic example, estimated
@@ -161,5 +162,5 @@ Those rebuilds take longer; that calculation cost is the tradeoff.
 **AI assistance.** The original team submission included the Zakat report,
 Past Years and the balance revision check. Amir led this follow-up, with
 AI-assisted implementation and review of the first UI pass. Claude, an AI
-coding assistant, implemented the ledger fix and its tests; Astra and Sol
-supported the review.
+coding assistant, implemented the ledger fix, the confirmation date check
+and their tests; Astra and Sol supported the review.

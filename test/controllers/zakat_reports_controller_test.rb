@@ -21,6 +21,37 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     Nokogiri::HTML(response.body).at_css("[data-testid='zakat-report']")
   end
 
+  # The confirmation form the last response rendered in `testid`, as a
+  # browser would send it: method, target and every field, plus what the
+  # target carries.
+  def rendered_confirmation(testid)
+    form = Nokogiri::HTML(response.body).at_css("[data-testid='#{testid}'] form")
+    assert form, "expected a confirmation form in #{testid}"
+    query = Rack::Utils.parse_query(URI.parse(form["action"]).query)
+    { method: form["method"], action: form["action"], fields: form.css("input[name]").to_h { |input| [ input["name"], input["value"].to_s ] },
+      fingerprint: query["fingerprint"], as_of_date: query["as_of_date"] }
+  end
+
+  def submit_rendered(form)
+    public_send(form[:method].downcase, form[:action], params: form[:fields])
+  end
+
+  def later_report_date
+    AS_OF + 3
+  end
+
+  # Moves the saved report date through the date form's own route, with the
+  # rates for the new date in place, and shows the report that tab lands on.
+  def change_report_date(to:)
+    seed_quote("USD", on: to, rate: "0.709")
+    seed_gold_for_nisab(7_000, on: to)
+    patch zakat_report_date_path, params: { zakat_assessment: { as_of_date_calendar: "gregorian", as_of_date: to.iso8601 } }
+    assert_redirected_to zakat_report_path
+    follow_redirect!
+    assert_response :success
+    assert_equal to, zakat_user.zakat_assessment.reload.as_of_date
+  end
+
   test "the Reports page links to the Zakat report" do
     get reports_path
     assert_response :success
@@ -378,8 +409,8 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
   test "coverage and debts are confirmed for the report date only, as they were shown" do
     assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false, debts: false)
 
-    patch zakat_report_path(confirm: "coverage", fingerprint: assessment.coverage_fingerprint)
-    patch zakat_report_path(confirm: "debts", fingerprint: evaluate(assessment).debts_fingerprint)
+    patch zakat_report_path(confirm: "coverage", fingerprint: assessment.coverage_fingerprint, as_of_date: AS_OF.iso8601)
+    patch zakat_report_path(confirm: "debts", fingerprint: evaluate(assessment).debts_fingerprint, as_of_date: AS_OF.iso8601)
 
     assessment.reload
     assert_equal AS_OF, assessment.coverage_confirmed_on
@@ -394,12 +425,102 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
     assessment.debt_items.create!(kind: "manual", name: "Added elsewhere", amount: 50, currency: "JOD", due_on: AS_OF)
     assessment.account_choices.find_by!(account: @usd).update!(included: false)
 
-    patch zakat_report_path(confirm: "coverage", fingerprint: shown_coverage)
-    patch zakat_report_path(confirm: "debts", fingerprint: shown_debts)
+    patch zakat_report_path(confirm: "coverage", fingerprint: shown_coverage, as_of_date: AS_OF.iso8601)
+    patch zakat_report_path(confirm: "debts", fingerprint: shown_debts, as_of_date: AS_OF.iso8601)
 
     assessment.reload
     assert_nil assessment.coverage_confirmed_on
     assert_nil assessment.debts_confirmed_on
+  end
+
+  # Two tabs of the same user: the first shows the report on one date, the
+  # second moves the report to another. The included accounts and the (empty)
+  # debts are the same on both dates, so only the date tells them apart.
+  test "a coverage confirmation from a tab showing an earlier report date confirms nothing" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false, debts: false)
+    get zakat_report_path
+    old_tab = rendered_confirmation("zakat-coverage")
+
+    change_report_date(to: later_report_date)
+    assert_equal old_tab[:fingerprint], assessment.reload.coverage_fingerprint
+
+    submit_rendered(old_tab)
+
+    assert_redirected_to zakat_report_path(anchor: "zakat-accounts")
+    assert_equal I18n.t("zakat_reports.update.changed_since_shown"), flash[:alert]
+    assert_nil flash[:notice]
+    assessment.reload
+    assert_equal later_report_date, assessment.as_of_date
+    assert_nil assessment.coverage_confirmed_on
+    refute assessment.coverage_confirmed?
+  end
+
+  test "a debts confirmation from a tab showing an earlier report date confirms nothing" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false, debts: false)
+    get zakat_report_path
+    old_tab = rendered_confirmation("zakat-debts-confirmation")
+
+    change_report_date(to: later_report_date)
+    assert_equal old_tab[:fingerprint], evaluate(assessment).debts_fingerprint
+
+    submit_rendered(old_tab)
+
+    assert_redirected_to zakat_report_path(anchor: "zakat-debts")
+    assert_equal I18n.t("zakat_reports.update.changed_since_shown"), flash[:alert]
+    assert_nil flash[:notice]
+    assessment.reload
+    assert_equal later_report_date, assessment.as_of_date
+    assert_nil assessment.debts_confirmed_on
+    refute evaluate(assessment).debts_confirmed?
+  end
+
+  test "forms shown for the new report date confirm coverage and debts for that date" do
+    assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false, debts: false)
+    change_report_date(to: later_report_date)
+    get zakat_report_path
+    coverage = rendered_confirmation("zakat-coverage")
+    debts = rendered_confirmation("zakat-debts-confirmation")
+    assert_equal later_report_date.iso8601, coverage[:as_of_date]
+    assert_equal later_report_date.iso8601, debts[:as_of_date]
+
+    submit_rendered(coverage)
+    assert_redirected_to zakat_report_path(anchor: "zakat-accounts")
+    assert_equal I18n.t("zakat_reports.update.coverage_confirmed"), flash[:notice]
+    submit_rendered(debts)
+    assert_redirected_to zakat_report_path(anchor: "zakat-debts")
+    assert_equal I18n.t("zakat_reports.update.debts_confirmed"), flash[:notice]
+
+    assessment.reload
+    assert_equal later_report_date, assessment.coverage_confirmed_on
+    assert_equal later_report_date, assessment.debts_confirmed_on
+    assert assessment.coverage_confirmed?
+    assert evaluate(assessment).debts_confirmed?
+  end
+
+  test "a confirmation without the report date it was shown for confirms nothing and keeps saved answers" do
+    [ nil, "", "2026-12-4", "20261204", "2026-12-04T00:00:00", "04/12/2026", "2026-W49-5", "not a date", [ AS_OF.iso8601 ] ].each do |sent|
+      assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: true, debts: false)
+      confirmed_coverage = [ assessment.coverage_confirmed_on, assessment.coverage_confirmed_account_ids ]
+      patch zakat_report_path(confirm: "debts", fingerprint: evaluate(assessment).debts_fingerprint, as_of_date: sent)
+
+      assert_redirected_to zakat_report_path(anchor: "zakat-debts")
+      assert_equal I18n.t("zakat_reports.update.changed_since_shown"), flash[:alert], "debts with #{sent.inspect}"
+      assessment.reload
+      assert_nil assessment.debts_confirmed_on, "debts with #{sent.inspect}"
+      assert_equal confirmed_coverage, [ assessment.coverage_confirmed_on, assessment.coverage_confirmed_account_ids ]
+      assert_equal AS_OF, assessment.as_of_date
+
+      assessment = zakat_report({ @cash => "all_mine", @usd => "all_mine" }, coverage: false, debts: true)
+      confirmed_debts = [ assessment.debts_confirmed_on, assessment.debts_confirmed_fingerprint ]
+      patch zakat_report_path(confirm: "coverage", fingerprint: assessment.coverage_fingerprint, as_of_date: sent)
+
+      assert_redirected_to zakat_report_path(anchor: "zakat-accounts")
+      assert_equal I18n.t("zakat_reports.update.changed_since_shown"), flash[:alert], "coverage with #{sent.inspect}"
+      assessment.reload
+      assert_nil assessment.coverage_confirmed_on, "coverage with #{sent.inspect}"
+      assert_equal confirmed_debts, [ assessment.debts_confirmed_on, assessment.debts_confirmed_fingerprint ]
+      assert_equal AS_OF, assessment.as_of_date
+    end
   end
 
   test "leaving out every account keeps the report, with a way to add them back" do

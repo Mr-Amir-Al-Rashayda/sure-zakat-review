@@ -87,6 +87,22 @@ class ZakatAssessmentTest < ActiveSupport::TestCase
     assert assessment.errors.added?(:as_of_date, :in_future)
   end
 
+  test "a confirmation checks the report date saved now, not the one read when the request began" do
+    assessment = zakat_report({ @cash => "all_mine" }, coverage: false, debts: false)
+    read_at_start = ZakatAssessment.find(assessment.id)
+    shown_coverage = read_at_start.coverage_fingerprint
+    shown_debts = evaluate(read_at_start).debts_fingerprint
+    ZakatAssessment.find(assessment.id).update!(as_of_date: AS_OF + 3)
+
+    refute read_at_start.confirm_coverage_as_shown(shown_on: AS_OF.iso8601, fingerprint: shown_coverage)
+    refute read_at_start.confirm_debts_as_shown(shown_on: AS_OF.iso8601, fingerprint: shown_debts, today: TODAY)
+
+    assessment.reload
+    assert_equal AS_OF + 3, assessment.as_of_date
+    assert_nil assessment.coverage_confirmed_on
+    assert_nil assessment.debts_confirmed_on
+  end
+
   test "an entered rate needs a positive rate, a past date and a source" do
     assessment = ZakatAssessment.create!(user: zakat_user, as_of_date: AS_OF)
     assessment.set_rate_override("EGP", rate: 0, on: AS_OF, source_title: "")

@@ -14,22 +14,20 @@ class ZakatReportsController < ApplicationController
     end
   end
 
-  # Scoped confirmations: each covers one thing on the report date only, and
-  # only what the user was shown (the page sends a fingerprint of it). If an
-  # account or debt changed in between, nothing is confirmed.
+  # Scoped confirmations: each covers one thing on the report date the page
+  # showed, and only what the user was shown (the page sends that date and a
+  # fingerprint of it). If the report date, an account or a debt changed in
+  # between, nothing is confirmed.
   def update
     case params[:confirm]
     when "coverage"
-      if params[:fingerprint] == @assessment.coverage_fingerprint
-        @assessment.confirm_coverage!
+      if @assessment.confirm_coverage_as_shown(shown_on: params[:as_of_date], fingerprint: params[:fingerprint])
         back_to_report(anchor: "zakat-accounts", notice: t(".coverage_confirmed"))
       else
         back_to_report(anchor: "zakat-accounts", alert: t(".changed_since_shown"))
       end
     when "debts"
-      fingerprint = zakat_evaluation.debts_fingerprint
-      if params[:fingerprint] == fingerprint
-        @assessment.confirm_debts!(fingerprint)
+      if @assessment.confirm_debts_as_shown(shown_on: params[:as_of_date], fingerprint: params[:fingerprint], today: Date.current)
         back_to_report(anchor: "zakat-debts", notice: t(".debts_confirmed"))
       else
         back_to_report(anchor: "zakat-debts", alert: t(".changed_since_shown"))
