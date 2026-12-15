@@ -161,4 +161,67 @@ class ZakatAssessment::PastYearsTest < ActiveSupport::TestCase
     assert_includes year.reasons, :opening_unknown
     assert_equal :estimated, year.status
   end
+
+  # A running sync keeps the window it started with, so an expense dated
+  # before that window can commit while it runs. The run must not certify
+  # the new revision on balances that leave that expense out.
+  test "a backdated expense committed during a dated sync is in the first rebuild that marks the report ready" do
+    december = Date.new(2026, 12, 2)
+    november = Date.new(2026, 11, 20)
+    # A household currency unlike the account's would replay in full and hide this.
+    zakat_user.family.update!(currency: "JOD")
+    cash = zakat_account("Cash JOD", opening: 10_000)
+    expense = add_entry(cash, date: december, amount: 400)
+    run_syncs(cash)
+    seed_gold_for_nisab(7_000)
+    report = zakat_report({ cash => "all_mine" })
+    assert_equal BigDecimal("9600"), evaluate(report).result.base
+
+    seed = cash.balances.find_by!(currency: "JOD", date: december - 1)
+    assert_equal [ BigDecimal("10000"), BigDecimal("0") ], [ seed.end_balance, seed.end_non_cash_balance ]
+    assert_equal [ "JOD" ], cash.entries.distinct.pluck(:currency)
+
+    travel 1.second
+    expense.update!(amount: 500)
+    expense.sync_account_later
+    running = cash.syncs.visible.sole
+    assert_equal december, running.window_start_date
+    running.start!
+
+    add_entry(cash, date: november, amount: 2_000).sync_account_later
+    assert_equal december, running.reload.window_start_date, "a running sync's window does not widen"
+    assert_not cash.balances_cover_inputs?
+    assert_equal :updating, evaluate(report).history_status
+
+    cash.perform_sync(running)
+    running.finalize_if_all_children_finalized
+    assert running.reload.completed?
+    assert_equal running, cash.syncs.ordered.first, "the first rebuild is checked before any follow-up"
+    first_rebuild = ledger_snapshot(cash, report, seed_date: december - 1)
+
+    run_syncs(cash)
+    full_rebuild = ledger_snapshot(cash, report, seed_date: december - 1)
+
+    expected = {
+      current: true, history_status: :ready, prior_balance: BigDecimal("8000"), balance: BigDecimal("7500"),
+      report_base: BigDecimal("7500"), report_amount: BigDecimal("187.500"),
+      annual_base: BigDecimal("7500"), annual_amount: BigDecimal("187.500")
+    }
+    assert_equal expected, full_rebuild, "the full-rebuild control"
+    assert_equal full_rebuild, first_rebuild
+  end
+
+  private
+    def ledger_snapshot(account, report, seed_date:)
+      evaluation = evaluate(report)
+      year = evaluation.past_years.find { |candidate| candidate.end_on == AS_OF }
+      {
+        current: account.balances_cover_inputs?,
+        history_status: evaluation.history_status,
+        prior_balance: account.balances.find_by!(currency: "JOD", date: seed_date).end_balance,
+        balance: account.balances.where(currency: "JOD", date: ..AS_OF).order(date: :desc).first!.end_balance,
+        report_base: evaluation.result.base, report_amount: evaluation.result.amount,
+        annual_base: year&.base, annual_amount: year&.due
+      }
+    end
 end

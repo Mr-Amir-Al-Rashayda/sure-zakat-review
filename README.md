@@ -143,3 +143,23 @@ provider; tests; and documentation in [`docs/zakat/`](docs/zakat/README.md). The
 under AGPLv3. If this modified version is run for users over a network,
 section 13 of the license requires offering them the corresponding source of
 the running version.
+
+### Second-round improvements
+
+**Easier to use.** The report now leads with the assessment date, estimate
+and next step. While Sure updates a calculation, Past Years keeps the
+selected year, saved personal estimates and recorded payments visible.
+
+**Ledger fix.** A backdated expense added during a recalculation could be
+missed while the report said it was ready. In a synthetic example, estimated
+Zakat showed 237.500 JOD instead of 187.500 JOD, because the rebuild started
+from a stored balance that left the expense out. For manually entered
+accounts, a forward rebuild with a specified start date now replays the full
+history when it detects ledger changes the stored balances haven't covered.
+Those rebuilds take longer; that calculation cost is the tradeoff.
+
+**AI assistance.** The original team submission included the Zakat report,
+Past Years and the balance revision check. Amir led this follow-up, with
+AI-assisted implementation and review of the first UI pass. Claude, an AI
+coding assistant, implemented the ledger fix and its tests; Astra and Sol
+supported the review.

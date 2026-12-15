@@ -10,7 +10,7 @@ class Balance::Materializer
     @account = account
     @strategy = strategy
     @security_ids = security_ids
-    @window_start_date = window_start_date
+    @requested_window_start_date = window_start_date
   end
 
   def materialize_balances
@@ -23,6 +23,7 @@ class Balance::Materializer
       # Read under the lock: a write that bumps the counter after this point
       # waits for this transaction, so it is never counted as covered.
       covered_revision = account.balance_inputs_revision
+      @window_start_date = effective_window_start_date(covered_revision)
       materialize_holdings
       calculate_balances
 
@@ -40,6 +41,19 @@ class Balance::Materializer
   end
 
   private
+    # A forward window seeds from the stored balance on the day before it,
+    # which holds only while the stored history covers every committed write.
+    # A running sync keeps the window it started with, so a write dated before
+    # that window can commit after it was chosen. While any revision is
+    # uncovered, this run replays the whole history before certifying it.
+    def effective_window_start_date(covered_revision)
+      return @requested_window_start_date unless strategy == :forward && @requested_window_start_date
+      return @requested_window_start_date if account.balances_materialized_revision >= covered_revision
+
+      Rails.logger.info("Balance inputs changed after revision #{account.balances_materialized_revision}, recalculating in full instead of from #{@requested_window_start_date}")
+      nil
+    end
+
     def materialize_holdings
       @holdings = Holding::Materializer.new(account, strategy: strategy, security_ids: security_ids).materialize_holdings
     end
