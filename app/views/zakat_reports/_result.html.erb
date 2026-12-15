@@ -45,6 +45,21 @@
     </p>
   </div>
 
+  <% if (completed_on = zakat_completed_hawl_before_report(evaluation)) %>
+    <%# An estimate past its Hawl already says when the Hawl completed (lead_condition). %>
+    <% explain = lead_condition != :hawl_past_due %>
+    <div class="space-y-1 text-sm" data-testid="zakat-completed-hawl">
+      <% if explain %>
+        <p id="zakat-completed-hawl-context" class="max-w-prose text-secondary"><%= t(".completed_hawl.body", date: zakat_date(completed_on)) %></p>
+      <% end %>
+      <%= render DS::Link.new(text: t(".completed_hawl.link", date: zakat_gregorian(completed_on)),
+                              href: zakat_report_past_years_path(year: completed_on.iso8601),
+                              variant: :default, size: :sm, icon: "history", class: "min-h-6",
+                              aria: ({ describedby: "zakat-completed-hawl-context" } if explain),
+                              data: { testid: "zakat-completed-hawl-link" }) %>
+    </div>
+  <% end %>
+
   <% if next_fix && !balance_recovery %>
     <div>
       <%= render DS::Link.new(text: next_fix[0], href: next_fix[1], variant: :primary, **(next_fix[2] || {})) %>

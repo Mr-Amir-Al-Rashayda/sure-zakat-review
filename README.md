@@ -1,3 +1,8 @@
+> [!NOTE]
+> **Reviewing the Zakat follow-up?** Jump to
+> [Second-round improvements](#second-round-improvements) and
+> [How to verify](#how-to-verify).
+
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/we-promise/sure)
 [![View performance data on Skylight](https://badges.skylight.io/typical/s6PEZSKwcklL.svg)](https://oss.skylight.io/app/applications/s6PEZSKwcklL)
 [![Dosu](https://raw.githubusercontent.com/dosu-ai/assets/main/dosu-badge.svg)](https://app.dosu.dev/a72bdcfd-15f5-4edc-bd85-ea0daa6c3adc/ask)
@@ -129,16 +134,18 @@ an [AGPLv3 license](https://github.com/we-promise/sure/blob/main/LICENSE).
 
 ### Modified version notice (FTS Hackathon fork)
 
-This branch (`awshammad04/sure`, `feature/zakat`) is a **modified version**
-of Sure, itself a community fork of the Maybe Finance app. It is not
-affiliated with or endorsed by Maybe Finance, Inc. or the Sure maintainers.
+The original team source is the `feature/zakat` branch of
+`awshammad04/sure`. This repository is Amir's individual follow-up copy of
+that work. Both are **modified versions** of Sure, itself a community fork of
+the Maybe Finance app, and neither is affiliated with or endorsed by Maybe
+Finance, Inc. or the Sure maintainers.
 
-Changes made in December 2026 for the FTS Sidequest Hackathon: a "Zakat on
-recorded cash" report in Reports (method `PS-CASH-V2`) that works in JOD
+The original team's changes, made in December 2026 for the FTS Sidequest
+Hackathon: a "Zakat on recorded cash" report in Reports (method `PS-CASH-V2`) that works in JOD
 across currencies with dated Palestine Monetary Authority quotes, per-account
 ownership shares, debts due from Sure's records, a dated gold-based Nisab and
-a Hijri Hawl; a per-account balance revision that proves stored balances
-include the latest write; an optional `dataset:` for the Frankfurter
+a Hijri Hawl; a per-account balance revision check that tracks ledger writes
+that advance the input revision; an optional `dataset:` for the Frankfurter
 provider; tests; and documentation in [`docs/zakat/`](docs/zakat/README.md). The code remains
 under AGPLv3. If this modified version is run for users over a network,
 section 13 of the license requires offering them the corresponding source of
@@ -150,6 +157,8 @@ the running version.
 and next step. While Sure updates a calculation, Past Years keeps the
 selected year, saved personal estimates and recorded payments visible.
 Cash and debt confirmations apply only to the report date the user reviewed.
+When the report date falls after a completed Hawl, a link opens that year in
+Past Years without changing the report date.
 
 **Ledger fix.** A backdated expense added during a recalculation could be
 missed while the report said it was ready. In a synthetic example, estimated
@@ -162,5 +171,20 @@ Those rebuilds take longer; that calculation cost is the tradeoff.
 **AI assistance.** The original team submission included the Zakat report,
 Past Years and the balance revision check. Amir led this follow-up, with
 AI-assisted implementation and review of the first UI pass. Claude, an AI
-coding assistant, implemented the ledger fix, the confirmation date check
-and their tests; Astra and Sol supported the review.
+coding assistant, implemented the ledger fix, the confirmation date check,
+the completed-Hawl link and their tests, and drafted these notes; Astra and
+Sol supported the review.
+
+### How to verify
+
+With the test database set up as in
+[Local Development Setup](#local-development-setup), run:
+
+```sh
+bin/rails test test/models/zakat_assessment/past_years_test.rb
+```
+
+Its synthetic ledger regression commits a backdated expense while a dated
+rebuild is running, then checks the first completed rebuild, the one that
+marks the report ready. That rebuild used to report 237.500 JOD; it now
+reports 187.500 JOD in both the main report and the Past Years view.

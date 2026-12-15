@@ -44,6 +44,9 @@ en:
         other: "%{count} more items to review"
       known_so_far: Verified so far
       sync_account: Sync %{name}
+      completed_hawl:
+        body: Your Hawl completed on %{date}, before this report date. Past Zakat years shows the calculation for that day, which can differ from this one.
+        link: Review the Hawl ending %{date}
     conditions:
       nisab_estimated: The Nisab is estimated from the price of gold.
       rate_estimated: A currency rate is from an earlier day or was entered by you.

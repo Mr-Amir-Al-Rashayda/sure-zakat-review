@@ -171,6 +171,19 @@ module ZakatReportsHelper
       nisab: t("zakat_reports.nisab.kinds.#{evaluation.nisab.kind || :gold_estimate}"))
   end
 
+  # The day the latest Hawl year completed, when that is before the report
+  # date and the report's own figures are ready; nil when the completion is
+  # unknown, on or after the report date, or the evidence is updating or
+  # incomplete. Taken from the result, without another pass over the records.
+  def zakat_completed_hawl_before_report(evaluation)
+    result = evaluation.result
+    hawl = result.hawl
+    return unless evaluation.data_status == :ready && result.verdict.in?(%i[below_nisab estimated zakat_due])
+    return unless hawl.status == :past_due && hawl.due_date && hawl.due_date < result.as_of
+
+    hawl.due_date
+  end
+
   # A line's last column: its JOD contribution, or one short reason.
   def zakat_line_status(line, amount)
     if line.ok?

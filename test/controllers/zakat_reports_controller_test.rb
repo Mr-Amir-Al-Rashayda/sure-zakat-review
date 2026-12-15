@@ -659,6 +659,147 @@ class ZakatReportsControllerTest < ActionDispatch::IntegrationTest
                  chart["markers"].map { |marker| marker.values_at("kind", "label", "when") }
   end
 
+  # 10,000 JOD held from HAWL_START, so the Hawl completes on AS_OF
+  # (4 December 2026), then a 3,500 JOD expense on 6 December.
+  def completed_hawl_ledger
+    @cash.entries.find_by!(entryable_type: "Valuation").update!(amount: 10_000)
+    expense = add_entry(@cash, date: AS_OF + 2, amount: 3_500, name: "Synthetic expense")
+    run_syncs(@cash)
+    expense
+  end
+
+  # The same ledger reported on `as_of` (7 December by default, when 6,500
+  # JOD is below the 7,000 JOD Nisab), with the USD account at a 0% share.
+  def completed_hawl_report(as_of: AS_OF + 3, shares: { @cash => "all_mine", @usd => "none_mine" }, **attributes)
+    unless ZakatRateQuote.exists?(provider: PMA, base: "USD", requested_on: as_of)
+      seed_quote("USD", on: as_of, rate: "0.709")
+      seed_gold_for_nisab(7_000, on: as_of, series: false)
+    end
+    zakat_report(shares, as_of: as_of, **attributes)
+  end
+
+  def completed_hawl_link
+    css_select("[data-testid='zakat-completed-hawl-link']").first
+  end
+
+  test "a report dated after its Hawl completed links to that year in Past Years and keeps the report date" do
+    expense = completed_hawl_ledger
+    assessment = completed_hawl_report
+    year_path = zakat_report_past_years_path(year: AS_OF.iso8601)
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-result'][data-verdict='below_nisab']"
+    assert_select "[data-testid='zakat-completed-hawl'] #zakat-completed-hawl-context",
+                  text: /\AYour Hawl completed on 4 December 2026 \(.+\), before this report date\./
+    assert_select "[data-testid='zakat-completed-hawl-link'][href=?][aria-describedby='zakat-completed-hawl-context']", year_path,
+                  text: "Review the Hawl ending 4 December 2026"
+    assert_select "[data-testid='zakat-past-years-link'][href=?]", zakat_report_past_years_path
+
+    get completed_hawl_link["href"]
+    assert_response :success
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", year_path
+    assert_select "[data-testid='zakat-past-year'][data-status='estimated'] [data-testid='zakat-past-year-due']", text: /250\.000 JOD/
+    assert_equal AS_OF + 3, assessment.reload.as_of_date
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-as-of'] time[datetime=?]", (AS_OF + 3).iso8601
+    assert_select "[data-testid='zakat-result'][data-verdict='below_nisab']"
+
+    # Moved before the completion with Sure's own transaction edit, the
+    # expense falls inside the completed year, which is then below Nisab too.
+    patch transaction_path(expense), params: { entry: { date: (AS_OF - 1).iso8601, entryable_type: "Transaction" } }
+    perform_enqueued_jobs(only: SyncJob)
+    assert_equal AS_OF - 1, expense.reload.date
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-completed-hawl-link'][href=?]", year_path
+    get year_path
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", year_path
+    assert_select "[data-testid='zakat-past-year'][data-status='below_nisab'] [data-testid='zakat-past-year-due']", text: /0\.000 JOD/
+    assert_no_match(/250\.000 JOD/, response.body)
+    assert_equal AS_OF + 3, assessment.reload.as_of_date
+  end
+
+  test "an estimate dated after the Hawl completed keeps its own completion note and adds only the link" do
+    completed_hawl_ledger
+    completed_hawl_report(as_of: AS_OF + 1)
+
+    get zakat_report_path
+    assert_select "[data-testid='zakat-result'][data-verdict='estimated']"
+    assert_select "[data-testid='zakat-conditions']", text: /\AYour Hawl completed on 4 December 2026 \(.+\); this figure is for a later date\.\z/
+    assert_select "#zakat-completed-hawl-context", count: 0
+    assert_select "[data-testid='zakat-completed-hawl-link'][href=?]:not([aria-describedby])", zakat_report_past_years_path(year: AS_OF.iso8601),
+                  text: "Review the Hawl ending 4 December 2026"
+  end
+
+  test "a corrected completion date is the year the link opens, and only while it is before the report date" do
+    completed_hawl_ledger
+    assessment = completed_hawl_report
+    get zakat_report_path
+    patch zakat_report_hawl_path, params: { zakat_assessment: { hawl_due_date: (AS_OF + 1).iso8601, hawl_due_date_shown: "" } }
+    assessment.reload
+    assert_equal [ HAWL_START, AS_OF + 1 ], [ assessment.hawl_start_date, assessment.hawl_due_date ]
+
+    year_path = zakat_report_past_years_path(year: (AS_OF + 1).iso8601)
+    get zakat_report_path
+    assert_select "[data-testid='zakat-completed-hawl-link'][href=?]", year_path, text: "Review the Hawl ending 5 December 2026"
+    get year_path
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", year_path
+    assert_select "[data-testid='zakat-past-year'] [data-testid='zakat-past-year-due']", text: /250\.000 JOD/
+
+    [ AS_OF + 3, AS_OF + 4 ].each do |corrected|
+      patch zakat_report_hawl_path, params: { zakat_assessment: { hawl_due_date: corrected.iso8601, hawl_due_date_shown: "" } }
+      assert_equal corrected, assessment.reload.hawl_due_date
+      get zakat_report_path
+      assert_nil completed_hawl_link, "a completion on #{corrected} is not before the report date"
+      assert_select "[data-testid='zakat-past-years-link'][href=?]", zakat_report_past_years_path
+    end
+  end
+
+  test "without a known completion before the report date, or with figures updating or incomplete, only the generic link is offered" do
+    completed_hawl_ledger
+    # [verdict shown, how the report is set up]; the balance update comes
+    # last, because its sync is left queued.
+    cases = {
+      "on the completion day" => [ "estimated", -> { completed_hawl_report(as_of: AS_OF) } ],
+      "before the completion" => [ "hawl_in_progress", -> { completed_hawl_report(as_of: AS_OF - 1) } ],
+      "never at Nisab, so no completion" => [ "below_nisab", -> { completed_hawl_report(shares: { @cash => "none_mine", @usd => "all_mine" }) } ],
+      "coverage not confirmed" => [ "review_needed", -> { completed_hawl_report(coverage: false) } ],
+      "prices for the Hawl still being gathered" => [ "updating", -> {
+        completed_hawl_report.tap { ZakatAssessment::Rates.stubs(:series_fetched?).returns(false) }
+      } ],
+      "balances updating" => [ "updating", -> {
+        completed_hawl_report.tap { travel 1.second; add_entry(@cash, date: AS_OF - 20, amount: 100).sync_account_later }
+      } ]
+    }
+
+    cases.each do |label, (verdict, prepare)|
+      ZakatAssessment::Rates.stubs(:series_fetched?).returns(true)
+      prepare.call
+      get zakat_report_path
+      assert_select "[data-testid='zakat-result'][data-verdict='#{verdict}']", { count: 1 }, label
+      assert_nil completed_hawl_link, label
+      assert_select "[data-testid='zakat-completed-hawl']", { count: 0 }, label
+      assert_select "[data-testid='zakat-past-years-link'][href=?]", zakat_report_past_years_path
+    end
+  end
+
+  test "the year the link named stays selected, in the existing unavailable state, while its calculation is updating" do
+    completed_hawl_ledger
+    completed_hawl_report
+    get zakat_report_path
+    year_path = completed_hawl_link["href"]
+
+    travel 1.second
+    add_entry(@cash, date: AS_OF - 20, amount: 100).sync_account_later
+    get year_path
+    assert_response :success
+    assert_select "#zakat-past-years-status[role=status]", text: /Updating past years/
+    assert_select "[data-testid='zakat-year-option'][aria-current=true][href=?]", year_path
+    assert_select "[data-testid='zakat-unavailable-year']", text: /Hawl year ending 4 December 2026.+Sure does not have a current calculation for this date\./m
+    assert_select "[data-testid='zakat-past-year-due'], [data-testid='zakat-payment-form']", count: 0
+  end
+
   test "the user cannot set their own Nisab: no threshold page, and the card offers no way to change it" do
     zakat_report({ @cash => "all_mine", @usd => "all_mine" })
     get zakat_report_path

@@ -321,6 +321,50 @@ class ZakatReportTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
   end
 
+  test "on a phone, the keyboard reaches the completed Hawl from a later report below Nisab, and the report date stays" do
+    # 10,000 JOD held from the account's first day; the Hawl completes one
+    # Hijri year later, then a 3,500 JOD expense leaves it below Nisab.
+    completed_on = ZakatAssessment.new.hijri_anniversary(Date.current - 400, 1)
+    report_on = completed_on + 3
+    @cash.entries.find_by!(entryable_type: "Valuation").update!(amount: 10_000)
+    add_entry(@cash, date: completed_on + 2, amount: 3_500, name: "Synthetic expense")
+    run_syncs(@cash)
+    seed_quote("USD", on: report_on, rate: "0.709")
+    seed_quote("XAU", on: report_on, rate: gold_per_ounce_for(7_000))
+    report = zakat_report({ @cash => "all_mine", @usd => "none_mine" }, as_of: report_on)
+    report.account_choices.create!(account: @land, included: false, purpose: "personal")
+    year_path = zakat_report_past_years_path(year: completed_on.iso8601)
+    page.driver.browser.manage.window.resize_to(375, 812)
+
+    visit zakat_report_path
+    assert_selector "[data-testid=zakat-result][data-verdict=below_nisab]"
+    assert_selector "[data-testid=zakat-completed-hawl-link][href='#{year_path}']",
+                    text: "Review the Hawl ending #{completed_on.day} #{Date::MONTHNAMES[completed_on.month]} #{completed_on.year}"
+    left, right, width = page.evaluate_script(<<~JS)
+      (() => {
+        const box = document.querySelector("[data-testid=zakat-completed-hawl-link]").getBoundingClientRect();
+        return [box.left, box.right, document.documentElement.clientWidth];
+      })()
+    JS
+    assert_operator left, :>=, 0
+    assert_operator right, :<=, width
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
+
+    find("[data-testid=zakat-past-years-link]").send_keys(:tab)
+    assert_equal "zakat-completed-hawl-link", page.evaluate_script("document.activeElement.dataset.testid")
+    page.driver.browser.switch_to.active_element.send_keys(:enter)
+
+    assert_current_path year_path
+    assert_selector "[data-testid=zakat-year-option][aria-current=true][href='#{year_path}']"
+    assert_selector "[data-testid=zakat-year-panel] [data-testid=zakat-past-year-due]", text: "250.000 JOD"
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
+    assert_equal report_on, zakat_user.zakat_assessment.reload.as_of_date
+
+    go_back
+    assert_selector "[data-testid=zakat-as-of] time[datetime='#{report_on.iso8601}']"
+    assert_selector "[data-testid=zakat-result][data-verdict=below_nisab]"
+  end
+
   test "Add cash held elsewhere saves through Sure's Add account flow and comes back to the report" do
     visit zakat_report_path
     within("#zakat-accounts") { click_on "Add cash held elsewhere", match: :first } # the section header's button
