@@ -334,20 +334,25 @@ class ZakatReportTest < ApplicationSystemTestCase
     report = zakat_report({ @cash => "all_mine", @usd => "none_mine" }, as_of: report_on)
     report.account_choices.create!(account: @land, included: false, purpose: "personal")
     year_path = zakat_report_past_years_path(year: completed_on.iso8601)
-    page.driver.browser.manage.window.resize_to(375, 812)
+    # A window resize stops at 500 CSS px in headless Chrome, so the 320 px
+    # phone comes from device emulation.
+    browser = page.driver.browser
+    browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 320, height: 812, deviceScaleFactor: 1, mobile: true) if browser.respond_to?(:execute_cdp)
 
     visit zakat_report_path
+    assert_equal 320, page.evaluate_script("window.innerWidth") if browser.respond_to?(:execute_cdp)
     assert_selector "[data-testid=zakat-result][data-verdict=below_nisab]"
     assert_selector "[data-testid=zakat-completed-hawl-link][href='#{year_path}']",
                     text: "Review the Hawl ending #{completed_on.day} #{Date::MONTHNAMES[completed_on.month]} #{completed_on.year}"
-    left, right, width = page.evaluate_script(<<~JS)
+    left, right, card_right = page.evaluate_script(<<~JS)
       (() => {
-        const box = document.querySelector("[data-testid=zakat-completed-hawl-link]").getBoundingClientRect();
-        return [box.left, box.right, document.documentElement.clientWidth];
+        const link = document.querySelector("[data-testid=zakat-completed-hawl-link]").getBoundingClientRect();
+        const card = document.querySelector("[data-testid=zakat-result]").getBoundingClientRect();
+        return [link.left, link.right, card.right];
       })()
     JS
     assert_operator left, :>=, 0
-    assert_operator right, :<=, width
+    assert_operator right, :<=, card_right, "the completed-Hawl link must wrap inside the result card"
     assert_operator page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth"), :<=, 0
 
     find("[data-testid=zakat-past-years-link]").send_keys(:tab)
@@ -363,6 +368,8 @@ class ZakatReportTest < ApplicationSystemTestCase
     go_back
     assert_selector "[data-testid=zakat-as-of] time[datetime='#{report_on.iso8601}']"
     assert_selector "[data-testid=zakat-result][data-verdict=below_nisab]"
+  ensure
+    browser.execute_cdp("Emulation.clearDeviceMetricsOverride") if browser&.respond_to?(:execute_cdp)
   end
 
   test "Add cash held elsewhere saves through Sure's Add account flow and comes back to the report" do

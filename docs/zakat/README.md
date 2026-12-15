@@ -10,9 +10,11 @@ including backdated edits and CSV imports.
 > official and independent sources cited for each rule, within the cases and
 > assumptions shown." It is not a fatwa, not an official calculation, not
 > approved by the Ministry of Awqaf, and not a clone of any Ministry
-> calculator. Sure does not hold a current universal Nisab: the 23 Feb 2026
-> announcement is used only for its own season, and every other date is an
-> estimate from a dated gold price.
+> calculator. Sure does not hold a current universal Nisab: under the current
+> configuration the Nisab on every date is an estimate from a dated gold
+> price. The 23 Feb 2026 announcement (7,000 JOD) is a seasonal reference,
+> shown beside that estimate on the dates it covers; it does not replace it
+> (§5).
 
 | | |
 |---|---|
@@ -34,7 +36,7 @@ research's rule and only widens what Sure reads or asks.
 | Research P0 (§) | V2 | Why it is still within the rule |
 |---|---|---|
 | One currency only; mixed currencies blocked (§7.1, §13) | Every account keeps its own currency; each eligible amount is converted to **JOD** at a dated quote, summed unrounded, then compared and rounded once | Conversion is a separate, dated, traceable step (§4 below); a missing, stale or later-dated rate never counts, and never becomes 1 |
-| The user enters the Nisab (§5.2) | Official publication when its own context covers the date; otherwise **85 g × a dated 24k gold price in JOD** from the Palestine Monetary Authority. The user cannot set their own figure | R01/S05 define the Nisab by 85 g of gold. A gold-based figure is labelled an estimate and keeps the result an estimate (§5.2's "estimated Nisab" row) |
+| The user enters the Nisab (§5.2) | **85 g × a dated 24k gold price in JOD** from the Palestine Monetary Authority. An official publication replaces this estimate only if it is configured as the threshold for its dates; the 7,000 JOD announcement is configured as a reference (§5). The user cannot set their own figure | R01/S05 define the Nisab by 85 g of gold. A gold-based figure is labelled an estimate and keeps the result an estimate (§5.2's "estimated Nisab" row) |
 | The user enters the Hawl start and the Gregorian date of the lunar anniversary (§6.2) | **Sure takes the Hawl from its dated records**: it starts the first day the user's recorded money (and anything held for sale) reached that day's Nisab, after the last day it was all gone, and completes one Hijri year later (§6). The user only corrects the local Hijri calendar | R02, R15: lunar year, the two ends count, total depletion restarts it. Sure's entries carry the date the money entered the account, so the records are the evidence |
 | Full ownership confirmed for the whole report (§7.1) | A dated share per account, typed as a percentage **or** as an amount in JOD (the other is worked out on the server) | §7.1 already points to a dated real share for partial ownership; sharing in Sure is never ownership |
 | Restricted funds or mixed interest → review (§7.1) | Money that isn't the user's is excluded through their share; unseparated interest in their share is left out when they give the amount | S21 separates principal from explicit interest; §7.1 separates money held for others, which the share now carries |
@@ -162,19 +164,31 @@ unsupported, 404, network error) is tested with a stubbed provider.
 
 `ZakatAssessment::Nisab` resolves the threshold for the report date:
 
-1. **Published.** An entry in `Nisab::PUBLICATIONS` whose own context covers
-   the date (today only the S03 entry, 23 Feb – 19 Mar 2026): its JOD amount,
-   authority and link. The result can be **Zakat due**.
+1. **Published.** An entry in `Nisab::PUBLICATIONS` configured as the
+   threshold (`role: :nisab`) whose own context covers the date: its JOD
+   amount, authority and link. The result can be **Zakat due**. No entry is
+   configured this way today.
 2. **Estimated from gold.** `85 g × (PMA's XAU→JOD price ÷ 31.1034768 g per
    troy ounce)`, at the dated quote rules of §4. Shown as **Estimated from
    85 g of 24k gold**, with the quote date and publisher under Calculation
    details. XAU is fine gold and is taken as 24-karat. The result stays
-   **Estimated Zakat** even when everything else is confirmed.
+   **Estimated Zakat** even when everything else is confirmed. Under the
+   current configuration this is the Nisab on every date.
+
+**A reference is not the threshold.** The S03 entry (7,000 JOD, 23 Feb – 19
+Mar 2026) is configured as a reference (`role: :reference`). For report dates
+it covers, the Nisab card shows it beside the gold estimate; *See inputs and
+sources* notes it as a reference whenever the Nisab is not published. It is
+never used as the threshold, even when no gold price is available (§2).
+
 The user cannot set their own threshold or gold price, and gold is excluded
 from hand-entered rates, so the Nisab always comes from one of these two.
-If neither is usable the report says no dated gold price is available yet and
-shows no amount; the partial figures stay visible. A synthetic, stubbed or
-legacy figure is never shown as published.
+While the date's gold price is being fetched the Nisab is pending and the
+report shows **Updating your report** (*Fetching the gold price for …*). If no
+usable gold price is available the Nisab is missing: the report shows **Review
+needed** (*No gold price is available for …*) and no amount; the partial
+figures stay visible. A synthetic, stubbed or legacy figure is never shown as
+published.
 
 ---
 
@@ -213,9 +227,9 @@ recorded balance it held nothing.
 
 For every day from the first record (up to five years back) Sure works out
 the user's share of their cash and of anything held for sale, in JOD at that
-day's rate, and compares it with that day's Nisab (the published figure in its
-own season, else that day's gold price). The Hawl starts on the **first day it
-reached Nisab after the last day it was all gone**. If that is the first day
+day's rate, and compares it with that day's Nisab (resolved as in §5: under
+the current configuration, that day's gold-based estimate). The Hawl starts
+on the **first day it reached Nisab after the last day it was all gone**. If that is the first day
 Sure has a record for, the report says so ("First balance recorded in Sure").
 
 - A dip below Nisab with some money left keeps the Hawl (R15).
@@ -453,8 +467,9 @@ Beside the ring on a wide card, above it on a phone, each category with its
 colour and JOD amount, then **Debts deducted**, **Eligible wealth**,
 **Nisab threshold** and **Above (or Short of) Nisab by**. One line gives
 the threshold's source and date (*Gold-based estimate · 29 Nov 2026 · 85 g
-× 83.282 JOD per gram*, or the published figure). When the comparison isn't
-available the percentage is blank and the card says what's missing, with
+× 83.282 JOD per gram*, or a publication configured as the threshold); a
+reference such as the 7,000 JOD announcement gets its own line. When the
+comparison isn't available the percentage is blank and the card says what's missing, with
 its fix. Every value in the ring is also written out, and the ring has a
 text alternative. Blue (cash), pink (assets held for sale) and amber (gold
 and silver, a shade darker in dark mode) were checked for colour-blind
@@ -660,7 +675,7 @@ existing reports `inputs_version = 1`. On their next read,
   interest answers apply per account, "complete"
   coverage becomes a coverage confirmation;
 - does **not** carry over a threshold the user typed: it stays untouched in
-  the legacy columns, and the Nisab comes from the publication or gold (§5);
+  the legacy columns, and the Nisab is resolved as in §5;
 - turns a confirmed debt into a debt **in its original currency**, due on the
   saved date; the debts confirmation carries over only if Sure has no
   liability of its own to suggest for that date;
