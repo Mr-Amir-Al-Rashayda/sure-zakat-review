@@ -3,10 +3,11 @@
 Everything here is synthetic: the family, people, accounts and amounts are
 made up for the demo. Do not use a real person's data.
 
-The centrepiece is a **backdated change**: the report starts already
-answered, two rows are explained, and then a withdrawal dated weeks ago is
-added. The page shows **Updating balances** and comes back recalculated, and
-the completed Hawl year in **Review past years** recalculates with it.
+The centrepiece is a **backdated change**. Confirm the debts on the seeded
+29 November report, explain two rows, then add a withdrawal dated 15 October.
+While Sure rebuilds the balances, the headline reads **Updating your report**.
+Compare the revised report with the Hawl ending 10 November, then return
+without changing the saved report date.
 
 ## Before the demo
 
@@ -66,19 +67,24 @@ What the generator creates (family "Zakat demo family", timezone Asia/Hebron):
 
 ## Five minutes
 
+These are the expected figures for the synthetic seed and cached quotes
+from the recorded dry run. Keep the report dated **29 November 2026**
+throughout. The 15 October expense affects both the report and the
+completed year, each valued on its own date.
+
 | Time | Do | Show / say |
 |---|---|---|
 | 0:00 | Reports → **Zakat** | The seeded report, 29 November 2026 in both calendars. **Review needed** has one row left: confirm the debts. The card bill is already suggested: *Visa card, from Sure, due 25 November 2026, −100.000 JOD*. Click the green **Yes, that's all**. |
-| 0:20 | The result | **Estimated Zakat 356.194 JOD**, and under it what makes it an estimate: the Nisab is estimated from the gold price, and the Hawl completed on 10 November (**View that date**). Partner savings is not listed: sharing is not ownership. |
+| 0:20 | The result | **Estimated Zakat 356.194 JOD**. The Hawl completed on 10 November, but this figure is for 29 November. Stay on the report for now. Partner savings is absent because sharing does not establish ownership. |
 | 0:30 | The Nisab card | **Eligible wealth 14,247.750 JOD** (*After due debts*) and **Estimated Nisab 7,078.943 JOD** (*85 g of fine gold · 29 November 2026*), then **Above Nisab by 7,168.807 JOD**. Open **How it works**: the explanation, *Gold-based estimate · 29 Nov 2026 · 85 g × 83.282 JOD per gram* and **201% of Nisab**. The 7,000 JOD announcement line is absent: it covers only 23 Feb – 19 Mar 2026. Cash, assets held for sale and debts are itemised under **How this was calculated** (3:10). |
-| 0:40 | **How this was calculated → See inputs and sources**: explain two rows | **Family savings**: "You own 40% of this", 4,000 USD, *1 USD = 0.709 JOD · Palestine Monetary Authority, 29 November 2026*, **1,134.400 JOD**. **Land plot for sale**: "Included because you hold it for resale. You own 50% of this.", your valuation of 14,000 JOD on 1 October 2026, **7,000.000 JOD**; the home and car say "Excluded because you use it personally." |
+| 0:40 | **How this was calculated** | Show **Cash** of **7,347.750 JOD** before the expense. Open **See inputs and sources** and explain two rows. **Family savings**: "You own 40% of this", 4,000 USD, *1 USD = 0.709 JOD · Palestine Monetary Authority, 29 November 2026*, **1,134.400 JOD**. **Land plot for sale**: "Included because you hold it for resale. You own 50% of this.", your valuation of 14,000 JOD on 1 October 2026, **7,000.000 JOD**; the home and car say "Excluded because you use it personally." Close both disclosures. |
 | 1:20 | **The backdated change** (second tab) | Current account → new transaction: expense **2,000 JOD**, "Rent (backdated)", dated **15 October 2026** (or import the CSV). Say: this happened six weeks ago and was only recorded today. |
-| 1:50 | Back on the report | **Updating balances** while Sure rebuilds the account's history; the page updates by itself. Then **Estimated Zakat 306.194 JOD**; **How this was calculated** now reads Cash 5,347.750, eligible wealth 12,247.750 JOD. Nothing has to be answered again. |
-| 2:30 | Hawl card and **Your wealth against Nisab, day by day** | Hawl **started 20 November 2025** (*Reached Nisab*: the Old savings account was emptied on 1 September, so a new Hawl began) and **completed 10 November 2026**, one Hijri year later. The chart now steps down on 15 October and stays above Nisab, so the Hawl is not broken. Above it, *Hawl completes · 10 Nov 2026* (dashed) and *Report date · 29 Nov 2026* (solid) are told apart, their labels in a small key because the dates are close. Hover or use the arrow keys for any day's figures in both calendars. |
-| 3:10 | **How this was calculated** | The arithmetic first: Cash 7,347.750, +7,000.000 held for sale, −100.000 debts, eligible wealth 14,247.750, Estimated Zakat at 2.5% 356.194, beside the report date and the Hawl's completion (10 Nov) with why they can differ. Open **See inputs and sources** for each account, the dated rates, the gold formula, the Hijri convention and rules R01–R16 with sources (livestock cites Decision 193/1 and Fatwa 803, S24/S25). |
-| 3:40 | **Review past years** (beside the day-by-day chart) | One card: the list of five years on the left (on a phone, a row to swipe) and the newest year beside it. The year **20 November 2025 → 10 November 2026** has its own wealth-against-Nisab chart (*Hawl began* to *Year completed*, the 15 October step visible): calculation **Estimated** (the Nisab is gold-based) and, separately, payment **Unpaid**. Holdings and debts are as of 10 November: the card bill wasn't due until 25 November, so no debt. Nisab that day **7,994.572 JOD**; Zakat **308.989 JOD**, already 50 JOD lower because of the backdated withdrawal (it was 358.989). |
-| 4:10 | Choose the older years in the list | Each click swaps the year in place. Kept although the money ran out in between: **4 January 2024** (records begin on its first day) Estimated, 190.000 JOD, **Paid**; **24 December 2024** Estimated, 220.000 JOD, **Partly paid**, 120.000 remaining. Each has its own chart; the Zakat paid in January 2024 shows as a small step down. Further down the list, the two estimates: **20 December 2022** **Below Nisab** (3,200 against 3,490, no Zakat due) and **30 December 2021** **Needs review** (no Nisab figure, so *Not worked out*). |
-| 4:30 | Record a payment | Green **Record payment**: 308.989 JOD, today → the payment status turns **Paid**, the paid bar fills to 100%, in the year and in its entry in the list. (100 JOD instead shows **Partly paid**, 32% paid, 208.989 remaining.) Close: a year missing a fact says **Needs review** and offers a documented estimate; it never says nothing is due. |
+| 1:50 | Back on the 29 November report | During the rebuild, look for **Updating your report** and “Sure is updating balances after a recent change.” Once the report refreshes, **Estimated Zakat** falls to **306.194 JOD**. No answers need to be entered again. |
+| 2:30 | Open **Hawl dates and calendar**, then **Your wealth against Nisab, day by day** | The Hawl started on **20 November 2025** and completed on **10 November 2026**. Hover or use the arrow keys to show the drop on 15 October. Wealth stays above Nisab. Point out the separate markers for **Hawl completes** (10 November) and **Report date** (29 November). |
+| 3:10 | Reopen **How this was calculated** | Show the **29 November** figures after the withdrawal. Cash **5,347.750 JOD** + assets held for sale **7,000.000 JOD** − eligible debts **100.000 JOD** = eligible wealth **12,247.750 JOD**. **Estimated Zakat at 2.5%** is **306.194 JOD**. Point out the earlier Hawl completion date. Show the dated rates, gold formula and rules under **See inputs and sources**, then close the disclosure. |
+| 3:40 | In the result, select **Review the Hawl ending 10 November 2026** | This opens that year in Past Years and keeps the saved report date at 29 November. If the link is unavailable, use **Review past years** in the report header and select **Year to 10 November 2026**. Show **Estimated** and **Unpaid**. Open **Calculation from Sure records**. The card bill was due on 25 November, so no debt was deducted on 10 November. Compare the **Eligible base** of **12,359.540 JOD** with the **Nisab** of **7,994.572 JOD**. The withdrawal reduced this year's estimate from **358.989 JOD** to **308.989 JOD**. |
+| 4:10 | Choose the older years in the list | Each click swaps the year in place. Kept although the money ran out in between: **4 January 2024** (records begin on its first day) Estimated, 190.000 JOD, **Paid**; **24 December 2024** Estimated, 220.000 JOD, **Partly paid**, 120.000 remaining. Each has its own chart; the Zakat paid in January 2024 shows as a small step down. Further down the list, the two estimates: **20 December 2022** **Below Nisab** (3,200 against 3,490, no Zakat due) and **30 December 2021** **Needs review** (no Nisab figure, so *Open for review*). |
+| 4:30 | Select **Year to 10 November 2026** again | Enter **308.989 JOD** with today's date and select **Record payment**. Show **Paid** and **100% paid**. Alternatively, 100 JOD shows **Partly paid**, 32% paid and 208.989 JOD remaining. Select **Back to Zakat** at the top and confirm the report still shows **29 November 2026** and **306.194 JOD**. |
 
 Backup, if there is time: **Add asset** → *Gold*, 120 g, 21k, *Kept as
 savings* adds 105 g pure × that day's gold price; **Add cash held
@@ -95,7 +101,7 @@ From a dry run on the seeded data with the cached quotes (all in JOD):
 | Report, 29 Nov 2026, seeded | 7,347.750 | 7,000.000 | 100.000 | 14,247.750 | 7,078.943 | Estimated Zakat 356.194 |
 | Report, 29 Nov 2026, after the 15 Oct withdrawal | 5,347.750 | 7,000.000 | 100.000 | 12,247.750 | 7,078.943 | Estimated Zakat 306.194 |
 | Past year to 10 Nov 2026, seeded | 7,359.540 | 7,000.000 | 0.000 | 14,359.540 | 7,994.572 | Estimated, 358.989 |
-| Past year to 10 Nov 2026, after the withdrawal | 5,359.540 | 7,000.000 | 0.000 | 12,359.540 | 7,994.572 | Estimated, 308.989 (the same as the report moved to 10 Nov with **View that date**) |
+| Past year to 10 Nov 2026, after the withdrawal | 5,359.540 | 7,000.000 | 0.000 | 12,359.540 | 7,994.572 | Estimated, 308.989 |
 | Past year to 24 Dec 2024 | 8,800.000 | 0.000 | 0.000 | 8,800.000 | 5,072.484 | Estimated, 220.000; 100.000 paid → Partly paid |
 | Past year to 4 Jan 2024 | 7,600.000 | 0.000 | 0.000 | 7,600.000 | 3,964.137 | Estimated, 190.000; 190.000 paid → Paid |
 | Estimate to 20 Dec 2022 | 3,200.000 | | 0.000 | 3,200.000 | 3,490.000 (given) | Below Nisab, no Zakat due |
@@ -106,14 +112,16 @@ uses later quotes.
 
 ## If something goes wrong
 
-- **"Updating balances" stays**: the account sync is queued or failed; check
-  the worker in the `bin/dev` terminal, or use the **Sync** button the
-  report shows.
-- **"Getting exchange rates" or "Reading your records" stays**: check that
-  the container can reach `api.frankfurter.dev`. Without network, enter an
-  exchange rate under How this was calculated → See inputs and sources (it
-  marks the result an estimate).
-  The Nisab itself waits for a dated gold price: it cannot be typed in.
+- **Updating your report** stays on screen. Check the message below it.
+  - **“Sure is updating balances after a recent change.”** Check the worker
+    in the `bin/dev` terminal. If the report switches to **Review needed**
+    and offers **Sync Current account**, select it to retry the sync.
+  - **“Sure is gathering the exchange rates and gold prices this report needs.”**
+    Check that the container can reach `api.frankfurter.dev`. If the report
+    later shows **Review needed** for a missing currency rate, look for
+    **Enter rate** under **How this was calculated → See inputs and sources**.
+    A manual rate makes the result an estimate. The Nisab still needs a
+    dated gold price and cannot be entered manually.
 - **More review rows than expected**: accounts or assets added by hand since
   seeding; leave them out on the report or delete them.
 - **Wrong family**: sign out and sign in as `zakat@example.com`.
