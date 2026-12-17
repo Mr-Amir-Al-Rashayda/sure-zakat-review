@@ -1,7 +1,7 @@
 > [!NOTE]
 > **Reviewing the Zakat follow-up?** Jump to
-> [Second-round improvements](#second-round-improvements) and
-> [How to verify](#how-to-verify).
+> [Second-round improvements](https://github.com/Mr-Amir-Al-Rashayda/sure-zakat-review/blob/ui/first-pass/README.md#second-round-improvements) and
+> [How to verify](https://github.com/Mr-Amir-Al-Rashayda/sure-zakat-review/blob/ui/first-pass/README.md#how-to-verify).
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/we-promise/sure)
 [![View performance data on Skylight](https://badges.skylight.io/typical/s6PEZSKwcklL.svg)](https://oss.skylight.io/app/applications/s6PEZSKwcklL)
@@ -153,38 +153,21 @@ the running version.
 
 ### Second-round improvements
 
-**Easier to use.** The report now leads with the assessment date, estimate
-and next step. While Sure updates a calculation, Past Years keeps the
-selected year, saved personal estimates and recorded payments visible.
-Cash and debt confirmations apply only to the report date the user reviewed.
-When the report date falls after a completed Hawl, a link opens that year in
-Past Years without changing the report date.
+Building on our original team submission, I focused on making Zakat easier to understand and improving the reliability of estimates when financial records change. I prioritized correctness, usability, and consistency with Sure’s existing architecture.
 
-**Ledger fix.** A backdated expense added during a recalculation could be
-missed while the report said it was ready. In a synthetic example, estimated
-Zakat showed 237.500 JOD instead of 187.500 JOD, because the rebuild started
-from a stored balance that left the expense out. For manually entered
-accounts, a forward rebuild with a specified start date now replays the full
-history when it detects ledger changes the stored balances haven't covered.
-Those rebuilds take longer; that calculation cost is the tradeoff.
+**Reliable estimates after corrections.** A running sync could miss a backdated expense and still mark the report ready. In a synthetic regression, the original code returned **237.500 JOD instead of 187.500 JOD** in both the main report and Past Years. For dated forward rebuilds, the balance materializer now checks tracked revisions under the account lock and recalculates the full history when stored balances are behind. This takes longer, and existing errors with matching revision counters may require a separate full rebuild.
 
-**AI assistance.** The original team submission included the Zakat report,
-Past Years and the balance revision check. Amir led this follow-up, with
-AI-assisted implementation and review of the first UI pass. Claude, an AI
-coding assistant, implemented the ledger fix, the confirmation date check,
-the completed-Hawl link and their tests, and drafted these notes; Astra and
-Sol supported the review.
+**A clearer report.** The assessment date, estimate, and next action come first. Users can now see how far their eligible wealth is above or below Nisab, with clearer comparisons in the interactive chart and key-date table. The completed-Hawl link supports keyboard navigation and wraps on narrow screens.
+
+**Reviewing the right date.** Users can open a completed Hawl (lunar year) without changing their saved report date. Past Years preserves personal estimates and recorded payments during recalculation. Cash and debt confirmations apply only to the date the user reviewed.
 
 ### How to verify
 
-With the test database set up as in
-[Local Development Setup](#local-development-setup), run:
-
+After setting up the test database, run:
 ```sh
 bin/rails test test/models/zakat_assessment/past_years_test.rb
 ```
 
-Its synthetic ledger regression commits a backdated expense while a dated
-rebuild is running, then checks the first completed rebuild, the one that
-marks the report ready. That rebuild used to report 237.500 JOD; it now
-reports 187.500 JOD in both the main report and the Past Years view.
+The regression verifies that the first completed rebuild returns **187.500 JOD** in both reports, matching a full recalculation.
+
+**My contribution.** The original team built the Zakat report, Past Years, and revision tracking. I led this follow-up, setting priorities, directing the redesign, evaluating implementation tradeoffs, and reviewing the results. Claude implemented the ledger, confirmation-date, and completed-Hawl changes and their tests. AI also assisted with the UI, documentation, and review.
